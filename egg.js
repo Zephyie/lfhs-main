@@ -159,7 +159,7 @@
     if (ptaps.length >= CFG.profileTaps) { ptaps = []; unlock('vanguard'); }
   }
   function hook(w) {
-    try { if (w.__lfhsEgg) return; w.__lfhsEgg = 1; w.addEventListener('keydown', onKey, true); w.addEventListener('pointerup', onPtr, { capture: true, passive: true }); } catch (e) {}
+    try { if (w.__lfhsEgg) return; w.__lfhsEgg = 1; w.addEventListener('keydown', onKey, true); w.addEventListener('pointerup', onPtr, { capture: true, passive: true }); w.addEventListener('click', onClick, true); } catch (e) {}
   }
   function hookFrames() {
     var fs = document.querySelectorAll('iframe');
@@ -179,6 +179,6 @@
   });
   window.LFHSEgg = { open: function (id) { hidePop(true); open(id); }, show: showPop, close: function () { close(); }, isOpen: function () { return !!ov; } };
   if (CFG.hint) try { console.log('%cLFHS%c the hallway has two secrets. One starts with \u2191 \u2191 \u2193 \u2193 \u2190 \u2192 \u2190 \u2192 B A. The other is for shooters.', 'background:#2563eb;color:#fff;padding:2px 6px;border-radius:4px;font-weight:700', 'color:#64748b'); } catch (e) {}
-  function boot() { fromHash(); hookFrames(); try { new MutationObserver(hookFrames).observe(document.documentElement, { childList: true, subtree: true }); } catch (e) {} setInterval(hookFrames, 3000); }
+  function boot() { fromHash(); hookFrames(); try { new MutationObserver(hookFrames).observe(document.documentElement, { childList: true, subtree: true }); } catch (e) {} }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

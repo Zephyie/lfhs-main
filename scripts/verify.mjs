@@ -17,7 +17,40 @@ const read = (p) => readFileSync(p, 'utf8');
 /* ---- catalog ---- */
 let catalog = [];
 try { const sb = { window: {} }; vm.runInNewContext(read('data/pdfs.js'), sb); catalog = sb.window.LFHS_PDFS || []; ok('catalog data/pdfs.js: ' + catalog.length + ' resources'); } catch (e) { bad('data/pdfs.js cannot be read: ' + e.message); }
-const byId = new Map(catalog.map((p) => [p.id, p]));
+const byId = new Map();
+const CANON_TYPES = new Set(['textbook', 'notes', 'worksheets', 'questionbank', 'papers', 'model', 'previous', 'answers']);
+const CANON_SRCS = new Set(['scert', 'curated', 'samagra', 'diet', 'teacher', 'aplus']);
+const CANON_CLS = new Set(['8', '9', '10', '8-9', '8-10']);
+const CANON_SUBJ = new Set(['maths', 'physics', 'chemistry', 'biology', 'english', 'ss', 'ict', 'science', 'art', 'career', 'malayalam', 'hindi', 'general']);
+const MED_PREFIX = ['english', 'malayalam', 'hindi', 'bilingual'];
+const catIssues = { dup: [], unknownType: [], unknownSrc: [], badMeta: [], badPair: [] };
+for (const p of catalog) {
+  if (!p || !p.id || !p.title || !p.url || !CANON_CLS.has(String(p.cls)) || !CANON_SUBJ.has(String(p.subj))) {
+    catIssues.badMeta.push((p && p.id) || '?');
+    continue;
+  }
+  if (byId.has(p.id)) catIssues.dup.push(p.id);
+  byId.set(p.id, p);
+  if (!Array.isArray(p.types) || !p.types.length) catIssues.unknownType.push(p.id + ':empty');
+  else for (const t of p.types) if (!CANON_TYPES.has(t)) catIssues.unknownType.push(p.id + ':' + t);
+  if (p.src && !CANON_SRCS.has(p.src)) catIssues.unknownSrc.push(p.id + ':' + p.src);
+  if (p.medium != null && !MED_PREFIX.some((pre) => String(p.medium).toLowerCase().trim().startsWith(pre))) catIssues.badMeta.push(p.id + ':medium');
+  if (p.cat === 'Worksheets' && (!Array.isArray(p.types) || !p.types.includes('worksheets'))) catIssues.badMeta.push(p.id + ':worksheet-type');
+}
+for (const p of catalog) {
+  if (p && p.pairId) {
+    const target = byId.get(p.pairId);
+    if (!target || !Array.isArray(target.types) || !target.types.includes('answers')) catIssues.badPair.push(p.id + '->' + p.pairId);
+  }
+}
+if (catIssues.dup.length) bad('catalog duplicate IDs: ' + catIssues.dup.slice(0, 5).join(', '));
+if (catIssues.unknownType.length) bad('catalog unknown types: ' + catIssues.unknownType.slice(0, 5).join(', '));
+if (catIssues.unknownSrc.length) bad('catalog unknown sources: ' + catIssues.unknownSrc.slice(0, 5).join(', '));
+if (catIssues.badMeta.length) bad('catalog invalid metadata: ' + catIssues.badMeta.slice(0, 5).join(', '));
+if (catIssues.badPair.length) bad('catalog invalid pairId: ' + catIssues.badPair.slice(0, 5).join(', '));
+if (!catIssues.dup.length && !catIssues.unknownType.length && !catIssues.unknownSrc.length && !catIssues.badMeta.length && !catIssues.badPair.length && catalog.length) {
+  ok('catalog taxonomy valid (' + catalog.filter((p) => p.pairId).length + ' QP-key pairs)');
+}
 
 /* ---- library ---- */
 const KB = 'api/_kb';

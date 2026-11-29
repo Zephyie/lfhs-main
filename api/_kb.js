@@ -31,10 +31,18 @@ export function subjectKey(label, cls) {
   if ((cls === '9' || cls === '10') && k === 'science') return null;
   return k;
 }
-// Does the student name a subject outright ("in physics...")? Otherwise the ranking itself finds the subject.
-const SUBJECT_WORDS = [['physics', /\bphysics\b/], ['chemistry', /\bchemistry\b/], ['biology', /\bbiology\b/], ['maths', /\b(maths|mathematics|math)\b/],
-  ['english', /\benglish\b/], ['ss', /\b(social science|history|geography|civics|economics)\b/], ['ict', /\b(ict|computer science)\b/],
-  ['malayalam', /\b(malayalam|padavali|kerala padavali|adisthana)\b|മലയാളം|പാഠാവലി/u], ['hindi', /\bhindi\b|हिंदी|हिन्दी|ഹിന്ദി/u]];
+// Does the student name a subject outright? Otherwise the ranking itself finds the subject.
+const SUBJECT_WORDS = [
+  ['physics', /\bphysics\b/],
+  ['chemistry', /\bchemistry\b/],
+  ['biology', /\bbiology\b/],
+  ['maths', /\b(maths|mathematics|math)\b/],
+  ['english', /\benglish\b/],
+  ['ss', /\bsocial science\b/],
+  ['ict', /\b(ict|computer science)\b/],
+  ['malayalam', /\bmalayalam\b|മലയാളം/u],
+  ['hindi', /\bhindi\b|हिंदी|हिन्दी|ഹിന്ദി/u],
+];
 export function inferSubject(text, cls) {
   const t = String(text || '').toLowerCase();
   for (const [key, re] of SUBJECT_WORDS) if (re.test(t)) return subjectKey(key, String(cls));
@@ -120,18 +128,31 @@ const INDIC_ALIASES = {
 };
 
 const SUFFIXES = ['ization', 'ational', 'ations', 'ation', 'ments', 'ment', 'ities', 'ity', 'ness', 'ings', 'ing', 'ances', 'ance', 'ences', 'ence', 'ally', 'ions', 'ion', 'ful', 'ous', 'ive', 'ers', 'ed', 'er', 'ly', 'al'];
+const STEM_CACHE = new Map();
+const KEYS_CACHE = new Map();
+const CACHE_LIMIT = 50000;
+
 export function stem(word) {
   let w = word;
   if (w.length <= 3) return w;
+  const cached = STEM_CACHE.get(w);
+  if (cached !== undefined) return cached;
   if (w.endsWith('ies') && w.length > 4) w = w.slice(0, -3) + 'y';
   else if (w.endsWith('sses')) w = w.slice(0, -2);
-  else if (/(ches|shes|xes|zes)$/.test(w)) w = w.slice(0, -2);
-  else if (w.endsWith('s') && !/(ss|us|is)$/.test(w)) w = w.slice(0, -1);
-  for (const suf of SUFFIXES) {
+  else if (w.endsWith('ches') || w.endsWith('shes') || w.endsWith('xes') || w.endsWith('zes')) w = w.slice(0, -2);
+  else if (w.endsWith('s') && !w.endsWith('ss') && !w.endsWith('us') && !w.endsWith('is')) w = w.slice(0, -1);
+  for (let i = 0; i < SUFFIXES.length; i++) {
+    const suf = SUFFIXES[i];
     if (w.length - suf.length >= 4 && w.endsWith(suf)) { w = w.slice(0, -suf.length); break; }
   }
   if (w.length > 4 && w.endsWith('e')) w = w.slice(0, -1);
-  if (w.length > 4 && /([^aeiouls])\1$/.test(w)) w = w.slice(0, -1);
+  const n = w.length;
+  if (n > 4) {
+    const c = w.charCodeAt(n - 1);
+    if (c === w.charCodeAt(n - 2) && c !== 97 && c !== 101 && c !== 105 && c !== 111 && c !== 117 && c !== 108 && c !== 115) w = w.slice(0, -1);
+  }
+  if (STEM_CACHE.size >= CACHE_LIMIT) STEM_CACHE.clear();
+  STEM_CACHE.set(word, w);
   return w;
 }
 // Every word of a text, normalised. Letters, combining marks (virama, vowel signs, anusvara...) and digits of ANY script are kept.
@@ -141,18 +162,25 @@ const words = (text) => { const s = normText(text).toLowerCase(); return (NON_AS
 // Index/query keys for one word. English: stem. Malayalam/Hindi: the exact word plus a 5-code-point prefix key
 // ("~" + prefix) so inflected forms (പുസ്തകത്തിന്റെ / പുസ്തകം, विद्यालयों / विद्यालय) still meet.
 export function keysOf(w) {
+  const cached = KEYS_CACHE.get(w);
+  if (cached !== undefined) return cached;
+  let keys;
   if (!isIndic(w)) {
     const s = stem(w);
     const alias = INDIC_ALIASES[w] || INDIC_ALIASES[s];
     if (alias) {
       const aliasKeys = keysOf(alias);
-      return [[s, 1], [alias, 1], ...aliasKeys.map(([k, wt]) => [k, wt * 0.9])];
+      keys = [[s, 1], [alias, 1], ...aliasKeys.map(([k, wt]) => [k, wt * 0.9])];
+    } else {
+      keys = [[s, 1]];
     }
-    return [[s, 1]];
+  } else {
+    const n = w.charCodeAt(0) >= 0x0d00 ? 5 : 4; // Malayalam words are longer (5 code points); Devanagari 4
+    keys = [[w, 1]]; // Indic scripts live in the BMP, so string length == code points
+    if (w.length > n) keys.push(['~' + w.slice(0, n), 0.6]);
   }
-  const n = w.charCodeAt(0) >= 0x0d00 ? 5 : 4; // Malayalam words are longer (5 code points); Devanagari 4
-  const keys = [[w, 1]]; // Indic scripts live in the BMP, so string length == code points
-  if (w.length > n) keys.push(['~' + w.slice(0, n), 0.6]);
+  if (KEYS_CACHE.size >= CACHE_LIMIT) KEYS_CACHE.clear();
+  KEYS_CACHE.set(w, keys);
   return keys;
 }
 const contentWords = (text) => words(text).filter((w) => w.length >= 2 && !isStop(w)); // numbers stay searchable, as before
@@ -172,33 +200,138 @@ export function extractTerms(text, max = 8) {
 const KIND_NAME = { p: 'passage', q: 'question', a: 'answer' };
 const INDEX = new Map();
 
-function buildIndex(cls, shardFiles) {
-  const docs = []; const post = new Map(); const lens = []; let version = [];
+function titleKeysFor(title) {
+  if (!title) return null;
+  const seenW = new Set();
+  const keys = [];
+  for (const w of contentWords(title)) {
+    if (seenW.has(w)) continue;
+    seenW.add(w);
+    for (const [k] of keysOf(w)) keys.push(k);
+  }
+  return keys.length ? keys : null;
+}
+
+function tryLoadPostings(cls, version, docCount, shardMeta) {
+  const pFile = join(kbDir(), 'postings-' + cls + '.json');
+  if (!existsSync(pFile)) return null;
+  try {
+    const p = JSON.parse(readFileSync(pFile, 'utf8'));
+    if (!p || p.v !== 1 || String(p.cls) !== cls || p.version !== version) return null;
+    if (p.chunks !== docCount || !Array.isArray(p.lens) || p.lens.length !== docCount) return null;
+    if (typeof p.avg !== 'number' || !p.post || typeof p.post !== 'object') return null;
+    if (p.shards) {
+      const keys = Object.keys(shardMeta);
+      if (Object.keys(p.shards).length !== keys.length) return null;
+      for (const f of keys) {
+        const ps = p.shards[f], sm = shardMeta[f];
+        if (!ps || ps.chunks !== sm.chunks || ps.resources !== sm.resources) return null;
+      }
+    }
+    const post = new Map();
+    const obj = p.post;
+    for (const t in obj) post.set(t, obj[t]);
+    return { post, lens: p.lens, avg: p.avg };
+  } catch (e) {
+    return null;
+  }
+}
+
+function buildIndex(cls, shardFiles, { usePostings = true } = {}) {
+  const dir = kbDir();
+  const docs = [];
+  const docTitleKeys = [];
+  const versionParts = [];
+  const shardMeta = {};
   for (const f of shardFiles) {
     let s;
-    try { s = JSON.parse(readFileSync(join(kbDir(), f), 'utf8')); } catch (e) { console.error('[kb] could not read', f, e && e.message); continue; }
+    try { s = JSON.parse(readFileSync(join(dir, f), 'utf8')); } catch (e) { console.error('[kb] could not read', f, e && e.message); continue; }
     if (!s || s.v !== 1 || !Array.isArray(s.c)) continue;
-    version.push(f + ':' + s.built + ':' + s.c.length);
+    versionParts.push(f + ':' + s.built + ':' + s.c.length);
+    shardMeta[f] = { chunks: s.c.length, resources: s.res ? Object.keys(s.res).length : 0 };
+    const resLang = Object.create(null);
+    if (s.res) {
+      for (const rid in s.res) resLang[rid] = langOfMedium(s.res[rid] && s.res[rid].medium);
+    }
+    const titles = Array.isArray(s.titles) ? s.titles : [];
+    const titleKeysCache = new Array(titles.length);
+    for (let i = 0; i < titles.length; i++) titleKeysCache[i] = null;
     for (const r of s.c) {
-      const title = r[3] >= 0 ? s.titles[r[3]] : null;
-      const meta = s.res && s.res[r[0]]; const lang = langOfMedium(meta && meta.medium) || langOfScript(scriptOf(r[7]));
-      const d = { resource_id: r[0], page: r[1], chapter_no: r[2] || null, chapter_title: title, kind: KIND_NAME[r[4]] || 'passage', marks: r[5] || null, qno: r[6] || null, text: r[7], subj: s.subj, lang };
-      const idx = docs.push(d) - 1;
-      const ws = contentWords(d.text); lens.push(ws.length);
-      const tf = new Map(); for (const w of ws) for (const [k, wt] of keysOf(w)) tf.set(k, (tf.get(k) || 0) + wt);
-      if (title) for (const w of new Set(contentWords(title))) for (const [k] of keysOf(w)) tf.set(k, (tf.get(k) || 0) + 0.35); // a chapter-title match is a weaker signal than the text itself
-      for (const [t, c] of tf) { let p = post.get(t); if (!p) post.set(t, (p = [])); p.push(idx, c); }
+      const ti = r[3];
+      const title = ti >= 0 ? titles[ti] : null;
+      const lang = resLang[r[0]] || langOfScript(scriptOf(r[7]));
+      docs.push({ resource_id: r[0], page: r[1], chapter_no: r[2] || null, chapter_title: title, kind: KIND_NAME[r[4]] || 'passage', marks: r[5] || null, qno: r[6] || null, text: r[7], subj: s.subj, lang });
+      if (ti >= 0 && title) {
+        if (titleKeysCache[ti] === null) titleKeysCache[ti] = titleKeysFor(title) || false;
+        docTitleKeys.push(titleKeysCache[ti] || null);
+      } else {
+        docTitleKeys.push(null);
+      }
     }
   }
-  const avg = lens.length ? lens.reduce((a, b) => a + b, 0) / lens.length : 1;
-  return { docs, post, lens, avg, version: createHash('sha1').update(version.join('|')).digest('hex').slice(0, 10) };
+  const version = createHash('sha1').update(versionParts.join('|')).digest('hex').slice(0, 10);
+  if (usePostings && docs.length) {
+    const pre = tryLoadPostings(cls, version, docs.length, shardMeta);
+    if (pre) return { docs, post: pre.post, lens: pre.lens, avg: pre.avg, version, shardMeta, fromPostings: true };
+  }
+  const post = new Map();
+  const lens = new Array(docs.length);
+  const tf = new Map();
+  let totalLen = 0;
+  for (let idx = 0; idx < docs.length; idx++) {
+    tf.clear();
+    const text = docs[idx].text;
+    let wCount = 0;
+    if (!NON_ASCII.test(text)) {
+      const lower = text.toLowerCase();
+      ASCII_WORD.lastIndex = 0;
+      let m;
+      while ((m = ASCII_WORD.exec(lower)) !== null) {
+        const w = m[0];
+        if (w.length < 2 || STOP_EN.has(w)) continue;
+        wCount++;
+        const ks = keysOf(w);
+        if (ks.length === 1) {
+          const k0 = ks[0][0];
+          tf.set(k0, (tf.get(k0) || 0) + 1);
+        } else {
+          for (let j = 0; j < ks.length; j++) tf.set(ks[j][0], (tf.get(ks[j][0]) || 0) + ks[j][1]);
+        }
+      }
+    } else {
+      const ws = words(text);
+      for (let i = 0; i < ws.length; i++) {
+        const w = ws[i];
+        if (w.length < 2 || isStop(w)) continue;
+        wCount++;
+        const ks = keysOf(w);
+        for (let j = 0; j < ks.length; j++) tf.set(ks[j][0], (tf.get(ks[j][0]) || 0) + ks[j][1]);
+      }
+    }
+    lens[idx] = wCount;
+    totalLen += wCount;
+    const tKeys = docTitleKeys[idx];
+    if (tKeys) {
+      for (let j = 0; j < tKeys.length; j++) tf.set(tKeys[j], (tf.get(tKeys[j]) || 0) + 0.35);
+    }
+    for (const [t, c] of tf) {
+      let p = post.get(t);
+      if (!p) post.set(t, (p = []));
+      p.push(idx, c);
+    }
+  }
+  const avg = lens.length ? totalLen / lens.length : 1;
+  return { docs, post, lens, avg, version, shardMeta, fromPostings: false };
 }
-export function loadClass(cls) {
+export function loadClass(cls, opts) {
   const key = String(cls);
-  if (!INDEX.has(key)) {
+  const usePostings = !opts || opts.usePostings !== false;
+  if (!usePostings || !INDEX.has(key)) {
     let files = [];
     try { files = existsSync(kbDir()) ? readdirSync(kbDir()).filter((f) => f.startsWith(key + '-') && f.endsWith('.json')).sort() : []; } catch (e) { files = []; }
-    INDEX.set(key, buildIndex(key, files));
+    const built = buildIndex(key, files, { usePostings });
+    if (usePostings) INDEX.set(key, built);
+    return built;
   }
   return INDEX.get(key);
 }
@@ -244,7 +377,7 @@ export function retrieve({ cls, subj, chapterNo, kinds, text, lang, limit = 6, m
   // no subject named: the best hit decides the subject; other subjects only stay if nearly as relevant
   const top = raw[0]; const focus = !subj && top ? top : null;
   for (const r of raw) {
-    if (focus && r.subj !== focus.subj && r.rank < focus.rank * 0.6) continue;
+    if (focus && r.subj !== focus.subj && r.rank < focus.rank * 0.85) continue;
     const n = per.get(r.resource_id) || 0; if (n >= maxPerResource) continue;
     per.set(r.resource_id, n + 1); rows.push(r); if (rows.length >= limit) break;
   }
@@ -284,7 +417,14 @@ export const sourcesOf = (kept) => kept.map((r, i) => ({ n: i + 1, id: r.resourc
 // Keeps only [n] markers that point at a real retrieved excerpt.
 export function checkCitations(answer, sourceCount) {
   const used = new Set();
-  const clean = String(answer || '').replace(/\[(\d{1,2})\]/g, (m, d) => {
+  const normalized = String(answer || '')
+    .replace(/【(\d{1,2}(?:\s*,\s*\d{1,2})*)(?:†[^】]*)?】/g, (_, nums) =>
+      nums.split(',').map((x) => '[' + x.trim() + ']').join(' ')
+    )
+    .replace(/\[(\d{1,2}(?:\s*,\s*\d{1,2})+)\]/g, (_, nums) =>
+      nums.split(',').map((x) => '[' + x.trim() + ']').join(' ')
+    );
+  const clean = normalized.replace(/\[(\d{1,2})\]/g, (m, d) => {
     const n = Number(d); if (n >= 1 && n <= sourceCount) { used.add(n); return m; } return '';
   }).replace(/[ \t]{2,}/g, ' ');
   return { text: clean.trim(), used: [...used].sort((a, b) => a - b) };

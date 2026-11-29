@@ -1,15 +1,25 @@
 // LFHS Academic Hub - Offline Service Worker (Cache-first for app shell, network-only for APIs & PDF streams)
-const CACHE_NAME = 'lfhs-cache-v31';
+const CACHE_NAME = 'lfhs-cache-v32';
 const APP_SHELL = [
   '/',
   '/index.html',
   '/antigravity.html',
   '/about.html',
+  '/vanguard.html',
+  '/hall-runner.html',
+  '/404.html',
+  '/styles/tokens.css',
+  '/styles/components.css',
+  '/lib/store.js',
+  '/lib/a11y.js',
   '/data/pdfs.js',
+  '/data/study-data.json',
   '/egg.js',
   '/pictures/campus.webp',
   '/pictures/campus-icon-192.webp',
   '/pictures/campus-icon-512.webp',
+  '/pictures/favicon.svg',
+  '/pictures/favicon-192.png',
   '/manifest.webmanifest'
 ];
 

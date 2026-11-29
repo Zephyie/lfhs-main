@@ -39,7 +39,7 @@ const KB_DIR = resolve(A['kb-dir'] || 'api/_kb');
 const DRY = !!A['dry-run'];
 const FORCE = !!A.force;
 const OCR_MODE = A.ocr === 'off' ? 'off' : 'auto';
-const MEDIA = ['english', 'malayalam', 'hindi'];
+const MEDIA_PREFIXES = ['english', 'malayalam', 'hindi', 'bilingual'];
 const langOf = (e) => { const m = String(e.medium || 'English').toLowerCase(); return m.startsWith('mal') ? 'malayalam' : m.startsWith('hin') ? 'hindi' : 'english'; };
 const CLASSES = ['8', '9', '10'];
 const list = (v) => (typeof v === 'string' ? v.split(',').map((s) => s.trim()).filter(Boolean) : null);
@@ -367,7 +367,7 @@ function validateEntry(e) {
   if (!e || typeof e.id !== 'string' || !e.id.trim()) return 'catalog entry has no id';
   if (!classesOf(e).length) return 'class must be 8, 9, 10 or 8-9 (got ' + JSON.stringify(e.cls) + ')';
   if (typeof e.subj !== 'string' || !/^[a-z]+$/.test(e.subj)) return 'subject must be a lowercase key (got ' + JSON.stringify(e.subj) + ')';
-  if (e.medium != null && !MEDIA.includes(String(e.medium).toLowerCase())) return 'medium must be English, Malayalam or Hindi (got ' + JSON.stringify(e.medium) + ')';
+  if (e.medium != null && !MEDIA_PREFIXES.some((p) => String(e.medium).toLowerCase().trim().startsWith(p))) return 'medium must start with English, Malayalam, Hindi or Bilingual (got ' + JSON.stringify(e.medium) + ')';
   if (A.local ? !e.file : !/^https?:\/\//i.test(String(e.url || ''))) return A.local ? 'no file name in catalog' : 'url is missing or not http(s)';
   return null;
 }
@@ -379,13 +379,23 @@ function validatePdf(path) {
   const pages = Number((info.match(/^Pages:\s+(\d+)/m) || [])[1]); if (!pages) throw new Error('PDF reports no pages'); return pages;
 }
 
-// Size used to decide "unchanged": the catalog's bytes, else the local file, else the server's content-length.
+// Size used to decide "unchanged": local file (if --local), else live server content-length when available, falling back to catalog bytes.
 async function probeSize(e) {
-  if (e.bytes) return e.bytes;
   try {
-    if (A.local) { const f = join(resolve(A.local), e.file); return existsSync(f) ? statSync(f).size : 0; }
-    const r = await fetch(e.url, { method: 'HEAD', signal: AbortSignal.timeout(15000) }); return r.ok ? Number(r.headers.get('content-length')) || 0 : 0;
-  } catch (x) { return 0; }
+    if (A.local) {
+      const f = join(resolve(A.local), e.file);
+      if (existsSync(f)) return statSync(f).size;
+      return e.bytes || 0;
+    }
+    if (e.url) {
+      const r = await fetch(e.url, { method: 'HEAD', signal: AbortSignal.timeout(15000) });
+      if (r.ok) {
+        const len = Number(r.headers.get('content-length'));
+        if (len > 0) return len;
+      }
+    }
+  } catch (x) { /* fall back to catalog bytes */ }
+  return e.bytes || 0;
 }
 
 /* ---------------- main ---------------- */
@@ -432,7 +442,7 @@ async function main() {
         const own = (r.chunks.map((c) => c.text).join('').match(scriptRe[lang]) || []).length;
         if (own / Math.max(1, chars) < 0.3) { status = 'wrong_script'; problem = 'text is not mostly ' + lang + ' script (' + Math.round(100 * own / Math.max(1, chars)) + '%): wrong medium in catalog, wrong book, or a legacy-font PDF that needs OCR'; }
       }
-      const meta = { bytes: e.bytes || bytes.length, sha, pages: r.pages, chunks: r.chunks.length, skipped: r.skipped.length, usable: textPages, ocr: r.ocrPages.length, medium: String(e.medium || 'English'), status };
+      const meta = { bytes: bytes.length || e.bytes, sha, pages: r.pages, chunks: r.chunks.length, skipped: r.skipped.length, usable: textPages, ocr: r.ocrPages.length, medium: String(e.medium || 'English'), status };
       stats.pages += r.pages; stats.ocr += r.ocrPages.length; stats.skippedPages += r.skipped.length;
       if (problem && lang !== 'english') { console.log(tag + (e.title || e.file) + ' | ' + lang + ' | FAILED: ' + problem); stats.failed.push(e.id + ' ' + problem); continue; }
       if (!DRY) classes.forEach((c) => putResource(getShard(c, e.subj), e, meta, r.chunks));

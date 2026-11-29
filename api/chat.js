@@ -105,7 +105,7 @@ function askOpenRouter(job, deadline) {
   if (!spend(job)) return Promise.resolve({ ok: false, status: 504, data: { message: 'attempt_budget' } });
   return send('https://openrouter.ai/api/v1/chat/completions', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + OR_KEY, 'HTTP-Referer': 'https://lfhs-academic-hub.vercel.app', 'X-Title': 'LFHS Academic Hub' },
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + OR_KEY, 'HTTP-Referer': 'https://lfhs-site.vercel.app', 'X-Title': 'LFHS Academic Hub' },
     body: JSON.stringify({ model: OR_MODELS[0], models: OR_MODELS, max_tokens: job.maxTokens, temperature: job.temperature, messages: [{ role: 'system', content: job.system }].concat(job.msgs.map((m) => ({ role: m.role === 'model' ? 'assistant' : 'user', content: m.text }))) }),
   }, 9000, deadline);
 }
@@ -217,14 +217,21 @@ function shapeCards(reply, n, want) {
 }
 const normQ = (t) => normText(t).toLowerCase().replace(/[^\p{L}\p{M}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 80); // keeps Malayalam / Hindi letters and combining marks
 // Items written WITHOUT textbook excerpts. They carry general:true so the app can label them "general answer*".
-function shapeQuizGeneral(reply, want, seen) {
+function shapeQuizGeneral(reply, want, seen, mcq = true) {
   const d = parseJson(reply); const list = d && Array.isArray(d.questions) ? d.questions : []; const out = [];
   for (const x of list) {
-    if (!x || typeof x.q !== 'string' || !x.q.trim() || !Array.isArray(x.options) || x.options.length !== 4 || typeof x.answer !== 'number') continue;
-    const opts = x.options.map((o) => String(o == null ? '' : o).trim().slice(0, 160)); const ans = Number(x.answer);
-    if (opts.some((o) => !o) || !Number.isInteger(ans) || ans < 0 || ans > 3) continue;
-    const k = normQ(x.q); if (seen.has(k)) continue; seen.add(k);
-    out.push({ q: x.q.trim().slice(0, 320), options: opts, answer: ans, explain: String(x.explain || '').trim().slice(0, 300), general: true });
+    if (!x || typeof x.q !== 'string' || !x.q.trim()) continue;
+    if (mcq) {
+      if (!Array.isArray(x.options) || x.options.length !== 4 || typeof x.answer !== 'number') continue;
+      const opts = x.options.map((o) => String(o == null ? '' : o).trim().slice(0, 160)); const ans = Number(x.answer);
+      if (opts.some((o) => !o) || !Number.isInteger(ans) || ans < 0 || ans > 3) continue;
+      const k = normQ(x.q); if (seen.has(k)) continue; seen.add(k);
+      out.push({ q: x.q.trim().slice(0, 320), options: opts, answer: ans, explain: String(x.explain || '').trim().slice(0, 300), general: true });
+    } else {
+      if (typeof x.a !== 'string' || !x.a.trim()) continue;
+      const k = normQ(x.q); if (seen.has(k)) continue; seen.add(k);
+      out.push({ q: x.q.trim().slice(0, 320), a: x.a.trim().slice(0, 500), explain: String(x.explain || '').trim().slice(0, 300), general: true });
+    }
     if (out.length >= want) break;
   }
   return out;
@@ -338,11 +345,11 @@ async function practiceSet(res, ctx, topic, only, deadline) {
     const langName = subj === 'malayalam' ? 'Malayalam (Malayalam script)' : subj === 'hindi' ? 'Hindi (Devanagari script)' : scriptOf(topic) === 'ml' ? 'Malayalam (Malayalam script)' : scriptOf(topic) === 'hi' ? 'Hindi (Devanagari script)' : 'the language the student writes in';
     const baseG = 'You write study material for a ' + clsName(cls) + ' Kerala SCERT student. This material is NOT taken from the textbook, so keep it at ' + clsName(cls) + ' level, accurate and exam-style. Write in ' + langName + '.';
     const job = action === 'quiz'
-      ? { system: baseG + ' Reply with ONLY JSON: {"questions":[{"q":"...","options":["..","..","..",".."],"answer":0,"explain":".."}]} where answer is the index 0-3. Keep each question under 20 words.', msgs: [{ role: 'user', text: 'Write exactly ' + need + ' multiple-choice questions on: ' + topic + (ctx.subjLabel ? ' (' + ctx.subjLabel + ')' : '') + (avoid ? '\nDo not repeat these:\n' + avoid : '') }], maxTokens: 160 * need + 200, temperature: 0.5 }
+      ? { system: baseG + (mcq ? ' Reply with ONLY JSON: {"questions":[{"q":"...","options":["..","..","..",".."],"answer":0,"explain":".."}]} where answer is the index 0-3. Keep each question under 20 words.' : ' Reply with ONLY JSON: {"questions":[{"q":"...","a":"model answer","explain":".."}]}. Keep each question under 20 words.'), msgs: [{ role: 'user', text: 'Write exactly ' + need + (mcq ? ' multiple-choice' : ' short-answer') + ' questions on: ' + topic + (ctx.subjLabel ? ' (' + ctx.subjLabel + ')' : '') + (avoid ? '\nDo not repeat these:\n' + avoid : '') }], maxTokens: 160 * need + 200, temperature: 0.5 }
       : { system: baseG + ' Reply with ONLY JSON {"cards":[{"q":"...","a":"... (under 60 words)"}]}.', msgs: [{ role: 'user', text: 'Make exactly ' + need + ' flashcards on: ' + topic + (ctx.subjLabel ? ' (' + ctx.subjLabel + ')' : '') + (avoid ? '\nDo not repeat these:\n' + avoid : '') }], maxTokens: 140 * need + 200, temperature: 0.5 };
-    const out = await run(job);
+    const out = await dedupe(key ? key + ':gen:' + need : 'gen' + Math.random(), () => run(job));
     if (out.error) { if (!items.length) return fail(res, out.error); }
-    else { provider = provider || out.provider; items = items.concat(action === 'quiz' ? shapeQuizGeneral(out.reply, need, seen) : shapeCardsGeneral(out.reply, need, seen)); }
+    else { provider = provider || out.provider; items = items.concat(action === 'quiz' ? shapeQuizGeneral(out.reply, need, seen, mcq) : shapeCardsGeneral(out.reply, need, seen)); }
   }
   if (!items.length) return res.status(200).json({ reply: 'I could not build ' + (action === 'quiz' ? 'questions' : 'flashcards') + ' for this topic. Try a broader topic or a chapter name.', noEvidence: true, sources: [], items: [], requested: wantN, returned: 0, provider });
   const payload = { items, sources, requested: wantN, returned: items.length, groundedCount, generalCount: items.length - groundedCount, shortfall: items.length < wantN, grounded: groundedCount > 0, provider };
@@ -407,7 +414,7 @@ async function study(res, body, ctx, only, deadline) {
 function cleanCtx(c) {
   if (!c || typeof c !== 'object') return null;
   const cls = String(c.cls || ''); if (!CLASSES.includes(cls)) return null;
-  const KNOWN = ['maths', 'physics', 'chemistry', 'biology', 'english', 'ss', 'ict', 'science', 'art', 'career', 'malayalam', 'hindi'];
+  const KNOWN = ['maths', 'physics', 'chemistry', 'biology', 'english', 'ss', 'ict', 'science', 'art', 'career', 'malayalam', 'hindi', 'general'];
   const raw = String(c.subj || '').toLowerCase().trim();
   const subj = KNOWN.includes(raw) ? raw : subjectKey(c.subj, cls);
   const label = String(c.subjLabel || c.subj || '').slice(0, 40);

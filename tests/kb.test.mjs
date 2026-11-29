@@ -44,6 +44,12 @@ await t('context is numbered; citations to non-existent excerpts are stripped', 
   assert.ok(context.startsWith('[1] (p.')); const c = K.checkCitations('A [1]. Fake [9]. Also [' + src.length + '].', src.length);
   assert.ok(!c.text.includes('[9]') && c.used.includes(1));
 });
+await t('citation normalization handles OpenAI/Groq markers and multi-citation lists', () => {
+  const c = K.checkCitations('Fact 【2†L1-L2】 and 【2†source】 and 【2】 plus [1, 9] and [1,2].', 3);
+  assert.ok(c.text.includes('[2]') && !c.text.includes('【') && !c.text.includes('L1-L2'));
+  assert.ok(c.text.includes('[1]') && !c.text.includes('[9]'));
+  assert.deepEqual(c.used, [1, 2]);
+});
 await t('cache keys separate class, subject, chapter, type, count, question type, version', () => {
   const b = { type: 'quiz', cls: '10', subj: 'biology', chapter: 1, topic: 'Genetics', count: 5, qtype: 'mcq', version: 'v1' }; const k = K.cacheKey(b);
   for (const [f, v] of [['cls', '9'], ['subj', 'physics'], ['chapter', 2], ['version', 'v2'], ['type', 'flashcards'], ['count', 10], ['qtype', 'short']]) assert.notEqual(K.cacheKey({ ...b, [f]: v }), k, f);

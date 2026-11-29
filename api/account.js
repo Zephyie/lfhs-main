@@ -149,7 +149,7 @@ async function authSession(tokenOrBearer) {
 const cleanName = (v) => String(v || '').trim().toLowerCase();
 const validName = (n) => /^[a-z0-9_.]{3,20}$/.test(n);
 const validPass = (p) => typeof p === 'string' && p.length >= 6 && p.length <= 100;
-const cleanData = (d) => {
+const cleanData = (d, opts = {}) => {
   if (!d || typeof d !== 'object' || Array.isArray(d)) return {};
   const out = {};
   const str = (v, n) => typeof v === 'string' ? v.trim().slice(0, n) : '';
@@ -239,10 +239,10 @@ const cleanData = (d) => {
       if (!cls || !id || !topic) return null;
       const missed = Array.isArray(h.missed) ? h.missed.slice(0, 10).map((q) => {
         if (!q || typeof q !== 'object' || typeof q.q !== 'string' || !Array.isArray(q.options) || q.options.length !== 4) return null;
-        const options = q.options.map((o) => str(o, 100));
+        const options = q.options.map((o) => str(o, 160));
         const answer = Number(q.answer);
         if (!q.q.trim() || options.some((o) => !o) || !Number.isInteger(answer) || answer < 0 || answer > 3) return null;
-        return { q: str(q.q, 240), options, answer, explain: str(q.explain, 180) };
+        return { q: str(q.q, 320), options, answer, explain: str(q.explain, 300) };
       }).filter(Boolean) : [];
       const date = Number(h.date);
       return {
@@ -252,7 +252,30 @@ const cleanData = (d) => {
       };
     }).filter(Boolean);
   }
-  out.updatedAt = new Date().toISOString();
+  if (Array.isArray(d.aiSaved)) {
+    out.aiSaved = d.aiSaved.slice(-25).map((x) => {
+      if (!x || typeof x !== 'object') return null;
+      const q = str(x.q, 320), a = str(x.a, 800);
+      const t = Number(x.t);
+      if (!q || !a || !Number.isFinite(t)) return null;
+      const s = Array.isArray(x.s) ? x.s.slice(0, 6).map((p) => {
+        if (!p || typeof p !== 'object') return null;
+        const id = str(p.id, 40), page = Math.max(1, Math.min(2000, Math.floor(Number(p.page) || 0)));
+        return id && page ? { id, page } : null;
+      }).filter(Boolean) : undefined;
+      return s && s.length ? { q, a, s, t } : { q, a, t };
+    }).filter(Boolean);
+  }
+  if (Array.isArray(d.updSeen)) {
+    out.updSeen = d.updSeen.slice(0, 80).map((id) => str(id, 40)).filter(Boolean);
+  } else if (typeof d.updSeen === 'string') {
+    out.updSeen = str(d.updSeen, 40);
+  }
+  if (opts && opts.refreshTimestamp) {
+    out.updatedAt = new Date().toISOString();
+  } else if (typeof d.updatedAt === 'string' && !Number.isNaN(Date.parse(d.updatedAt))) {
+    out.updatedAt = d.updatedAt.trim().slice(0, 40);
+  }
   return out;
 };
 
@@ -315,11 +338,15 @@ export default async function handler(req, res) {
       await kvSet(throttleKey, '1', 300);
       const raw = await kvGet('user:' + username);
       if (raw) {
-        const queue = JSON.parse((await kvGet('pwreset:queue')) || '[]');
-        const existing = queue.find((q) => q.username === username && !q.reviewed);
-        if (!existing) {
-          queue.unshift({ id: randomUUID(), username, created: new Date().toISOString(), reviewed: false });
-          await kvSet('pwreset:queue', JSON.stringify(queue.slice(0, 100)));
+        let existing = null;
+        try { existing = JSON.parse((await kvGet('pwreset:user:' + username)) || 'null'); } catch (e) {}
+        if (!existing || existing.reviewed) {
+          await kvSet('pwreset:user:' + username, JSON.stringify({
+            id: randomUUID(),
+            username,
+            created: new Date().toISOString(),
+            reviewed: false,
+          }));
         }
       }
       return res.status(200).json({ ok: true });
@@ -347,12 +374,50 @@ export default async function handler(req, res) {
 
     if (body.action === 'listPasswordResetRequests') {
       if (!isOwner) return res.status(403).json({ error: 'Owner account required.' });
-      const requests = JSON.parse((await kvGet('pwreset:queue')) || '[]');
-      return res.status(200).json({ ok: true, requests: requests.filter((q) => q && !q.reviewed).slice(0, 100) });
+      const [rows, legacyRaw] = await Promise.all([
+        sb('GET', 'kv?key=like.pwreset%3Auser%3A%25&select=key,value&limit=200'),
+        kvGet('pwreset:queue'),
+      ]);
+      const byUser = new Map();
+      for (const row of rows || []) {
+        try {
+          const item = JSON.parse(row.value || 'null');
+          if (item && item.username) byUser.set(item.username, item);
+        } catch (e) {}
+      }
+      let legacy = [];
+      try { legacy = JSON.parse(legacyRaw || '[]'); } catch (e) { legacy = []; }
+      const requests = [];
+      const seenIds = new Set();
+      for (const item of byUser.values()) {
+        if (item && !item.reviewed) {
+          requests.push(item);
+          if (item.id) seenIds.add(item.id);
+        }
+      }
+      for (const q of Array.isArray(legacy) ? legacy : []) {
+        if (q && !q.reviewed && !byUser.has(q.username) && (!q.id || !seenIds.has(q.id))) {
+          requests.push(q);
+          if (q.id) seenIds.add(q.id);
+        }
+      }
+      requests.sort((a, b) => String(b.created || '').localeCompare(String(a.created || '')));
+      return res.status(200).json({ ok: true, requests: requests.slice(0, 100) });
     }
     if (body.action === 'resolvePasswordReset') {
       if (!isOwner) return res.status(403).json({ error: 'Owner account required.' });
       const id = String(body.id || '').slice(0, 80);
+      const rows = await sb('GET', 'kv?key=like.pwreset%3Auser%3A%25&select=key,value&limit=200');
+      for (const row of rows || []) {
+        let item = null;
+        try { item = JSON.parse(row.value || 'null'); } catch (e) {}
+        if (item && item.id === id) {
+          item.reviewed = true;
+          item.reviewedAt = new Date().toISOString();
+          await kvSet(row.key, JSON.stringify(item));
+          return res.status(200).json({ ok: true });
+        }
+      }
       const requests = JSON.parse((await kvGet('pwreset:queue')) || '[]');
       const found = requests.find((q) => q && q.id === id);
       if (!found) return res.status(404).json({ error: 'Request not found.' });
@@ -363,18 +428,26 @@ export default async function handler(req, res) {
     }
     if (body.action === 'listMembers') {
       if (!isOwner) return res.status(403).json({ error: 'Owner account required.' });
-      const rows = await sb('GET', 'kv?key=like.user%3A%25&select=key,value&limit=500');
+      const q = typeof body.q === 'string' ? body.q.trim().toLowerCase().slice(0, 40) : '';
+      const cursor = typeof body.cursor === 'string' ? body.cursor.trim().toLowerCase().slice(0, 40) : '';
+      const limitRaw = Number(body.limit);
+      const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? Math.max(1, Math.min(500, Math.floor(limitRaw))) : 500;
+      const rows = await sb('GET', 'kv?key=like.user%3A%25&order=key.asc&select=key,value&limit=500');
       const members = [];
       for (const row of rows || []) {
         const username = String(row.key || '').slice(5);
         if (!validName(username)) continue;
+        if (q && !username.includes(q)) continue;
         let u = {}; try { const parsed = JSON.parse(row.value || '{}'); if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) u = parsed; } catch (e) {}
         await removeUnissuedCreatorRole(username, u);
-        const isOwner = !!OWNER_USERNAME && username === OWNER_USERNAME;
-        members.push({ username, role: isOwner ? 'owner' : (u.role || 'user'), isOwner, created: u.created || null, classAccount: u.classAccount === true });
+        const isTargetOwner = !!OWNER_USERNAME && username === OWNER_USERNAME;
+        members.push({ username, role: isTargetOwner ? 'owner' : (u.role || 'user'), isOwner: isTargetOwner, created: u.created || null, classAccount: u.classAccount === true });
       }
-      members.sort((a, b) => a.username.localeCompare(b.username));
-      return res.status(200).json({ ok: true, members });
+      members.sort((a, b) => (a.username < b.username ? -1 : a.username > b.username ? 1 : 0));
+      const afterCursor = cursor ? members.filter((m) => m.username > cursor) : members;
+      const page = afterCursor.slice(0, limit);
+      const hasMore = afterCursor.length > limit;
+      return res.status(200).json({ ok: true, members: page, ...(hasMore ? { nextCursor: page[page.length - 1].username } : {}) });
     }
     if (body.action === 'memberProfile') {
       if (!isOwner) return res.status(403).json({ error: 'Owner account required.' });
@@ -441,6 +514,7 @@ export default async function handler(req, res) {
       if (!(await kvGet('user:' + username))) return res.status(404).json({ error: 'Member not found.' });
       await kvDel('user:' + username);
       try {
+        await kvDel('pwreset:user:' + username);
         const queue = JSON.parse((await kvGet('pwreset:queue')) || '[]');
         const remaining = queue.filter((q) => !q || q.username !== username);
         if (remaining.length !== queue.length) await kvSet('pwreset:queue', JSON.stringify(remaining.slice(0, 100)));
@@ -466,11 +540,12 @@ export default async function handler(req, res) {
     }
 
     if (body.action === 'load') {
-      return res.status(200).json({ ok: true, data: cleanData(sessionUser.data), updatedAt: (sessionUser.data && sessionUser.data.updatedAt) || null });
+      const cleaned = cleanData(sessionUser.data, { refreshTimestamp: false });
+      return res.status(200).json({ ok: true, data: cleaned, updatedAt: cleaned.updatedAt || (sessionUser.data && sessionUser.data.updatedAt) || null });
     }
 
     if (body.action === 'save') {
-      const data = cleanData(body.data);
+      const data = cleanData(body.data, { refreshTimestamp: true });
       if (JSON.stringify(data).length > MAX_DATA_CHARS) return res.status(413).json({ error: 'Too much data to save.' });
       const userRaw = await kvGet('user:' + s.u);
       const userObj = userRaw ? JSON.parse(userRaw) : {};

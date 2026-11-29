@@ -5,13 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>About Us — LFHS Academic Hub</title>
 <meta name="description" content="A calmer, student-built space for Little Flower High School learners to find study resources, plan their day, and explore what comes next." />
+<link rel="canonical" href="https://lfhs-site.vercel.app/about.html">
 <meta property="og:title" content="LFHS Academic Hub — Your next chapter starts here" />
 <meta property="og:description" content="A calmer, student-built space for Little Flower High School learners to find study resources, plan their day, and explore what comes next." />
 <meta property="og:type" content="website" />
+<meta property="og:url" content="https://lfhs-site.vercel.app/about.html" />
+<meta property="og:image" content="https://lfhs-site.vercel.app/pictures/og-image-2.jpg" />
 <meta name="twitter:card" content="summary_large_image" />
-<link rel="icon" type="image/webp" href="/pictures/campus-icon-192.webp">
-<link rel="shortcut icon" type="image/webp" href="/pictures/campus-icon-192.webp">
-<link rel="apple-touch-icon" href="/pictures/campus-icon-192.webp">
+<meta name="twitter:title" content="LFHS Academic Hub — Your next chapter starts here" />
+<meta name="twitter:description" content="A calmer, student-built space for Little Flower High School learners to find study resources, plan their day, and explore what comes next." />
+<meta name="twitter:image" content="https://lfhs-site.vercel.app/pictures/og-image-2.jpg" />
+<link rel="icon" type="image/svg+xml" href="/pictures/favicon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="/pictures/favicon-192.png">
+<link rel="apple-touch-icon" href="/pictures/favicon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=JetBrains+Mono:wght@500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -45,6 +51,7 @@
 
 html {
   scroll-behavior: smooth;
+  scroll-padding-bottom: 104px;
   background: var(--bg);
   color-scheme: dark;
   width: 100%;
@@ -139,7 +146,7 @@ button {
   transform: translateY(0);
 }
 
-a:focus-visible, button:focus-visible {
+a:focus-visible, button:focus-visible, [role="button"]:focus-visible, [tabindex]:focus-visible {
   outline: 2px solid #7dd3fc;
   outline-offset: 3px;
 }
@@ -2067,26 +2074,48 @@ body.inspect-wireframes [data-build-node] {
   box-shadow: 0 0 18px rgba(56, 189, 248, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.3);
 }
 
+.hud-btn.hud-sound-btn {
+  border-color: rgba(56, 189, 248, 0.34);
+}
+
 .hud-btn.hud-sound-btn.muted {
-  opacity: 0.65;
+  opacity: 0.72;
   color: #94a3b8;
+  border-color: rgba(148, 163, 184, 0.22);
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.65) 0%, rgba(15, 23, 42, 0.38) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 .hud-sound-eq {
   display: inline-flex;
   align-items: flex-end;
-  gap: 1.5px;
-  height: 10px;
+  gap: 2px;
+  height: 12px;
+  padding: 2px 4px;
+  border-radius: 4px;
+  background: rgba(56, 189, 248, 0.14);
   margin-left: 2px;
 }
 
 .hud-sound-eq i {
   display: block;
   width: 2px;
-  height: 3px;
   background: #38bdf8;
-  border-radius: 1px;
-  transition: height 0.08s ease;
+  border-radius: 99px;
+  transition: height 0.1s ease, background 0.16s ease;
+}
+
+.hud-sound-eq i:nth-child(1) { height: 5px; }
+.hud-sound-eq i:nth-child(2) { height: 8px; }
+.hud-sound-eq i:nth-child(3) { height: 4px; }
+
+.hud-btn.hud-sound-btn.muted .hud-sound-eq {
+  background: rgba(148, 163, 184, 0.12);
+}
+
+.hud-btn.hud-sound-btn.muted .hud-sound-eq i {
+  height: 2px;
+  background: #64748b;
 }
 
 .hud-btn.sound-peaking .hud-sound-eq i:nth-child(1) { height: 8px; }
@@ -2159,6 +2188,9 @@ body.inspect-wireframes [data-build-node] {
 }
 
 @media (max-width: 640px) {
+  html {
+    scroll-padding-bottom: calc(148px + env(safe-area-inset-bottom, 0px));
+  }
   .nav {
     position: sticky;
     top: 0;
@@ -2277,7 +2309,7 @@ body.inspect-wireframes [data-build-node] {
     padding: 22px;
   }
   .footer {
-    padding-bottom: 140px;
+    padding-bottom: calc(152px + env(safe-area-inset-bottom, 0px));
     flex-direction: column;
     align-items: flex-start;
   }
@@ -2483,7 +2515,7 @@ html{scroll-behavior:auto}
         <div class="dash-top">
           <div data-build-node="dash-header-left" data-build-type="frame">
             <div class="dash-title">LFHS ACADEMIC HUB</div>
-            <div class="dash-sub" id="dashNextMilestone">Your learning space</div>
+            <div class="dash-sub" id="dashNextMilestone">Kerala SCERT Syllabus</div>
           </div>
           <div class="avatar" data-build-node="dash-avatar" data-build-type="frame">LF</div>
         </div>
@@ -2538,10 +2570,10 @@ html{scroll-behavior:auto}
         </div>
         <div style="display:flex;justify-content:space-between;font-size:11px;color:#9eafc9;position:relative;z-index:2" data-build-node="dash-momentum" data-build-type="frame">
           <span>Learning progress</span>
-          <strong id="dashProgressVal" style="color:#dce7fb;font-variant-numeric:tabular-nums">68% · A step at a time</strong>
+          <strong id="dashProgressVal" style="color:#dce7fb;font-variant-numeric:tabular-nums">Kerala SCERT · Ready</strong>
         </div>
         <div class="progress" data-build-node="dash-momentum" data-build-type="frame">
-          <i id="dashProgressFill" style="width:68%"></i>
+          <i id="dashProgressFill" style="width:0%"></i>
         </div>
       </div>
 
@@ -2829,7 +2861,7 @@ html{scroll-behavior:auto}
       <svg id="hudPlayPauseSvg" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
     </button>
     <button type="button" class="hud-btn" id="hudSpeedBtn" aria-label="Toggle 2x build speed" aria-pressed="false">2x</button>
-    <button type="button" class="hud-btn hud-sound-btn" id="hudSoundBtn" aria-label="Mute sound effects" aria-pressed="true">
+    <button type="button" class="hud-btn hud-sound-btn" id="hudSoundBtn" aria-label="Mute sound effects (SFX on)" aria-pressed="true">
       <svg id="hudSoundSvg" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
       <span class="btn-label-hide-sm">SFX</span>
       <span class="hud-sound-eq" aria-hidden="true"><i></i><i></i><i></i></span>
@@ -2848,14 +2880,58 @@ html{scroll-behavior:auto}
   </div>
 </aside>
 
+<script src="/data/pdfs.js"></script>
 <script>
 (() => {
 
   const TOTAL_LAYERS = 252;
   const TOTAL_DURATION_MS = 14800;
   const AGENT_DEFS = [{"id":"ag-0","label":"ui-architect","role":"Structural Layout","color":"#38bdf8","bg":"#0284c7","cursorType":"pointer"},{"id":"ag-1","label":"type-foundry","role":"Optical Typography","color":"#60a5fa","bg":"#2563eb","cursorType":"ibeam"},{"id":"ag-2","label":"crop-director","role":"Viewport & Aspect","color":"#fbbf24","bg":"#d97706","cursorType":"crop"},{"id":"ag-3","label":"layout-engine","role":"Auto-Layout Solver","color":"#34d399","bg":"#059669","cursorType":"pointer"},{"id":"ag-4","label":"card-sculptor","role":"Surface & Glass","color":"#f472b6","bg":"#db2777","cursorType":"pointer"},{"id":"ag-5","label":"motion-rig","role":"Spring Kinematics","color":"#a78bfa","bg":"#7c3aed","cursorType":"pointer"},{"id":"ag-6","label":"grid-solver","role":"Subgrid Alignment","color":"#2dd4bf","bg":"#0d9488","cursorType":"pointer"},{"id":"ag-7","label":"token-sync","role":"Design Tokens","color":"#818cf8","bg":"#4f46e5","cursorType":"ibeam"},{"id":"ag-8","label":"bento-craft","role":"Module Assembly","color":"#fb7185","bg":"#e11d48","cursorType":"pointer"},{"id":"ag-9","label":"shader-pass","role":"Luminance & Mesh","color":"#c084fc","bg":"#9333ea","cursorType":"crop"},{"id":"ag-10","label":"dom-weaver","role":"Accessibility Tree","color":"#4ade80","bg":"#16a34a","cursorType":"pointer"},{"id":"ag-11","label":"state-machine","role":"Reactive Telemetry","color":"#facc15","bg":"#ca8a04","cursorType":"pointer"}];
-  const BUILD_STEPS = [{"key":"nav-brand-mark","startMs":100,"endMs":1150,"agentIdx":0,"color":"#38bdf8","tag":"span.brand-mark","hud":"EXTRUDE · 42×42","scrollTarget":null,"flyVector":{"dx":-28,"dy":-22,"dz":60,"rx":14,"ry":-18}},{"key":"nav-brand-text","startMs":260,"endMs":1300,"agentIdx":1,"color":"#60a5fa","tag":"div.brand-identity","hud":"KERNING · LFHS HUB","scrollTarget":null,"flyVector":{"dx":-18,"dy":-16,"dz":40,"rx":8,"ry":-10}},{"key":"nav-link-1","startMs":420,"endMs":1480,"agentIdx":3,"color":"#34d399","tag":"nav.item[0]","hud":"ANCHOR · EXPLORE","scrollTarget":null,"flyVector":{"dx":0,"dy":-24,"dz":45,"rx":12,"ry":0}},{"key":"nav-link-2","startMs":580,"endMs":1620,"agentIdx":6,"color":"#2dd4bf","tag":"nav.item[1]","hud":"ANCHOR · STORY","scrollTarget":null,"flyVector":{"dx":0,"dy":-24,"dz":45,"rx":12,"ry":0}},{"key":"nav-link-3","startMs":740,"endMs":1780,"agentIdx":8,"color":"#fb7185","tag":"nav.item[2]","hud":"ANCHOR · INSIDE","scrollTarget":null,"flyVector":{"dx":0,"dy":-24,"dz":45,"rx":12,"ry":0}},{"key":"nav-cta","startMs":900,"endMs":2020,"agentIdx":4,"helperAgentIdx":9,"color":"#f472b6","tag":"a.nav-cta","hud":"SHADER · ENTER HUB","scrollTarget":null,"flyVector":{"dx":32,"dy":-20,"dz":75,"rx":10,"ry":16}},{"key":"hero-eyebrow","startMs":980,"endMs":2220,"agentIdx":7,"color":"#818cf8","tag":"div.eyebrow-pill","hud":"TOKEN · STUDENT-BUILT","scrollTarget":null,"flyVector":{"dx":-36,"dy":14,"dz":55,"rx":10,"ry":-12}},{"key":"hero-h1-line1","startMs":1250,"endMs":3050,"agentIdx":0,"helperAgentIdx":1,"color":"#38bdf8","tag":"h1.line[0]","hud":"BEZIER · YOUR NEXT","scrollTarget":null,"flyVector":{"dx":-48,"dy":24,"dz":90,"rx":16,"ry":-14}},{"key":"hero-h1-line2","startMs":1700,"endMs":3500,"agentIdx":5,"helperAgentIdx":7,"color":"#a78bfa","tag":"h1.line[1]","hud":"BEZIER · CHAPTER","scrollTarget":null,"flyVector":{"dx":-48,"dy":28,"dz":90,"rx":16,"ry":-14}},{"key":"hero-h1-line3","startMs":2150,"endMs":4050,"agentIdx":9,"helperAgentIdx":0,"color":"#c084fc","tag":"h1.gradient","hud":"AURORA · HERE.","scrollTarget":null,"flyVector":{"dx":-40,"dy":32,"dz":110,"rx":18,"ry":-16}},{"key":"hero-copy","startMs":2750,"endMs":5050,"agentIdx":1,"color":"#60a5fa","tag":"p.hero-copy","hud":"STREAM · 154 CHARS","scrollTarget":null},{"key":"hero-btn-primary","startMs":3950,"endMs":5300,"agentIdx":4,"helperAgentIdx":10,"color":"#f472b6","tag":"a.button.primary","hud":"SURFACE · PRIMARY CTA","scrollTarget":null,"flyVector":{"dx":-24,"dy":28,"dz":85,"rx":14,"ry":-12}},{"key":"hero-btn-secondary","startMs":4250,"endMs":5580,"agentIdx":10,"color":"#4ade80","tag":"a.button.secondary","hud":"GLASS · SECONDARY","scrollTarget":null,"flyVector":{"dx":18,"dy":28,"dz":75,"rx":14,"ry":10}},{"key":"hero-meta-1","startMs":4650,"endMs":5850,"agentIdx":6,"color":"#2dd4bf","tag":"span.meta-syllabus","hud":"META · CLASSES 8-10","scrollTarget":null},{"key":"hero-meta-2","startMs":4900,"endMs":6100,"agentIdx":11,"color":"#facc15","tag":"span.meta-school","hud":"META · CODE 25105","scrollTarget":null},{"key":"dash-shell","startMs":1650,"endMs":3450,"agentIdx":2,"helperAgentIdx":9,"color":"#fbbf24","tag":"section.dashboard-3d","hud":"3D RIG · 520×460 [Z+80]","scrollTarget":null,"flyVector":{"dx":64,"dy":36,"dz":140,"rx":22,"ry":-28}},{"key":"dash-header-left","startMs":2600,"endMs":3900,"agentIdx":3,"color":"#34d399","tag":"div.dash-top","hud":"DOCK · HEADER BAR","scrollTarget":null,"flyVector":{"dx":24,"dy":-24,"dz":70,"rx":12,"ry":-14}},{"key":"dash-avatar","startMs":2900,"endMs":4150,"agentIdx":8,"color":"#fb7185","tag":"div.avatar-orb","hud":"ORB · 36×36","scrollTarget":null,"flyVector":{"dx":36,"dy":-28,"dz":95,"rx":18,"ry":18}},{"key":"dash-welcome-kicker","startMs":3250,"endMs":4450,"agentIdx":7,"color":"#818cf8","tag":"div.tiny-kicker","hud":"TOKEN · MOMENTUM","scrollTarget":null},{"key":"dash-welcome-h3","startMs":3500,"endMs":4800,"agentIdx":0,"color":"#38bdf8","tag":"h3.welcome-title","hud":"DISPLAY · MAKE TODAY","scrollTarget":null},{"key":"dash-welcome-p","startMs":3800,"endMs":5100,"agentIdx":5,"color":"#a78bfa","tag":"p.welcome-sub","hud":"STREAM · FOCUS","scrollTarget":null},{"key":"dash-class-08","startMs":4250,"endMs":5550,"agentIdx":2,"color":"#fbbf24","tag":"button.class[08]","hud":"3D SLOT · CLASS 08","scrollTarget":null,"flyVector":{"dx":-32,"dy":26,"dz":95,"rx":16,"ry":-18}},{"key":"dash-class-09","startMs":4550,"endMs":5850,"agentIdx":9,"helperAgentIdx":4,"color":"#c084fc","tag":"button.class.active","hud":"3D SLOT · CLASS 09","scrollTarget":null,"flyVector":{"dx":0,"dy":34,"dz":120,"rx":20,"ry":0}},{"key":"dash-class-10","startMs":4850,"endMs":6150,"agentIdx":3,"color":"#34d399","tag":"button.class[10]","hud":"3D SLOT · CLASS 10","scrollTarget":null,"flyVector":{"dx":32,"dy":26,"dz":95,"rx":16,"ry":18}},{"key":"dash-res-notes","startMs":5350,"endMs":6650,"agentIdx":8,"color":"#fb7185","tag":"div.resource.notes","hud":"LAYER · STUDY NOTES","scrollTarget":null,"flyVector":{"dx":42,"dy":18,"dz":85,"rx":12,"ry":-14}},{"key":"dash-res-papers","startMs":5700,"endMs":6950,"agentIdx":5,"color":"#a78bfa","tag":"div.resource.papers","hud":"LAYER · QUESTION BANK","scrollTarget":null,"flyVector":{"dx":42,"dy":24,"dz":85,"rx":12,"ry":-14}},{"key":"dash-momentum","startMs":6120,"endMs":7400,"agentIdx":11,"color":"#facc15","tag":"div.progress-bar","hud":"TELEMETRY · 68%","scrollTarget":null,"flyVector":{"dx":0,"dy":24,"dz":70,"rx":10,"ry":0}},{"key":"float-ai-card","startMs":6300,"endMs":7580,"agentIdx":2,"helperAgentIdx":6,"color":"#fbbf24","tag":"aside.float-ai","hud":"ORBIT CARD · AI HELP","scrollTarget":null,"flyVector":{"dx":-56,"dy":40,"dz":135,"rx":18,"ry":-24}},{"key":"float-saved-card","startMs":6550,"endMs":7750,"agentIdx":9,"helperAgentIdx":10,"color":"#c084fc","tag":"aside.float-next","hud":"ORBIT CARD · NEXT STEP","scrollTarget":null,"flyVector":{"dx":56,"dy":-38,"dz":135,"rx":-18,"ry":24}},{"key":"strip-label","startMs":7350,"endMs":8300,"agentIdx":3,"color":"#34d399","tag":"div.strip-label","hud":"STRIP · MOMENTUM","scrollTarget":".strip"},{"key":"strip-item-1","startMs":7500,"endMs":8450,"agentIdx":0,"color":"#38bdf8","tag":"div.strip[0]","hud":"PILLAR · RESOURCES","scrollTarget":null},{"key":"strip-item-2","startMs":7650,"endMs":8600,"agentIdx":6,"color":"#2dd4bf","tag":"div.strip[1]","hud":"PILLAR · PLANNER","scrollTarget":null},{"key":"strip-item-3","startMs":7800,"endMs":8750,"agentIdx":5,"color":"#a78bfa","tag":"div.strip[2]","hud":"PILLAR · AI HELP","scrollTarget":null},{"key":"strip-item-4","startMs":7950,"endMs":8900,"agentIdx":8,"color":"#fb7185","tag":"div.strip[3]","hud":"PILLAR · PATHWAYS","scrollTarget":null},{"key":"campus-photo","startMs":8200,"endMs":9700,"agentIdx":2,"helperAgentIdx":9,"color":"#fbbf24","tag":"figure.campus-media","hud":"LENS CROP · 1.14×","scrollTarget":".campus-moment","flyVector":{"dx":-44,"dy":32,"dz":110,"rx":14,"ry":18}},{"key":"campus-head","startMs":8500,"endMs":9850,"agentIdx":0,"color":"#38bdf8","tag":"h2.campus-heading","hud":"BEZIER · COMMUNITY","scrollTarget":null},{"key":"campus-copy","startMs":8800,"endMs":10100,"agentIdx":1,"color":"#60a5fa","tag":"p.campus-story","hud":"STREAM · PANAIKULAM","scrollTarget":null},{"key":"campus-link","startMs":9100,"endMs":10300,"agentIdx":4,"color":"#f472b6","tag":"a.schoolwiki-link","hud":"LINK · SCHOOLWIKI","scrollTarget":null},{"key":"feat-head","startMs":9880,"endMs":10950,"agentIdx":0,"color":"#38bdf8","tag":"h2.bento-title","hud":"BEZIER · MORE LEARNING","scrollTarget":"#features"},{"key":"feat-sub","startMs":10050,"endMs":11150,"agentIdx":7,"color":"#818cf8","tag":"p.bento-lead","hud":"STREAM · OVERVIEW","scrollTarget":null},{"key":"feat-card-1","startMs":10320,"endMs":11500,"agentIdx":4,"helperAgentIdx":8,"color":"#f472b6","tag":"article.bento-01","hud":"BENTO · 01 LEARN","scrollTarget":null,"flyVector":{"dx":-36,"dy":32,"dz":95,"rx":14,"ry":-12}},{"key":"feat-card-2","startMs":10450,"endMs":11700,"agentIdx":3,"helperAgentIdx":6,"color":"#34d399","tag":"article.bento-02","hud":"BENTO · 02 FOCUS","scrollTarget":null,"flyVector":{"dx":36,"dy":32,"dz":95,"rx":14,"ry":12}},{"key":"feat-card-3","startMs":10650,"endMs":11900,"agentIdx":5,"color":"#a78bfa","tag":"article.bento-03","hud":"BENTO · AI HELP","scrollTarget":null,"flyVector":{"dx":-28,"dy":36,"dz":85,"rx":14,"ry":-10}},{"key":"feat-card-4","startMs":10850,"endMs":12100,"agentIdx":2,"color":"#fbbf24","tag":"article.bento-04","hud":"BENTO · PICTOBLOX","scrollTarget":null,"flyVector":{"dx":0,"dy":36,"dz":85,"rx":14,"ry":0}},{"key":"feat-card-5","startMs":11050,"endMs":12300,"agentIdx":9,"color":"#c084fc","tag":"article.bento-05","hud":"BENTO · CAREERS","scrollTarget":null,"flyVector":{"dx":28,"dy":36,"dz":85,"rx":14,"ry":10}},{"key":"about-head","startMs":11650,"endMs":12850,"agentIdx":0,"color":"#38bdf8","tag":"h2.about-heading","hud":"BEZIER · STUDENT BUILT","scrollTarget":"#about"},{"key":"about-copy","startMs":11900,"endMs":13150,"agentIdx":1,"color":"#60a5fa","tag":"p.about-copy","hud":"STREAM · MISSION","scrollTarget":null},{"key":"about-principle-1","startMs":12150,"endMs":13350,"agentIdx":10,"color":"#4ade80","tag":"div.principles[0..1]","hud":"STACK · PRINCIPLES A","scrollTarget":null,"flyVector":{"dx":34,"dy":20,"dz":75,"rx":10,"ry":-14}},{"key":"about-principle-2","startMs":12400,"endMs":13600,"agentIdx":6,"color":"#2dd4bf","tag":"div.principles[2..3]","hud":"STACK · PRINCIPLES B","scrollTarget":null,"flyVector":{"dx":34,"dy":26,"dz":75,"rx":10,"ry":-14}},{"key":"res-head","startMs":12850,"endMs":13950,"agentIdx":7,"color":"#818cf8","tag":"h2.toolkit-head","hud":"BEZIER · YOUR TOOLKIT","scrollTarget":"#resources"},{"key":"res-cards","startMs":13100,"endMs":14250,"agentIdx":8,"helperAgentIdx":3,"color":"#fb7185","tag":"div.toolkit-grid","hud":"GRID · 3 MODULES","scrollTarget":null,"flyVector":{"dx":0,"dy":34,"dz":90,"rx":14,"ry":0}},{"key":"cta-final","startMs":13550,"endMs":14700,"agentIdx":11,"helperAgentIdx":4,"color":"#facc15","tag":"section.cta-panel","hud":"FINALIZE · POSSIBILITIES","scrollTarget":".cta","flyVector":{"dx":0,"dy":38,"dz":110,"rx":16,"ry":0}}];
-  const CLASS_CURRICULUM = {"10":{"id":"10","label":"Class 10","tagline":"SSLC ready","progressPct":84,"progressNote":"84% · SSLC Board Exam Prep","nextMilestone":"SSLC Focus Area Revision & 5-Year Papers","aiPromptHint":"SSLC Exam Prep · Past paper hints","nextStepTitle":"SSLC Mock","nextStepSub":"Trig · Optics · Organic","resources":[{"id":"c10-notes","title":"Notes & study resources","subtitle":"SSLC A+ Revision Capsules · Physics · Chemistry · Maths","chapterCount":68,"paperCount":45,"type":"notes"},{"id":"c10-papers","title":"Question bank","subtitle":"SSLC Board Previous Papers (2019–2026) & Official Keys","chapterCount":40,"paperCount":52,"type":"papers"}],"subjects":[{"name":"SSLC Mathematics","code":"MAT-10","chaptersReady":11,"totalChapters":11,"highlightTopic":"Arithmetic Sequences, Trigonometry & Solids"},{"name":"SSLC Physics","code":"PHY-10","chaptersReady":7,"totalChapters":7,"highlightTopic":"Effects of Electric Current & Electromagnetic Induction"},{"name":"SSLC Chemistry","code":"CHE-10","chaptersReady":7,"totalChapters":7,"highlightTopic":"Periodic Table, Mole Concept & Organic Nomenclature"},{"name":"Career & Plus-One Pathways","code":"PATH-10","chaptersReady":8,"totalChapters":8,"highlightTopic":"HSCAP Science/Commerce/Humanities & Polytechnic"}]},"08":{"id":"08","label":"Class 08","tagline":"Build foundations","progressPct":54,"progressNote":"54% · Core concepts underway","nextMilestone":"Basic Science · Cell Clusters & Motion","aiPromptHint":"Ask about Class 8 Basic Science or Maths","nextStepTitle":"Start Ch. 1","nextStepSub":"Cells · Force · Polygons","resources":[{"id":"c8-notes","title":"Notes & study resources","subtitle":"Class 08 · Mathematics · Basic Science · Social Science","chapterCount":42,"paperCount":14,"type":"notes"},{"id":"c8-papers","title":"Question bank","subtitle":"First & Second Term Model Papers · Answer Keys","chapterCount":18,"paperCount":24,"type":"papers"}],"subjects":[{"name":"Mathematics","code":"MAT-08","chaptersReady":11,"totalChapters":12,"highlightTopic":"Identities & Polygons"},{"name":"Basic Science","code":"SCI-08","chaptersReady":15,"totalChapters":16,"highlightTopic":"Force, Pressure & Chemical Changes"},{"name":"Social Science","code":"SOC-08","chaptersReady":12,"totalChapters":14,"highlightTopic":"Early Human Life & River Valley Civilizations"},{"name":"ICT & PictoBlox","code":"ICT-08","chaptersReady":6,"totalChapters":6,"highlightTopic":"Block Coding & Interactive Sprites"}]},"09":{"id":"09","label":"Class 09","tagline":"Find your rhythm","progressPct":68,"progressNote":"68% · A step at a time","nextMilestone":"Your learning space","aiPromptHint":"Questions welcome.","nextStepTitle":"Keep going","nextStepSub":"Plan · Learn · Repeat","resources":[{"id":"c9-notes","title":"Notes & study resources","subtitle":"Subjects · Chapters · Quick access","chapterCount":56,"paperCount":22,"type":"notes"},{"id":"c9-papers","title":"Question bank","subtitle":"Model papers · Previous exams","chapterCount":28,"paperCount":36,"type":"papers"}],"subjects":[{"name":"Physics","code":"PHY-09","chaptersReady":7,"totalChapters":7,"highlightTopic":"Laws of Motion, Gravitation & Work"},{"name":"Chemistry","code":"CHE-09","chaptersReady":7,"totalChapters":7,"highlightTopic":"Structure of Atom & Chemical Bonding"},{"name":"Mathematics","code":"MAT-09","chaptersReady":13,"totalChapters":14,"highlightTopic":"Circles, Irrational Numbers & Polynomials"},{"name":"Biology","code":"BIO-09","chaptersReady":7,"totalChapters":8,"highlightTopic":"Protectors of Biosphere & Cellular Respiration"}]}};
+  const BUILD_STEPS = [{"key":"nav-brand-mark","startMs":100,"endMs":1150,"agentIdx":0,"color":"#38bdf8","tag":"span.brand-mark","hud":"EXTRUDE · 42×42","scrollTarget":null,"flyVector":{"dx":-28,"dy":-22,"dz":60,"rx":14,"ry":-18}},{"key":"nav-brand-text","startMs":260,"endMs":1300,"agentIdx":1,"color":"#60a5fa","tag":"div.brand-identity","hud":"KERNING · LFHS HUB","scrollTarget":null,"flyVector":{"dx":-18,"dy":-16,"dz":40,"rx":8,"ry":-10}},{"key":"nav-link-1","startMs":420,"endMs":1480,"agentIdx":3,"color":"#34d399","tag":"nav.item[0]","hud":"ANCHOR · EXPLORE","scrollTarget":null,"flyVector":{"dx":0,"dy":-24,"dz":45,"rx":12,"ry":0}},{"key":"nav-link-2","startMs":580,"endMs":1620,"agentIdx":6,"color":"#2dd4bf","tag":"nav.item[1]","hud":"ANCHOR · STORY","scrollTarget":null,"flyVector":{"dx":0,"dy":-24,"dz":45,"rx":12,"ry":0}},{"key":"nav-link-3","startMs":740,"endMs":1780,"agentIdx":8,"color":"#fb7185","tag":"nav.item[2]","hud":"ANCHOR · INSIDE","scrollTarget":null,"flyVector":{"dx":0,"dy":-24,"dz":45,"rx":12,"ry":0}},{"key":"nav-cta","startMs":900,"endMs":2020,"agentIdx":4,"helperAgentIdx":9,"color":"#f472b6","tag":"a.nav-cta","hud":"SHADER · ENTER HUB","scrollTarget":null,"flyVector":{"dx":32,"dy":-20,"dz":75,"rx":10,"ry":16}},{"key":"hero-eyebrow","startMs":980,"endMs":2220,"agentIdx":7,"color":"#818cf8","tag":"div.eyebrow-pill","hud":"TOKEN · STUDENT-BUILT","scrollTarget":null,"flyVector":{"dx":-36,"dy":14,"dz":55,"rx":10,"ry":-12}},{"key":"hero-h1-line1","startMs":1250,"endMs":3050,"agentIdx":0,"helperAgentIdx":1,"color":"#38bdf8","tag":"h1.line[0]","hud":"BEZIER · YOUR NEXT","scrollTarget":null,"flyVector":{"dx":-48,"dy":24,"dz":90,"rx":16,"ry":-14}},{"key":"hero-h1-line2","startMs":1700,"endMs":3500,"agentIdx":5,"helperAgentIdx":7,"color":"#a78bfa","tag":"h1.line[1]","hud":"BEZIER · CHAPTER","scrollTarget":null,"flyVector":{"dx":-48,"dy":28,"dz":90,"rx":16,"ry":-14}},{"key":"hero-h1-line3","startMs":2150,"endMs":4050,"agentIdx":9,"helperAgentIdx":0,"color":"#c084fc","tag":"h1.gradient","hud":"AURORA · HERE.","scrollTarget":null,"flyVector":{"dx":-40,"dy":32,"dz":110,"rx":18,"ry":-16}},{"key":"hero-copy","startMs":2750,"endMs":5050,"agentIdx":1,"color":"#60a5fa","tag":"p.hero-copy","hud":"STREAM · 154 CHARS","scrollTarget":null},{"key":"hero-btn-primary","startMs":3950,"endMs":5300,"agentIdx":4,"helperAgentIdx":10,"color":"#f472b6","tag":"a.button.primary","hud":"SURFACE · PRIMARY CTA","scrollTarget":null,"flyVector":{"dx":-24,"dy":28,"dz":85,"rx":14,"ry":-12}},{"key":"hero-btn-secondary","startMs":4250,"endMs":5580,"agentIdx":10,"color":"#4ade80","tag":"a.button.secondary","hud":"GLASS · SECONDARY","scrollTarget":null,"flyVector":{"dx":18,"dy":28,"dz":75,"rx":14,"ry":10}},{"key":"hero-meta-1","startMs":4650,"endMs":5850,"agentIdx":6,"color":"#2dd4bf","tag":"span.meta-syllabus","hud":"META · CLASSES 8-10","scrollTarget":null},{"key":"hero-meta-2","startMs":4900,"endMs":6100,"agentIdx":11,"color":"#facc15","tag":"span.meta-school","hud":"META · CODE 25105","scrollTarget":null},{"key":"dash-shell","startMs":1650,"endMs":3450,"agentIdx":2,"helperAgentIdx":9,"color":"#fbbf24","tag":"section.dashboard-3d","hud":"3D RIG · 520×460 [Z+80]","scrollTarget":null,"flyVector":{"dx":64,"dy":36,"dz":140,"rx":22,"ry":-28}},{"key":"dash-header-left","startMs":2600,"endMs":3900,"agentIdx":3,"color":"#34d399","tag":"div.dash-top","hud":"DOCK · HEADER BAR","scrollTarget":null,"flyVector":{"dx":24,"dy":-24,"dz":70,"rx":12,"ry":-14}},{"key":"dash-avatar","startMs":2900,"endMs":4150,"agentIdx":8,"color":"#fb7185","tag":"div.avatar-orb","hud":"ORB · 36×36","scrollTarget":null,"flyVector":{"dx":36,"dy":-28,"dz":95,"rx":18,"ry":18}},{"key":"dash-welcome-kicker","startMs":3250,"endMs":4450,"agentIdx":7,"color":"#818cf8","tag":"div.tiny-kicker","hud":"TOKEN · MOMENTUM","scrollTarget":null},{"key":"dash-welcome-h3","startMs":3500,"endMs":4800,"agentIdx":0,"color":"#38bdf8","tag":"h3.welcome-title","hud":"DISPLAY · MAKE TODAY","scrollTarget":null},{"key":"dash-welcome-p","startMs":3800,"endMs":5100,"agentIdx":5,"color":"#a78bfa","tag":"p.welcome-sub","hud":"STREAM · FOCUS","scrollTarget":null},{"key":"dash-class-08","startMs":4250,"endMs":5550,"agentIdx":2,"color":"#fbbf24","tag":"button.class[08]","hud":"3D SLOT · CLASS 08","scrollTarget":null,"flyVector":{"dx":-32,"dy":26,"dz":95,"rx":16,"ry":-18}},{"key":"dash-class-09","startMs":4550,"endMs":5850,"agentIdx":9,"helperAgentIdx":4,"color":"#c084fc","tag":"button.class.active","hud":"3D SLOT · CLASS 09","scrollTarget":null,"flyVector":{"dx":0,"dy":34,"dz":120,"rx":20,"ry":0}},{"key":"dash-class-10","startMs":4850,"endMs":6150,"agentIdx":3,"color":"#34d399","tag":"button.class[10]","hud":"3D SLOT · CLASS 10","scrollTarget":null,"flyVector":{"dx":32,"dy":26,"dz":95,"rx":16,"ry":18}},{"key":"dash-res-notes","startMs":5350,"endMs":6650,"agentIdx":8,"color":"#fb7185","tag":"div.resource.notes","hud":"LAYER · STUDY NOTES","scrollTarget":null,"flyVector":{"dx":42,"dy":18,"dz":85,"rx":12,"ry":-14}},{"key":"dash-res-papers","startMs":5700,"endMs":6950,"agentIdx":5,"color":"#a78bfa","tag":"div.resource.papers","hud":"LAYER · QUESTION BANK","scrollTarget":null,"flyVector":{"dx":42,"dy":24,"dz":85,"rx":12,"ry":-14}},{"key":"dash-momentum","startMs":6120,"endMs":7400,"agentIdx":11,"color":"#facc15","tag":"div.progress-bar","hud":"TELEMETRY · PROGRESS","scrollTarget":null,"flyVector":{"dx":0,"dy":24,"dz":70,"rx":10,"ry":0}},{"key":"float-ai-card","startMs":6300,"endMs":7580,"agentIdx":2,"helperAgentIdx":6,"color":"#fbbf24","tag":"aside.float-ai","hud":"ORBIT CARD · AI HELP","scrollTarget":null,"flyVector":{"dx":-56,"dy":40,"dz":135,"rx":18,"ry":-24}},{"key":"float-saved-card","startMs":6550,"endMs":7750,"agentIdx":9,"helperAgentIdx":10,"color":"#c084fc","tag":"aside.float-next","hud":"ORBIT CARD · NEXT STEP","scrollTarget":null,"flyVector":{"dx":56,"dy":-38,"dz":135,"rx":-18,"ry":24}},{"key":"strip-label","startMs":7350,"endMs":8300,"agentIdx":3,"color":"#34d399","tag":"div.strip-label","hud":"STRIP · MOMENTUM","scrollTarget":".strip"},{"key":"strip-item-1","startMs":7500,"endMs":8450,"agentIdx":0,"color":"#38bdf8","tag":"div.strip[0]","hud":"PILLAR · RESOURCES","scrollTarget":null},{"key":"strip-item-2","startMs":7650,"endMs":8600,"agentIdx":6,"color":"#2dd4bf","tag":"div.strip[1]","hud":"PILLAR · PLANNER","scrollTarget":null},{"key":"strip-item-3","startMs":7800,"endMs":8750,"agentIdx":5,"color":"#a78bfa","tag":"div.strip[2]","hud":"PILLAR · AI HELP","scrollTarget":null},{"key":"strip-item-4","startMs":7950,"endMs":8900,"agentIdx":8,"color":"#fb7185","tag":"div.strip[3]","hud":"PILLAR · PATHWAYS","scrollTarget":null},{"key":"campus-photo","startMs":8200,"endMs":9700,"agentIdx":2,"helperAgentIdx":9,"color":"#fbbf24","tag":"figure.campus-media","hud":"LENS CROP · 1.14×","scrollTarget":".campus-moment","flyVector":{"dx":-44,"dy":32,"dz":110,"rx":14,"ry":18}},{"key":"campus-head","startMs":8500,"endMs":9850,"agentIdx":0,"color":"#38bdf8","tag":"h2.campus-heading","hud":"BEZIER · COMMUNITY","scrollTarget":null},{"key":"campus-copy","startMs":8800,"endMs":10100,"agentIdx":1,"color":"#60a5fa","tag":"p.campus-story","hud":"STREAM · PANAIKULAM","scrollTarget":null},{"key":"campus-link","startMs":9100,"endMs":10300,"agentIdx":4,"color":"#f472b6","tag":"a.schoolwiki-link","hud":"LINK · SCHOOLWIKI","scrollTarget":null},{"key":"feat-head","startMs":9880,"endMs":10950,"agentIdx":0,"color":"#38bdf8","tag":"h2.bento-title","hud":"BEZIER · MORE LEARNING","scrollTarget":"#features"},{"key":"feat-sub","startMs":10050,"endMs":11150,"agentIdx":7,"color":"#818cf8","tag":"p.bento-lead","hud":"STREAM · OVERVIEW","scrollTarget":null},{"key":"feat-card-1","startMs":10320,"endMs":11500,"agentIdx":4,"helperAgentIdx":8,"color":"#f472b6","tag":"article.bento-01","hud":"BENTO · 01 LEARN","scrollTarget":null,"flyVector":{"dx":-36,"dy":32,"dz":95,"rx":14,"ry":-12}},{"key":"feat-card-2","startMs":10450,"endMs":11700,"agentIdx":3,"helperAgentIdx":6,"color":"#34d399","tag":"article.bento-02","hud":"BENTO · 02 FOCUS","scrollTarget":null,"flyVector":{"dx":36,"dy":32,"dz":95,"rx":14,"ry":12}},{"key":"feat-card-3","startMs":10650,"endMs":11900,"agentIdx":5,"color":"#a78bfa","tag":"article.bento-03","hud":"BENTO · AI HELP","scrollTarget":null,"flyVector":{"dx":-28,"dy":36,"dz":85,"rx":14,"ry":-10}},{"key":"feat-card-4","startMs":10850,"endMs":12100,"agentIdx":2,"color":"#fbbf24","tag":"article.bento-04","hud":"BENTO · PICTOBLOX","scrollTarget":null,"flyVector":{"dx":0,"dy":36,"dz":85,"rx":14,"ry":0}},{"key":"feat-card-5","startMs":11050,"endMs":12300,"agentIdx":9,"color":"#c084fc","tag":"article.bento-05","hud":"BENTO · CAREERS","scrollTarget":null,"flyVector":{"dx":28,"dy":36,"dz":85,"rx":14,"ry":10}},{"key":"about-head","startMs":11650,"endMs":12850,"agentIdx":0,"color":"#38bdf8","tag":"h2.about-heading","hud":"BEZIER · STUDENT BUILT","scrollTarget":"#about"},{"key":"about-copy","startMs":11900,"endMs":13150,"agentIdx":1,"color":"#60a5fa","tag":"p.about-copy","hud":"STREAM · MISSION","scrollTarget":null},{"key":"about-principle-1","startMs":12150,"endMs":13350,"agentIdx":10,"color":"#4ade80","tag":"div.principles[0..1]","hud":"STACK · PRINCIPLES A","scrollTarget":null,"flyVector":{"dx":34,"dy":20,"dz":75,"rx":10,"ry":-14}},{"key":"about-principle-2","startMs":12400,"endMs":13600,"agentIdx":6,"color":"#2dd4bf","tag":"div.principles[2..3]","hud":"STACK · PRINCIPLES B","scrollTarget":null,"flyVector":{"dx":34,"dy":26,"dz":75,"rx":10,"ry":-14}},{"key":"res-head","startMs":12850,"endMs":13950,"agentIdx":7,"color":"#818cf8","tag":"h2.toolkit-head","hud":"BEZIER · YOUR TOOLKIT","scrollTarget":"#resources"},{"key":"res-cards","startMs":13100,"endMs":14250,"agentIdx":8,"helperAgentIdx":3,"color":"#fb7185","tag":"div.toolkit-grid","hud":"GRID · 3 MODULES","scrollTarget":null,"flyVector":{"dx":0,"dy":34,"dz":90,"rx":14,"ry":0}},{"key":"cta-final","startMs":13550,"endMs":14700,"agentIdx":11,"helperAgentIdx":4,"color":"#facc15","tag":"section.cta-panel","hud":"FINALIZE · POSSIBILITIES","scrollTarget":".cta","flyVector":{"dx":0,"dy":38,"dz":110,"rx":16,"ry":0}}];
+  const CLASS_CURRICULUM = {
+    "10": {
+      id: "10",
+      clsKey: "10",
+      label: "Class 10",
+      tagline: "SSLC ready",
+      nextMilestone: "SSLC Board Exam Preparation",
+      aiPromptHint: "Ask about Class 10 SSLC topics",
+      nextStepTitle: "Open Class 10",
+      nextStepSub: "Textbooks · Notes · Papers",
+      resources: [
+        { id: "c10-notes", title: "Notes & study resources", fallbackSub: "SSLC Physics · Chemistry · Maths · English", type: "notes" },
+        { id: "c10-papers", title: "Question bank", fallbackSub: "SSLC Model & Previous Year Papers", type: "papers" }
+      ]
+    },
+    "08": {
+      id: "08",
+      clsKey: "8",
+      label: "Class 08",
+      tagline: "Build foundations",
+      nextMilestone: "Class 8 Kerala SCERT Syllabus",
+      aiPromptHint: "Ask about Class 8 Science or Maths",
+      nextStepTitle: "Open Class 8",
+      nextStepSub: "Textbooks · Notes · Worksheets",
+      resources: [
+        { id: "c8-notes", title: "Notes & study resources", fallbackSub: "Basic Science · Maths · Social Science", type: "notes" },
+        { id: "c8-papers", title: "Question bank", fallbackSub: "First & Second Term Model Papers", type: "papers" }
+      ]
+    },
+    "09": {
+      id: "09",
+      clsKey: "9",
+      label: "Class 09",
+      tagline: "Find your rhythm",
+      nextMilestone: "Class 9 Kerala SCERT Syllabus",
+      aiPromptHint: "Ask about Class 9 Physics or Maths",
+      nextStepTitle: "Open Class 9",
+      nextStepSub: "Textbooks · Notes · Papers",
+      resources: [
+        { id: "c9-notes", title: "Notes & study resources", fallbackSub: "Physics · Chemistry · Biology · Maths", type: "notes" },
+        { id: "c9-papers", title: "Question bank", fallbackSub: "Term & Annual Model Papers", type: "papers" }
+      ]
+    }
+  };
   const TIMELINE_CHAPTERS = [{"id":"ch-nav","label":"01 · Navigation","shortLabel":"NAV","atMs":100,"ratio":0.006756756756756757},{"id":"ch-hero","label":"02 · Hero Typography","shortLabel":"HERO","atMs":1250,"ratio":0.08445945945945946},{"id":"ch-dash","label":"03 · 3D Hub Chassis","shortLabel":"3D HUB","atMs":3250,"ratio":0.2195945945945946},{"id":"ch-bento","label":"04 · Campus & Bento","shortLabel":"BENTO","atMs":8200,"ratio":0.5540540540540541}];
   const B64_CLICK = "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";
   const B64_KEY = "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";
@@ -3126,6 +3202,12 @@ html{scroll-behavior:auto}
       soundFX.playMouseClick(e.clientX);
       audioPill.classList.add('dismissed');
     });
+    audioPill.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        audioPill.click();
+      }
+    });
   }
 
   // Toast helper
@@ -3199,12 +3281,69 @@ html{scroll-behavior:auto}
     });
   });
 
-  // Dynamic Class Curriculum Switcher (08 / 09 / 10)
-  let activeClassId = '09';
+  // Dynamic Class Curriculum Switcher (08 / 09 / 10) backed by real catalog + progress
+  function readStoredJson(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw === null) return fallback;
+      return JSON.parse(raw);
+    } catch (_e) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw !== null ? raw : fallback;
+      } catch (_e2) {
+        return fallback;
+      }
+    }
+  }
+
+  function getStoredClassId() {
+    const raw = String(readStoredJson('lfhs.class', '10') || '').trim();
+    if (raw === '8' || raw === '08') return '08';
+    if (raw === '9' || raw === '09') return '09';
+    return '10';
+  }
+
+  function getCatalogPdfs() {
+    if (Array.isArray(window.LFHS_PDFS)) return window.LFHS_PDFS;
+    try {
+      if (window.parent && window.parent !== window && Array.isArray(window.parent.LFHS_PDFS)) {
+        return window.parent.LFHS_PDFS;
+      }
+    } catch (_e) {}
+    return null;
+  }
+
+  function getLiveClassStats(clsId) {
+    const data = CLASS_CURRICULUM[clsId];
+    const progress = readStoredJson('lfhs.progress', {});
+    const progMap = progress && typeof progress === 'object' && !Array.isArray(progress) ? progress : {};
+    const pdfs = getCatalogPdfs();
+    if (!pdfs || !pdfs.length || !data) {
+      return { hasCatalog: false, pct: 0, total: 0, done: 0, notesCount: 0, papersCount: 0 };
+    }
+    const items = pdfs.filter(p => p && p.cls && String(p.cls).split('-').includes(data.clsKey));
+    let notesCount = 0;
+    let papersCount = 0;
+    let done = 0;
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      const types = Array.isArray(item.types) ? item.types : [];
+      if (types.some(t => t === 'notes' || t === 'textbook' || t === 'worksheets')) notesCount++;
+      if (types.some(t => t === 'model' || t === 'previous' || t === 'papers' || t === 'questionbank')) papersCount++;
+      if (progMap[item.id] === 'done') done++;
+    }
+    const total = items.length;
+    const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+    return { hasCatalog: true, pct, total, done, notesCount, papersCount };
+  }
+
+  let activeClassId = getStoredClassId();
   function applyClassCurriculum(clsId) {
     activeClassId = clsId;
     const data = CLASS_CURRICULUM[clsId];
     if (!data) return;
+    const stats = getLiveClassStats(clsId);
     document.querySelectorAll('[data-class-btn]').forEach(btn => {
       const isAct = btn.getAttribute('data-class-btn') === clsId;
       btn.classList.toggle('active', isAct);
@@ -3224,18 +3363,28 @@ html{scroll-behavior:auto}
     if (milestoneEl) milestoneEl.textContent = data.nextMilestone;
     if (data.resources[0]) {
       if (notesTitleEl) notesTitleEl.textContent = data.resources[0].title;
-      if (notesSubEl) notesSubEl.textContent = data.resources[0].subtitle;
+      if (notesSubEl) notesSubEl.textContent = stats.hasCatalog
+        ? stats.notesCount + ' textbooks, notes & worksheets'
+        : data.resources[0].fallbackSub;
     }
     if (data.resources[1]) {
       if (papersTitleEl) papersTitleEl.textContent = data.resources[1].title;
-      if (papersSubEl) papersSubEl.textContent = data.resources[1].subtitle;
+      if (papersSubEl) papersSubEl.textContent = stats.hasCatalog
+        ? stats.papersCount + ' model & previous papers'
+        : data.resources[1].fallbackSub;
     }
-    if (progValEl) progValEl.textContent = data.progressNote;
-    if (progFillEl) progFillEl.style.width = data.progressPct + '%';
+    if (progValEl) {
+      progValEl.textContent = stats.hasCatalog
+        ? (stats.done > 0 ? stats.pct + '% · ' + stats.done + ' of ' + stats.total + ' completed' : '0% · ' + stats.total + ' resources ready')
+        : ('Kerala SCERT · ' + data.label);
+    }
+    if (progFillEl) progFillEl.style.width = stats.pct + '%';
     if (aiSubEl) aiSubEl.textContent = data.aiPromptHint;
     if (nextTitleEl) nextTitleEl.textContent = data.nextStepTitle;
     if (nextSubEl) nextSubEl.textContent = data.nextStepSub;
   }
+
+  applyClassCurriculum(activeClassId);
 
   document.querySelectorAll('[data-class-btn]').forEach(btn => {
     btn.addEventListener('click', e => {
@@ -3259,6 +3408,12 @@ html{scroll-behavior:auto}
       else if (id === 'dashResPapers') showToast(cData.label + ' · Question Bank');
       else if (id === 'floatAiCard') showToast('AI Study Assistant · ' + cData.label + ' ready');
       else showToast('Next step · ' + cData.nextStepTitle);
+    });
+    el.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        el.click();
+      }
     });
   });
 
@@ -3578,6 +3733,7 @@ html{scroll-behavior:auto}
     const muted = soundFX.getMuted();
     btn.classList.toggle('muted', muted);
     btn.setAttribute('aria-pressed', String(!muted));
+    btn.setAttribute('aria-label', muted ? 'Unmute sound effects (SFX off)' : 'Mute sound effects (SFX on)');
     svg.innerHTML = muted
       ? '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>'
       : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>';
@@ -3649,6 +3805,19 @@ html{scroll-behavior:auto}
     trackEl.addEventListener('pointerdown', e => {
       trackEl.setPointerCapture(e.pointerId);
       scrubAtClientX(e.clientX);
+    });
+    trackEl.addEventListener('keydown', e => {
+      const step = e.shiftKey ? 0.1 : 0.04;
+      let r = elapsedMs / TOTAL_DURATION_MS;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowUp') r = Math.min(1, r + step);
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') r = Math.max(0, r - step);
+      else if (e.key === 'Home') r = 0;
+      else if (e.key === 'End') r = 1;
+      else return;
+      e.preventDefault();
+      elapsedMs = r * TOTAL_DURATION_MS;
+      userScrolled = true;
+      updateHudDom();
     });
     trackEl.addEventListener('pointermove', e => {
       const rect = trackEl.getBoundingClientRect();

@@ -15,6 +15,12 @@
       "purpose": "any"
     },
     {
+      "src": "/pictures/favicon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
       "src": "/pictures/campus-icon-512.webp",
       "sizes": "512x512",
       "type": "image/webp",

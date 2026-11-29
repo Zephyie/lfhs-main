@@ -1,0 +1,371 @@
+/* LFHS Academic Hub — Shared Components, Responsive Fixes & Feature Additions (v24) */
+
+/* --- Global Touch-Target, Focus & Responsive Safeguards --- */
+.rc-act,
+.pdf-bar-actions .rc-act,
+.search-clear {
+  min-width: 40px;
+  min-height: 40px;
+}
+@media (pointer: coarse), (max-width: 768px) {
+  .rc-act,
+  .task-del,
+  .task-edit,
+  .pdf-bar-actions .rc-act,
+  .icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* Fix Question Bank desktop filter wrap so "With answer key" never clips */
+.desktop-paper-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: .85rem 1.15rem;
+  align-items: start;
+}
+.desktop-paper-filters .chip-row {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+.desktop-paper-filters .chip {
+  white-space: nowrap;
+}
+
+/* Intermediate tablet breakpoint (~850px) header & stats polish */
+@media (max-width: 960px) and (min-width: 641px) {
+  .header-inner {
+    gap: .6rem;
+    padding: .65rem 1rem;
+  }
+  .search {
+    order: 3;
+    flex: 1 1 100%;
+    max-width: none;
+    margin-left: 0;
+  }
+  .progress-stat span {
+    white-space: nowrap;
+    font-size: .68rem;
+  }
+}
+
+/* Mobile Planner +7d & Focus Card + Quiz alignment */
+@media (max-width: 640px) {
+  .focus-header {
+    gap: .6rem;
+  }
+  .focus-header .seg {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .focus-mode {
+    text-align: center;
+    padding: .45rem .35rem;
+    font-size: .75rem;
+  }
+  .focus-body {
+    justify-content: center;
+    text-align: center;
+  }
+  .focus-ring-wrap {
+    margin: 0 auto;
+  }
+  .focus-actions {
+    width: 100%;
+    flex: 1 1 100%;
+  }
+  .focus-task-row {
+    margin-left: 0 !important;
+    width: 100%;
+  }
+  .focus-task-select,
+  .focus-sound-select {
+    max-width: none !important;
+    width: 100%;
+  }
+  .focus-btn-group {
+    justify-content: center;
+    width: 100%;
+  }
+  .focus-btn-group .btn {
+    flex: 1;
+    justify-content: center;
+  }
+  .quiz-chip-groups {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: .55rem !important;
+  }
+  .bottom-nav .nav-badge {
+    top: 2px;
+    right: calc(50% - 22px);
+  }
+  .site-footer {
+    padding-bottom: calc(5.5rem + var(--safe-bottom));
+  }
+  #tab-creators {
+    padding-bottom: 1.5rem;
+  }
+}
+
+/* Horizontal tool strip scroll affordance */
+.notes-sub-nav {
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  mask-image: linear-gradient(90deg, #000 92%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, #000 92%, transparent);
+  padding-right: 1.5rem;
+}
+.notes-sub-nav::-webkit-scrollbar { display: none; }
+
+/* Intro & Auth modal polish: keep CTAs crisp & fit cleanly inside 900px viewports */
+.intro-top {
+  background: rgba(7, 19, 41, .92) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, .14);
+}
+.acc-modal {
+  padding: 1.25rem 1.35rem !important;
+  max-height: min(92vh, 760px) !important;
+}
+.acc-modal .auth-brandline {
+  padding: 10px 13px;
+  margin-bottom: .75rem;
+}
+.acc-modal .acc-head {
+  margin-bottom: .65rem;
+}
+.acc-modal .acc-field {
+  margin-bottom: .6rem;
+}
+.acc-modal .auth-bottom {
+  margin-top: .8rem;
+  padding-top: .75rem;
+  gap: .5rem;
+}
+.acc-modal .acc-foot {
+  margin-top: .65rem;
+}
+.acc-modal button[disabled],
+.acc-submit:disabled {
+  background: var(--surface-3) !important;
+  color: var(--text-muted) !important;
+  border-color: var(--border) !important;
+  box-shadow: none !important;
+  cursor: not-allowed;
+  transform: none !important;
+}
+
+/* Coding 4-card balanced grid */
+.resource-grid.coding-balanced {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 700px) {
+  .resource-grid.coding-balanced {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Addition C: Dual Answer Key Split / Toggle inside #pdfModal */
+.pdf-modal.has-split .pdf-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, .92fr);
+}
+.pdf-split-pane {
+  display: none;
+  flex-direction: column;
+  border-left: 1px solid var(--border);
+  background: var(--surface-2);
+  min-width: 0;
+  min-height: 0;
+}
+.pdf-modal.has-split .pdf-split-pane {
+  display: flex;
+}
+.pdf-split-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  padding: .55rem .85rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--card-bg);
+  font-size: .82rem;
+}
+.pdf-split-frame {
+  width: 100%;
+  flex: 1;
+  min-height: 320px;
+  border: 0;
+  background: var(--card-bg);
+}
+@media (max-width: 960px) {
+  .pdf-modal.has-split .pdf-body {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr 1fr;
+  }
+  .pdf-split-pane {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+}
+
+/* Addition C: Timed Exam Simulator Drawer */
+.exam-sim-bar {
+  position: sticky;
+  top: 72px;
+  z-index: 45;
+  margin-bottom: 1rem;
+  background: color-mix(in srgb, var(--card-bg) 94%, transparent);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--primary-border);
+  border-radius: var(--r-lg);
+  padding: .9rem 1.1rem;
+  box-shadow: var(--shadow-md);
+}
+.exam-sim-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+}
+.exam-sim-timer {
+  font-variant-numeric: tabular-nums;
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--primary);
+  letter-spacing: -.02em;
+}
+.exam-sim-omr {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: .75rem;
+}
+.exam-omr-pill {
+  min-width: 34px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text-heading);
+  font-size: .78rem;
+  font-weight: 700;
+}
+.exam-omr-pill[data-st="answered"] {
+  background: var(--official-bg);
+  border-color: var(--official);
+  color: var(--official);
+}
+.exam-omr-pill[data-st="flagged"] {
+  background: var(--warn-bg);
+  border-color: var(--warn-border);
+  color: var(--warn-text);
+}
+
+/* Addition C: Offline Bundle Pack Drawer & Overlay Close */
+.offline-progress-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-heading);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.offline-progress-card {
+  position: relative;
+}
+.offline-pack-list {
+  display: grid;
+  gap: .5rem;
+  margin-top: .75rem;
+  max-height: 220px;
+  overflow: auto;
+  text-align: left;
+}
+.offline-pack-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem;
+  padding: .55rem .7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  font-size: .8rem;
+}
+
+/* Addition D: Unified Mastery Matrix & Recommended Next Step */
+.mastery-card {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  padding: var(--sp-4) var(--sp-5);
+  box-shadow: var(--shadow-xs);
+}
+.mastery-bars {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: .75rem;
+  margin-top: .75rem;
+}
+.mastery-item {
+  padding: .7rem .85rem;
+  border-radius: var(--r-md);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+.mastery-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: .82rem;
+  font-weight: 700;
+  color: var(--text-heading);
+  margin-bottom: .35rem;
+}
+.mastery-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.mastery-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--primary);
+  transition: width .35s var(--ease);
+}
+.next-step-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: .85rem 1.05rem;
+  margin-top: .95rem;
+  border-radius: var(--r-md);
+  border: 1px solid var(--primary-border);
+  background: var(--primary-soft);
+}
+
+/* Keep quiz topic inline validation visible */
+.quiz-inline-err {
+  margin: .45rem 0 0;
+  font-size: .8rem;
+  font-weight: 600;
+  color: var(--danger);
+}

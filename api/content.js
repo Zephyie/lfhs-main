@@ -3,7 +3,7 @@
 // Storage: a Supabase table named kv (see the setup steps). The service key stays on the server.
 // Only signed-in creator accounts can save. The session is checked HERE on the server.
 
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 const SUPABASE_URL = process.env.SUPABASE_URL || '';
 const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
@@ -11,10 +11,15 @@ const OWNER_USERNAME = String(process.env.OWNER_USERNAME || '').trim().toLowerCa
 
 const KEY_CONTENT = 'content';
 const KEY_META = 'content:meta';
+const KEY_FEEDBACK = 'feedback:queue';
 const TYPES = ['exam', 'circular', 'result', 'event', 'general'];
 const UPD_TYPES = ['new', 'improved', 'fix', 'content'];
+const FB_KINDS = ['pdf', 'quiz', 'ai', 'other'];
 const SECTIONS = ['notices', 'countdown', 'featured', 'contacts', 'updates'];
 const EMPTY = { notices: [], countdown: [], featured: [], contacts: [], updates: [] };
+
+const sha = (s) => createHash('sha256').update(String(s)).digest('hex');
+const clientIp = (req) => String((req.headers && req.headers['x-forwarded-for']) || 'unknown').split(',')[0].trim().replace(/[^0-9a-fA-F.:]/g, '') || 'unknown';
 
 
 function sbConfig() {
@@ -67,7 +72,7 @@ const day = (v) => {
   const dt = new Date(Date.UTC(y, m - 1, d));
   return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d ? v : '';
 };
-const link = (v) => { v = str(v, 300); return /^(https?:\/\/|#)/i.test(v) ? v : ''; };
+const link = (v) => { v = str(v, 300); return /^(https?:\/\/|#|\/(?!\/))/i.test(v) ? v : ''; };
 const ident = (v) => str(v, 40).replace(/[^a-zA-Z0-9_-]/g, '') || 'x' + Math.random().toString(36).slice(2, 9);
 const list = (v, max) => (Array.isArray(v) ? v.slice(0, max) : []);
 
@@ -171,10 +176,47 @@ export default async function handler(req, res) {
   if (JSON.stringify(body).length > 160000) return res.status(413).json({ error: 'Too much content.' });
 
   try {
+    if (body.action === 'submitFeedback') {
+      const fbIpKey = 'fb:ip:' + sha(clientIp(req));
+      const fbCount = Number((await kvGet(fbIpKey)) || 0);
+      if (fbCount >= 5) return res.status(429).json({ error: 'Too many feedback submissions. Please try again later.' });
+      const kind = FB_KINDS.includes(body.kind) ? body.kind : null;
+      if (!kind) return res.status(400).json({ error: 'Invalid feedback category.' });
+      const refId = str(body.refId, 60);
+      const topic = str(body.topic, 140);
+      const note = str(body.note, 500);
+      if (!note) return res.status(400).json({ error: 'Please write a short note.' });
+      await kvSet(fbIpKey, fbCount + 1, 3600);
+      let queue = [];
+      try { queue = JSON.parse((await kvGet(KEY_FEEDBACK)) || '[]'); } catch (e) { queue = []; }
+      if (!Array.isArray(queue)) queue = [];
+      const id = randomUUID();
+      queue.unshift({ id, kind, refId, topic, note, created: new Date().toISOString() });
+      await kvSet(KEY_FEEDBACK, JSON.stringify(queue.slice(0, 100)));
+      return res.status(200).json({ ok: true, id });
+    }
+
     const token = body.token || (req.headers.authorization || '').replace(/^Bearer /, '');
     const session = await creatorSession(token);
     if (!session) return res.status(403).json({ code: 'not_creator', error: 'Owner-issued creator access is required.' });
     const isOwner = !!OWNER_USERNAME && session.u === OWNER_USERNAME;
+    if (body.action === 'listFeedback') {
+      let items = [];
+      try { items = JSON.parse((await kvGet(KEY_FEEDBACK)) || '[]'); } catch (e) { items = []; }
+      if (!Array.isArray(items)) items = [];
+      return res.status(200).json({ ok: true, items: items.slice(0, 100) });
+    }
+    if (body.action === 'resolveFeedback') {
+      const id = str(body.id, 80);
+      if (!id) return res.status(400).json({ error: 'Feedback ID is required.' });
+      let items = [];
+      try { items = JSON.parse((await kvGet(KEY_FEEDBACK)) || '[]'); } catch (e) { items = []; }
+      if (!Array.isArray(items)) items = [];
+      const next = items.filter((it) => it && it.id !== id);
+      if (next.length === items.length) return res.status(404).json({ error: 'Feedback item not found.' });
+      await kvSet(KEY_FEEDBACK, JSON.stringify(next.slice(0, 100)));
+      return res.status(200).json({ ok: true });
+    }
     if (body.action === 'save') {
       const { content: oldContent, rev: curRev, srev: curSrev } = await readState();
       const hasSections = !!(body.sections && typeof body.sections === 'object' && !Array.isArray(body.sections));
@@ -219,6 +261,17 @@ export default async function handler(req, res) {
 
       const content = sanitize(body.content);
       if (!isOwner) content.contacts = oldContent.contacts;
+      const baseRev = Number(body.base);
+      if (body.base !== undefined && body.base !== null && body.base !== '' && Number.isFinite(baseRev) && curRev > baseRev) {
+        const conflicts = SECTIONS.filter((k) => JSON.stringify(content[k]) !== JSON.stringify(oldContent[k]));
+        return res.status(409).json({
+          code: 'conflict',
+          error: 'Another creator saved changes while you were editing.',
+          content: oldContent,
+          rev: curRev,
+          conflicts,
+        });
+      }
       const newRev = curRev + 1;
       const nextSrev = Object.assign({}, curSrev);
       SECTIONS.forEach((k) => {

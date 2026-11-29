@@ -4,6 +4,20 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>🌌 Antigravity Universe — High-Precision Astrophysical Simulation Engine</title>
+<meta name="description" content="Explore orbital mechanics, black holes, accretion disks, and N-body gravity in the interactive Antigravity Universe astrophysical simulation engine.">
+<link rel="canonical" href="https://lfhs-site.vercel.app/antigravity.html">
+<meta property="og:title" content="Antigravity Universe — Astrophysical Simulation Engine">
+<meta property="og:description" content="Explore orbital mechanics, black holes, accretion disks, and N-body gravity in an interactive space laboratory.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://lfhs-site.vercel.app/antigravity.html">
+<meta property="og:image" content="https://lfhs-site.vercel.app/pictures/og-image-2.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Antigravity Universe — Astrophysical Simulation Engine">
+<meta name="twitter:description" content="Explore orbital mechanics, black holes, accretion disks, and N-body gravity in an interactive space laboratory.">
+<meta name="twitter:image" content="https://lfhs-site.vercel.app/pictures/og-image-2.jpg">
+<link rel="icon" type="image/svg+xml" href="/pictures/favicon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="/pictures/favicon-192.png">
+<link rel="apple-touch-icon" href="/pictures/favicon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -92,7 +106,7 @@
     justify-content: flex-start;
     align-items: center;
     background: radial-gradient(ellipse at 50% 0%, rgba(41, 65, 128, .36) 0%, rgba(8, 12, 30, .72) 38%, rgba(2, 3, 8, .94) 76%), linear-gradient(180deg, rgba(3,5,15,.36), #020308 100%);
-    padding: clamp(28px, 5.5vh, 64px) clamp(16px, 4vw, 32px) 72px;
+    padding: clamp(68px, 7.5vh, 84px) clamp(16px, 4vw, 32px) 72px;
     box-sizing: border-box;
     overscroll-behavior: contain;
     overflow-y: auto;
@@ -192,14 +206,11 @@
     font-family: var(--font-heading);
     font-size: clamp(38px, 6.3vw, 82px);
     font-weight: 800;
-    line-height: 1.04;
+    line-height: 1.12;
     max-width: 950px;
-    text-wrap: balance;
     letter-spacing: -0.03em;
     margin-bottom: 24px;
-    background: linear-gradient(135deg, #ffffff 15%, #cbd5e1 45%, #c084fc 80%, #60a5fa 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
+    color: #f8fafc;
     text-shadow: 0 10px 40px rgba(139, 92, 246, 0.3);
     animation: heroReveal 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.22s both;
   }
@@ -232,8 +243,16 @@
   .hero-story-flow .hero-cosmos-story:nth-of-type(4) { animation-delay: .32s }
   .hero-story-flow .hero-cosmos-story strong { color:#fff; font-weight:700 }
   @keyframes storyTextIn { from { opacity:0; transform:translateY(20px); filter:blur(5px) } to { opacity:1; transform:translateY(0); filter:blur(0) } }
-  .hero-title .title-line { display:block; overflow:hidden; padding-bottom:.06em }
-  .hero-title .title-line span { display:inline-block; animation:titleLift 1.15s cubic-bezier(.16,1,.3,1) both }
+  .hero-title .title-line { display:block; overflow:hidden; padding-bottom:.08em }
+  .hero-title .title-line span {
+    display:inline-block;
+    max-width:100%;
+    background: linear-gradient(135deg, #ffffff 15%, #cbd5e1 45%, #c084fc 80%, #60a5fa 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation:titleLift 1.15s cubic-bezier(.16,1,.3,1) both;
+  }
   .hero-title .title-line:nth-child(2) span { animation-delay:.16s }
   @keyframes titleLift { from { opacity:0; transform:translateY(40%) } to { opacity:1; transform:translateY(0) } }
   .hero-scroll-cue { display:flex; align-items:center; gap:10px; color:rgba(203,213,225,.5); font-size:10px; letter-spacing:.24em; text-transform:uppercase; margin:4px 0 26px; }
@@ -381,7 +400,8 @@
     font-size: 22px;
     flex-shrink: 0;
   }
-  .brand-meta h1 {
+  .brand-meta h1,
+  .brand-meta h2 {
     font-family: var(--font-heading);
     font-size: 16px;
     font-weight: 700;
@@ -891,7 +911,7 @@
     font-size: 13px;
     font-weight: 600;
     pointer-events: none;
-    z-index: 100;
+    z-index: 1100;
     opacity: 0;
     transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
   }
@@ -916,7 +936,7 @@
     *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
   }
   @media (max-width: 600px) {
-    #hero-overlay { padding: 24px 18px 36px; }
+    #hero-overlay { padding: 68px 18px 36px; }
     .hero-pill-badge { font-size: 9px; letter-spacing: .3px; padding: 7px 12px; margin-bottom: 22px; }
     .hero-title { font-size: clamp(34px, 10vw, 50px); line-height: 1.06; margin-bottom: 18px; }
     .hero-story-flow { margin-bottom: 22px; }
@@ -951,7 +971,11 @@
       animation: none !important;
     }
     .hero-title .title-line { overflow: visible; padding-bottom: 0; }
-    .hero-title .title-line span { animation: none !important; transform: none !important; filter: none !important; }
+    .hero-title .title-line span {
+      background: none !important; -webkit-background-clip: initial !important; background-clip: initial !important;
+      -webkit-text-fill-color: #f8fafc !important; color: #f8fafc;
+      animation: none !important; transform: none !important; filter: none !important;
+    }
 
     /* Simulation on phones: one bottom toolbar, controls on demand */
     #hud-panel, #keybinds-toggle-btn, #keybinds-popover { display: none !important; }
@@ -1000,6 +1024,7 @@
   body:has(#hero-overlay:not(.hidden)) #fs-btn:not(.on) { visibility: hidden; }
   body:has(#hero-overlay:not(.hidden)) #fs-btn.on { left: auto; right: 12px; transform: none; }
   #toast-notif { top: calc(66px + env(safe-area-inset-top, 0px)); max-width: calc(100vw - 32px); text-align: center; }
+  body:has(#hero-overlay:not(.hidden)) #toast-notif { top: calc(14px + env(safe-area-inset-top, 0px)); }
 
   /* ---- Actions buttons + controls reference ---- */
   .action-grid { display: grid; grid-template-columns: 1fr; gap: 6px; }
@@ -1041,7 +1066,7 @@
 <!-- ══════════════════════════════════════════════
      INTRO HERO LANDING PAGE OVERLAY
      ══════════════════════════════════════════════ -->
-<div id="hero-overlay">
+<div id="hero-overlay" role="dialog" aria-modal="true" aria-label="Antigravity Universe Mission Briefing">
   <div class="hero-ambient-glow"></div>
   <div class="hero-ambient-glow-2"></div>
 
@@ -1124,7 +1149,7 @@
   <div class="hud-brand">
     <div class="brand-icon">🌌</div>
     <div class="brand-meta">
-      <h1>Antigravity Universe</h1>
+      <h2>Antigravity Universe</h2>
       <span>Astrophysical Engine</span>
     </div>
   </div>
@@ -3396,11 +3421,23 @@
   window.addEventListener('keydown', (e) => {
     const tag = e.target && e.target.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-    if (e.code === 'Space') {
-      if (document.getElementById('hero-overlay').classList.contains('hidden')) {
-        e.preventDefault();
-        togglePause(true);
+    const heroOverlay = document.getElementById('hero-overlay');
+    const heroOpen = heroOverlay && !heroOverlay.classList.contains('hidden');
+    if (heroOpen) {
+      if (e.key === 'Escape' && document.activeElement && heroOverlay.contains(document.activeElement)) {
+        // Keep hero overlay active until user explicitly enters simulation; block sim shortcuts
       }
+      return;
+    }
+    const kbdWrapper = document.getElementById('keybinds-wrapper');
+    if (e.key === 'Escape' && kbdWrapper && kbdWrapper.classList.contains('open')) {
+      kbdWrapper.classList.remove('open');
+      document.getElementById('keybinds-toggle-btn')?.focus();
+      return;
+    }
+    if (e.code === 'Space') {
+      e.preventDefault();
+      togglePause(true);
     } else if (e.key === 'r' || e.key === 'R') {
       toggleReverseGravity();
     } else if (e.key === 'Escape') {
@@ -3413,17 +3450,26 @@
     const heroOverlay = document.getElementById('hero-overlay');
     const enterSimBtn = document.getElementById('btn-hero-enter');
     const showBriefingBtn = document.getElementById('btn-show-briefing');
+    let lastFocusedBeforeHero = null;
 
     function enterSimulation() {
       audio.init();
       heroOverlay.classList.add('hidden');
+      heroOverlay.setAttribute('aria-hidden', 'true');
+      if (lastFocusedBeforeHero && typeof lastFocusedBeforeHero.focus === 'function') {
+        lastFocusedBeforeHero.focus();
+        lastFocusedBeforeHero = null;
+      }
       showToast('🚀 Entered The Simulation');
     }
 
     if (enterSimBtn) enterSimBtn.addEventListener('click', enterSimulation);
     if (showBriefingBtn) {
       showBriefingBtn.addEventListener('click', () => {
+        lastFocusedBeforeHero = document.activeElement;
         heroOverlay.classList.remove('hidden');
+        heroOverlay.removeAttribute('aria-hidden');
+        if (enterSimBtn) enterSimBtn.focus();
       });
     }
 
@@ -3661,8 +3707,8 @@
     backBtn.href = '/#universe';
     backBtn.textContent = '← Academic Hub';
     backBtn.style.cssText = 'position:fixed;top:12px;left:12px;z-index:9999;background:rgba(0,0,0,0.55);color:#fff;border:1px solid rgba(255,255,255,0.18);border-radius:999px;padding:6px 14px;font-size:.8rem;font-weight:600;text-decoration:none;backdrop-filter:blur(8px);transition:background .15s';
-    backBtn.onmouseenter = () => backBtn.style.background = 'rgba(0,0,0,0.8)';
-    backBtn.onmouseleave = () => backBtn.style.background = 'rgba(0,0,0,0.55)';
+    backBtn.addEventListener('mouseenter', () => { backBtn.style.background = 'rgba(0,0,0,0.8)'; });
+    backBtn.addEventListener('mouseleave', () => { backBtn.style.background = 'rgba(0,0,0,0.55)'; });
     document.body.appendChild(backBtn);
   }
 })();

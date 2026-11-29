@@ -2,12 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#05070d">
 <title>LFHS Hall Runner — Panayikulam Campus Stealth</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700;900&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700;900&family=Inter:wght@400;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700;900&family=Inter:wght@400;600;700&display=swap" rel="stylesheet"></noscript>
 <style>
 /* ============================================================
    RESET & THEME
@@ -475,6 +476,7 @@ html,body{overscroll-behavior:none}
 .fixedstick .touch-controls.used #joyHint{display:grid}
 .reduce *{animation:none!important;transition:none!important}
 .exit-only{display:none!important}.embed .gear.exit-only{display:grid!important}.embed .set-actions .exit-only{display:flex!important}
+.standalone-only{display:none!important}.standalone .hub-back-link.standalone-only{position:absolute;top:12px;left:12px;height:40px;padding:0 12px;border-radius:10px;background:rgba(30,41,59,.85);border:1px solid rgba(148,163,184,.35);color:#cbd5e1;font:700 12px/1 'Chakra Petch',sans-serif;letter-spacing:.4px;text-decoration:none;display:inline-flex!important;align-items:center;gap:6px;transition:all .15s ease}.standalone .hub-back-link.standalone-only:hover,.standalone .hub-back-link.standalone-only:focus-visible{background:#334155;color:#fff;border-color:#38bdf8;outline:none}.standalone .set-actions .standalone-only{display:flex!important;text-decoration:none}
 </style>
 </head>
 <body>
@@ -608,6 +610,7 @@ html,body{overscroll-behavior:none}
 
   <!-- START MODAL -->
   <div class="game-modal" id="startModal"><div class="modal-box">
+    <a class="hub-back-link standalone-only" href="/" aria-label="Return to LFHS Academic Hub">← Academic Hub</a>
     <button class="gear exit-only" id="btnExitHub" style="left:12px;right:auto" aria-label="Back to hub"><svg class="ic"><use href="#i-back"/></svg></button>
     <button class="gear" id="btnStartSettings" aria-label="Settings"><svg class="ic"><use href="#i-gear"/></svg></button>
     <div class="hero-tag">PANAYIKULAM CAMPUS STEALTH</div>
@@ -626,7 +629,7 @@ html,body{overscroll-behavior:none}
       <h2>GAME PAUSED</h2>
       <div id="pauseSound" style="margin-bottom:12px"></div>
       <div id="pauseGrade" style="font:700 13px 'Chakra Petch',sans-serif;color:#34d399;margin-bottom:12px"></div>
-      <div class="set-actions"><button class="modal-btn" id="btnPauseSettings">Settings</button><button class="modal-btn" id="btnPauseGuide">Controls guide</button><button class="modal-btn exit-only" id="btnPauseExit">Exit to hub</button></div>
+      <div class="set-actions"><button class="modal-btn" id="btnPauseSettings">Settings</button><button class="modal-btn" id="btnPauseGuide">Controls guide</button><button class="modal-btn exit-only" id="btnPauseExit">Exit to hub</button><a class="modal-btn standalone-only" href="/">← Academic Hub</a></div>
       <p>Take a breather by the pillar. Teachers and students are paused.</p>
       <div style="background:rgba(0,0,0,0.28);padding:10px 14px;border-radius:10px;margin-bottom:16px;display:flex;justify-content:space-around;font-family:'Chakra Petch',sans-serif;">
         <div><span style="font-size:11px;color:#94a3b8;display:block;">TASKS</span><strong id="pauseScoreVal" style="font-size:20px;color:#38bdf8;">0</strong></div>
@@ -635,30 +638,6 @@ html,body{overscroll-behavior:none}
       <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
         <button class="modal-btn" id="btnResumeGame"><svg class="ic"><use href="#i-play"/></svg> RESUME <span style="font-size:11px;opacity:0.8;">[Esc]</span></button>
         <button class="modal-btn" id="btnRestartFromPause" style="background:linear-gradient(135deg,#f59e0b,#d97706);"><svg class="ic"><use href="#i-redo"/></svg> RESTART</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- GAME OVER / CAUGHT MODAL -->
-  <div class="game-modal" id="caughtModal" style="display:none;">
-    <div class="modal-box" style="border-color:#ef4444;">
-      <div style="color:#ef4444"><svg class="ic big-ic"><use href="#i-siren"/></svg></div>
-      <h2 style="color:#ef4444;">YOU GOT CAUGHT!</h2>
-      <p id="caughtReason">"ഡാ! ഈ സമയത്ത് ക്ലാസിൽ ഇരിക്കാതെ വരാന്തയിൽ എന്താ പണി? നേരെ എച്ച്.എം. ഓഫീസിലോട്ട് ചെല്ല്!"</p>
-      <p id="caughtTip" style="font-size:12px;color:#fbbf24;margin-top:-6px;"></p>
-
-      <div style="background:rgba(0,0,0,0.3);padding:14px;border-radius:10px;margin-bottom:18px;">
-        <div style="font-size:12px;color:#94a3b8">TASKS COMPLETED BEFORE DETENTION</div>
-        <div id="finalScoreVal" style="font-family:'Chakra Petch',sans-serif;font-size:32px;font-weight:900;color:#38bdf8">0</div>
-        <div id="highScoreDisplay" style="font-size:11px;color:#94a3b8;margin-top:2px;font-weight:700">BEST RECORD: <span id="highScoreVal" style="color:#fbbf24">0</span></div>
-        <div id="gradeLine" style="font:700 13px 'Chakra Petch',sans-serif;color:#34d399;margin-top:6px"></div>
-        <div id="caughtTitleBadge" style="font-size:12px;color:#fbbf24;font-weight:700;margin-top:6px">Rookie Hall Roamer</div>
-      </div>
-
-      <div style="display:flex;gap:12px;justify-content:center;">
-        <button class="modal-btn" id="btnRetryGame" style="background:linear-gradient(135deg,#ef4444,#dc2626);padding:14px 36px;font-size:17px;">
-          <svg class="ic"><use href="#i-redo"/></svg> TRY AGAIN <span style="font-size:12px;opacity:0.85">[Enter]</span>
-        </button>
       </div>
     </div>
   </div>
@@ -895,6 +874,7 @@ const sfx = new SoundFX();
 // 2. AUTHENTIC LFHS PANAYIKULAM U-SHAPED CAMPUS MAP (44 x 30)
 const EMBED = window.parent !== window;
 if (EMBED) document.documentElement.classList.add('embed');
+if (window.top === window.self) document.documentElement.classList.add('standalone');
 const TOUCHY = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 const ZOOM = TOUCHY ? 0.8 : 1;
 if (TOUCHY) document.body.classList.add('touch');
@@ -3373,11 +3353,6 @@ class GameEngine {
           this.start();
           return;
         }
-        if (document.getElementById('caughtModal').style.display === 'flex') {
-          e.preventDefault();
-          this.restart();
-          return;
-        }
       }
 
       if (!this.isRunning || this.isPaused || this.player.isEscorted) return;
@@ -3497,7 +3472,6 @@ class GameEngine {
     }
 
     document.getElementById('btnStartGame').onclick = () => this.start();
-    document.getElementById('btnRetryGame').onclick = () => this.restart();
     document.getElementById('btnMute').onclick = () => this.toggleMute();
     document.getElementById('btnPause').onclick = () => this.togglePause();
     document.getElementById('btnResumeGame').onclick = () => this.togglePause();
@@ -3575,7 +3549,6 @@ class GameEngine {
 
   togglePause() {
     if (!this.isRunning) return;
-    if (document.getElementById('caughtModal').style.display === 'flex') return;
     this.isPaused = !this.isPaused;
     if (this.isPaused) {
       document.getElementById('pauseScoreVal').textContent = this.score;
@@ -3667,7 +3640,6 @@ class GameEngine {
   }
 
   restart() {
-    document.getElementById('caughtModal').style.display = 'none';
     document.getElementById('pauseModal').style.display = 'none';
     document.getElementById('missionClearBanner').classList.remove('show');
     this.player = new Player();
