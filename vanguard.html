@@ -12787,8 +12787,8 @@ class VgPickups {
     this.dying = [];
     this.spots = null;
     this.nextId = 1;
-    this.ammoT = 10;
-    this.healT = 16;
+    this.ammoT = 20;
+    this.healT = 60;
     this.group = new vt();
     e.scene.add(this.group);
     this.gBox = new ze(1, 1, 1);
@@ -12806,7 +12806,7 @@ class VgPickups {
   reset() {
     (this.items.forEach((t) => this.group.remove(t.root)), this.items.clear());
     (this.dying.forEach((t) => this.group.remove(t.root)), (this.dying.length = 0));
-    ((this.ammoT = 10), (this.healT = 16), (this.nextId = 1));
+    ((this.ammoT = 20), (this.healT = 60), (this.nextId = 1), (this.lastAmmoDrop = 0), (this.lastHealDrop = 0));
   }
   buildSpots() {
     let e = this.e, c = e.colliders, r = e.ramps, cand = [];
@@ -12914,9 +12914,15 @@ class VgPickups {
   }
   onKill(p) {
     if (!this.auth() || !p) return;
-    let e = this.e, low = e.weapons.some((w) => w.reserve < w.maxReserve * 0.3), hurt = e.playerHp < e.playerMaxHp * 0.5;
-    if (Math.random() < (low ? 0.5 : 0.12)) this.add(this.nextId++, "ammo", p.x, p.y, p.z, 22, !0);
-    else if (Math.random() < (hurt ? 0.35 : 0.07)) this.add(this.nextId++, "heal", p.x, p.y, p.z, 22, !0);
+    let e = this.e,
+      el = e.matchElapsed || 0,
+      now = performance.now(),
+      low = e.ammoFrac() < 0.3,
+      hurt = e.playerHp < e.playerMaxHp * 0.35;
+    if (el >= 120 && now - (this.lastAmmoDrop || 0) > 40000 && Math.random() < (low ? 0.25 : 0.03))
+      ((this.lastAmmoDrop = now), this.add(this.nextId++, "ammo", p.x, p.y, p.z, 22, !0));
+    else if (el >= 90 && now - (this.lastHealDrop || 0) > 60000 && Math.random() < (hurt ? 0.15 : 0.02))
+      ((this.lastHealDrop = now), this.add(this.nextId++, "heal", p.x, p.y, p.z, 22, !0));
   }
   spawnSpot(kind) {
     this.spots || this.buildSpots();
@@ -12952,10 +12958,22 @@ class VgPickups {
     }
     if (this.auth()) {
       for (let it of [...this.items.values()]) it.ttl && it.t > it.ttl && (this.remove(it.id), this.bc({ t: "pkt", id: it.id, by: "", k: it.kind === "ammo" ? 0 : 1 }));
-      let low = e.weapons.some((w) => w.reserve < w.maxReserve * 0.25), hurt = e.playerHp < e.playerMaxHp * 0.35;
-      ((this.ammoT -= dt), (this.healT -= dt));
-      this.ammoT <= 0 && (this.count("ammo") < 2 + players && this.spawnSpot("ammo"), (this.ammoT = (low ? 9 : 24) + Math.random() * (low ? 5 : 10)));
-      this.healT <= 0 && (this.count("heal") < 1 + players && this.spawnSpot("heal"), (this.healT = (hurt ? 10 : 32) + Math.random() * (hurt ? 5 : 12)));
+      let el = e.matchElapsed || 0,
+        pl = [e.ammoFrac()],
+        ph = [e.playerHp / e.playerMaxHp];
+      room.peers.forEach((q) => {
+        q.init && (pl.push(q.ammoF === void 0 ? 1 : q.ammoF), ph.push(Math.max(0, q.hp) / e.playerMaxHp));
+      });
+      let wa = Math.min(...pl),
+        wh = Math.min(...ph);
+      if (el >= 120) {
+        let r = wa >= 0.85 ? 0 : wa < 0.15 ? 2.4 : wa < 0.35 ? 1.33 : wa < 0.6 ? 0.8 : 0.5;
+        ((this.ammoT -= dt * r), this.ammoT <= 0 && (this.count("ammo") < 1 + Math.floor(players / 3) && this.spawnSpot("ammo"), (this.ammoT = 60)));
+      }
+      if (el >= 90) {
+        let r = wh >= 0.9 ? 0 : wh < 0.35 ? 1.8 : wh < 0.6 ? 1 : 0.7;
+        ((this.healT -= dt * r), this.healT <= 0 && (this.count("heal") < 1 && this.spawnSpot("heal"), (this.healT = 100)));
+      }
     }
     if (e.dead) return;
     let p = e.camera.position, feet = p.y - e.currentEyeH;
@@ -13471,6 +13489,10 @@ var kc = class {
         (n.onRemoteBarrel?.(r), this.bcastExcept(e, { t: "brl", i: r }));
     } else if (s === "dth") (this.onPeerDeath(e), this.bcastExcept(e, { t: "dth", id: e }));
     else if (s === "pkr") n.pickups && n.pickups.onNet(t, e);
+    else if (s === "am") {
+      let r = this.peers.get(e);
+      r && (r.ammoF = Math.max(0, Math.min(1, Number(t.f) || 0)));
+    }
   }
   buildEnemyPacket(e) {
     let t = this.engine,
@@ -13995,7 +14017,9 @@ var kc = class {
       let o = this.buildEnemyPacket(e);
       o && this.bstate(o);
     }
-    (this.peers.forEach((o) => this.animPeer(o, s, e)), this.updateCorpses(s));
+    (this.role === "client" && e - (this.lastAm || 0) > 2e3 && ((this.lastAm = e), this.sendHost({ t: "am", f: r.ammoFrac() })),
+      this.peers.forEach((o) => this.animPeer(o, s, e)),
+      this.updateCorpses(s));
   }
   myName() {
     return (
@@ -15084,6 +15108,10 @@ var Vc = class {
     }
     rebuild();
     window.addEventListener("keydown", (e) => { if (this.rebindCb) { (e.preventDefault(), e.stopImmediatePropagation(), this.rebindCb(e.code)); } }, !0);
+  }
+  ammoFrac() {
+    let e = 0, t = 0;
+    return (this.weapons.forEach((n) => { ((e += n.reserve), (t += n.maxReserve)); }), t ? Math.min(1, e / t) : 1);
   }
   pauseMatch() {
     if (this.state === "PLAYING") {
