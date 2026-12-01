@@ -140,7 +140,8 @@ var PDFR={
   nativeTimer:null,
   jumpUntil:0,
   scrollRaf:0,
-  seq:0
+  seq:0,
+  cleanupPromise:Promise.resolve()
 };
 
 function isTouchReaderDevice(){
@@ -188,19 +189,26 @@ function pdfSetProgress(pct,text){
 }
 
 function pdfCleanupDoc(){
+  var previous=PDFR.cleanupPromise||Promise.resolve();
   if(PDFR.ctl){try{PDFR.ctl.abort()}catch(e){}PDFR.ctl=null}
   if(PDFR.nativeTimer){clearTimeout(PDFR.nativeTimer);PDFR.nativeTimer=null}
   if(PDFR.io){PDFR.io.disconnect();PDFR.io=null}
   PDFR.jumpUntil=0;
   if(PDFR.scrollRaf){cancelAnimationFrame(PDFR.scrollRaf);PDFR.scrollRaf=0}
-  Object.keys(PDFR.renderTasks).forEach(function(k){
-    try{PDFR.renderTasks[k].cancel()}catch(e){}
-  });
+  var tasks=Object.keys(PDFR.renderTasks).map(function(k){return PDFR.renderTasks[k]});
+  tasks.forEach(function(task){try{task.cancel()}catch(e){}});
   PDFR.renderTasks={};
-  if(PDFR.doc){try{PDFR.doc.destroy()}catch(e){}PDFR.doc=null}
+  var doc=PDFR.doc;PDFR.doc=null;
   PDFR.wraps=[];
   var st=$('pdfStage');if(st)st.innerHTML='';
-  var fr=$('pdfFrame');if(fr){fr.src='about:blank';fr.hidden=true}
+  var fr=$('pdfFrame');if(fr){fr.onload=null;fr.src='about:blank';fr.hidden=true}
+  var split=$('pdfSplitFrame');if(split){split.onload=null;split.src='about:blank'}
+  var taskWaits=tasks.map(function(task){return task&&task.promise?Promise.resolve(task.promise).catch(function(){}):Promise.resolve()});
+  var current=Promise.all(taskWaits).then(function(){
+    if(doc&&typeof doc.destroy==='function')return Promise.resolve(doc.destroy()).catch(function(){});
+  });
+  PDFR.cleanupPromise=Promise.all([Promise.resolve(previous).catch(function(){}),current]).then(function(){return undefined});
+  return PDFR.cleanupPromise;
 }
 
 function pdfSyncHeaderButtons(r){
@@ -416,7 +424,13 @@ function pdfRenderError(r,msg){
 function pdfLoadActive(){
   var r=BYID[PDFR.id];if(!r)return;
   var mySeq=++PDFR.seq;
-  pdfCleanupDoc();
+  pdfCleanupDoc().then(function(){
+    if(mySeq!==PDFR.seq)return;
+    pdfLoadActiveAfterCleanup(r,mySeq);
+  });
+}
+
+function pdfLoadActiveAfterCleanup(r,mySeq){
   pdfSyncHeaderButtons(r);
   var loading=$('pdfLoading'),stage=$('pdfStage'),frame=$('pdfFrame'),tools=$('pdfTools');
   var lt=$('pdfLoadTitle');if(lt)lt.textContent=r.title;
