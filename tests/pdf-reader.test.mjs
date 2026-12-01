@@ -20,10 +20,13 @@ test('PDF cleanup waits for render cancellation, document destruction, and both 
   const canvas = { width: 1200, height: 1600 };
   function makeFrame(src) {
     const listeners = new Set();
-    return { src, hidden: false, onload: () => {}, contentWindow: { location: { href: 'https://pdf-viewer.invalid/' } },
+    let currentSrc = src;
+    const frame = { hidden: false, onload: () => {}, contentWindow: { location: { href: 'https://pdf-viewer.invalid/' } },
       addEventListener(type, fn) { if (type === 'load') listeners.add(fn); },
       removeEventListener(type, fn) { if (type === 'load') listeners.delete(fn); },
       fireLoad() { [...listeners].forEach(fn => fn()); } };
+    Object.defineProperty(frame, 'src', { get() { return currentSrc; }, set(value) { currentSrc = value; if (value === 'about:blank') frame.contentWindow.location.href = 'about:blank'; } });
+    return frame;
   }
   const modalBox = { classList: { removed: false, remove(name) { if (name === 'has-split') this.removed = true; } } };
   const elements = {

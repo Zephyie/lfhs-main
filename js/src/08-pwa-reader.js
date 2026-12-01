@@ -191,20 +191,21 @@ function pdfSetProgress(pct,text){
 function pdfUnloadFrame(frame){
   if(!frame)return Promise.resolve();
   return new Promise(function(resolve){
-    var done=false,timer=setTimeout(finish,1500);
+    var done=false,fallbackTimer=setTimeout(finish,1500),graceTimer=null;
     function finish(){
       if(done)return;
       done=true;
-      clearTimeout(timer);
-      try{frame.removeEventListener('load',finish)}catch(e){}
+      clearTimeout(fallbackTimer);
+      if(graceTimer)clearTimeout(graceTimer);
+      try{frame.removeEventListener('load',onLoad)}catch(e){}
       try{frame.onload=null}catch(e){}
       resolve();
     }
-    try{frame.addEventListener('load',finish,{once:true})}catch(e){}
+    function onLoad(){
+      if(!done)graceTimer=setTimeout(finish,120);
+    }
+    try{frame.addEventListener('load',onLoad,{once:true})}catch(e){}
     try{frame.src='about:blank'}catch(e){finish()}
-    try{
-      if(frame.contentWindow&&frame.contentWindow.location.href==='about:blank')setTimeout(finish,0);
-    }catch(e){}
   });
 }
 
