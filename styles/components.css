@@ -369,3 +369,22 @@
   font-weight: 600;
   color: var(--danger);
 }
+
+/* Footer links: larger touch target (WCAG 2.2 target size) with zero layout change — padding is cancelled by the negative margin. */
+.footer-links a { padding-block: .3rem; margin-block: -.3rem; }
+
+/* Contrast (WCAG AA): Career tag text, per theme. The tinted background is still set inline from the chart colour. */
+.tag.ctag-general    { color: #1d4ed8; }
+.tag.ctag-science    { color: #047857; }
+.tag.ctag-commerce   { color: #b45309; }
+.tag.ctag-humanities { color: #7e22ce; }
+.tag.ctag-polytechnic{ color: #b91c1c; }
+.tag.ctag-iti        { color: #0e7490; }
+[data-theme="dark"] .tag.ctag-general    { color: #8fb0ff; }
+[data-theme="dark"] .tag.ctag-science    { color: #34d399; }
+[data-theme="dark"] .tag.ctag-commerce   { color: #fbbf24; }
+[data-theme="dark"] .tag.ctag-humanities { color: #d0a2ff; }
+[data-theme="dark"] .tag.ctag-polytechnic{ color: #ff8a8a; }
+[data-theme="dark"] .tag.ctag-iti        { color: #4dd0e1; }
+/* Desktop search shortcut hint, dark mode */
+[data-theme="dark"] .search-kbd { color: #b4b4b9; }

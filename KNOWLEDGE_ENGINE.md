@@ -38,7 +38,7 @@ New local-only keys: `lfhs.aiSaved` (saved answers).
 - Keyword search, not meaning-based: a question that shares no words with the textbook can miss. (Stemming helps: "electricity" finds "electric".)
 - Scanned PDFs without a text layer are skipped and listed in the build log.
 - Chapter detection: textbook Contents page, "Chapter N" headings in question banks, "Ch. N" in note titles.
-- `data/pdfs.js` currently lists lfhs-1, lfhs-2 and lfhs-3 only. Add the lfhs-4 PDFs to the catalog and re-run the build to include them.
+- `data/pdfs.js` lists all four library repos (lfhs-1 to lfhs-4, 595 resources). `api/_kb/ingest-report.json` is rewritten by every run of the "Build AI library" workflow, so if it still lists resources under `failed` after a catalog or ingest fix, re-run the workflow (Actions tab) to refresh the library and the report.
 - Generated-answer cache is per server instance unless Supabase variables are set.
 
 

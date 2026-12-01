@@ -14,3 +14,9 @@ KNOWLEDGE_ENGINE.md
 out
 
 .github
+
+# Archived, unused source images are not deployed.
+_archive
+
+# Editable sources of js/app.js (the deployed bundle is built from them with scripts/build-js.mjs).
+js/src

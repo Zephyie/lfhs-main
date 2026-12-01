@@ -1,17 +1,17 @@
 // LFHS Academic Hub - Offline Service Worker (Cache-first for app shell, network-only for APIs & PDF streams)
-const CACHE_NAME = 'lfhs-cache-v32';
+const CACHE_NAME = 'lfhs-cache-v34';
 const APP_SHELL = [
   '/',
   '/index.html',
   '/antigravity.html',
   '/about.html',
-  '/vanguard.html',
-  '/hall-runner.html',
   '/404.html',
   '/styles/tokens.css',
   '/styles/components.css',
   '/lib/store.js',
   '/lib/a11y.js',
+  '/js/hero.js',
+  '/js/app.js',
   '/data/pdfs.js',
   '/data/study-data.json',
   '/egg.js',
@@ -22,6 +22,12 @@ const APP_SHELL = [
   '/pictures/favicon-192.png',
   '/manifest.webmanifest'
 ];
+
+// Easter-egg games are large (about 1.3 MB). They are NOT downloaded on install; they are cached the first time they are opened
+// (see the navigate handler) or when the student taps "Prepare for offline".
+const GAME_PAGES = ['/vanguard.html', '/hall-runner.html'];
+const SHELL_PAGES = APP_SHELL.filter((u) => u === '/' || u.endsWith('.html'));
+const NAV_TIMEOUT_MS = 4000;   // on a very slow connection, show the cached copy of a page after this long
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -48,7 +54,7 @@ self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'PREPARE_OFFLINE') {
     event.waitUntil(
       caches.open(CACHE_NAME)
-        .then((cache) => cache.addAll(APP_SHELL))
+        .then((cache) => cache.addAll(APP_SHELL).then(() => Promise.all(GAME_PAGES.map((u) => cache.add(u).catch(() => {})))))
         .then(() => reply({ ok: true }))
         .catch((error) => reply({ ok: false, error: error && error.message ? error.message : 'Cache preparation failed.' }))
     );
@@ -79,10 +85,28 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first for HTML navigation, falling back to cache if offline
+  // Network-first for HTML navigation. Successful responses refresh the cached copy; if the network is offline, or slower than
+  // NAV_TIMEOUT_MS and a cached copy exists, the cached copy is shown instead.
   if (event.request.mode === 'navigate') {
+    const path = url.pathname;
+    const cacheable = path === '/' || SHELL_PAGES.indexOf(path) !== -1 || GAME_PAGES.indexOf(path) !== -1;
+    const network = fetch(event.request).then((res) => {
+      if (cacheable && res && res.status === 200 && res.type === 'basic') {
+        const copy = res.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(path, copy)).catch(() => {});
+      }
+      return res;
+    });
+    event.waitUntil(network.then(() => {}, () => {}));
     event.respondWith(
-      fetch(event.request).catch(() => {
+      new Promise((resolve, reject) => {
+        network.then(resolve, reject);
+        if (cacheable) {
+          setTimeout(() => {
+            caches.open(CACHE_NAME).then((cache) => cache.match(path)).then((hit) => { if (hit) resolve(hit); }).catch(() => {});
+          }, NAV_TIMEOUT_MS);
+        }
+      }).catch(() => {
         return caches.open(CACHE_NAME).then((cache) =>
           cache.match(event.request).then((requestedPage) => requestedPage || cache.match('/index.html').then((page) => page || cache.match('/') || new Response(
             'LFHS Academic Hub is unavailable offline. Reconnect and try again.',
@@ -90,6 +114,26 @@ self.addEventListener('fetch', (event) => {
           )))
         );
       })
+    );
+    return;
+  }
+
+  // First-party code and data (scripts, styles, catalog) are network-first, so a new index.html is never paired with stale cached
+  // scripts. Offline, or on a very slow connection (NAV_TIMEOUT_MS), the cached copy is used.
+  if (url.origin === self.location.origin && /^\/(js|styles|lib|data)\//.test(url.pathname)) {
+    const network = fetch(event.request).then((res) => {
+      if (res && res.status === 200 && res.type === 'basic') {
+        const copy = res.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
+      }
+      return res;
+    });
+    event.waitUntil(network.then(() => {}, () => {}));
+    event.respondWith(
+      new Promise((resolve, reject) => {
+        network.then(resolve, reject);
+        setTimeout(() => { caches.match(event.request).then((hit) => { if (hit) resolve(hit); }).catch(() => {}); }, NAV_TIMEOUT_MS);
+      }).catch(() => caches.match(event.request).then((hit) => hit || Response.error()))
     );
     return;
   }
