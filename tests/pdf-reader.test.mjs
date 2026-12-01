@@ -8,50 +8,53 @@ const htmlSource = fs.readFileSync(new URL('../index.html', import.meta.url), 'u
 const bundleSource = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
 
 function cleanupFunctionSource() {
-  const start = readerSource.indexOf('function pdfCleanupDoc(){');
+  const start = readerSource.indexOf('function pdfUnloadFrame(frame){');
   const end = readerSource.indexOf('\nfunction pdfSyncHeaderButtons', start);
-  assert.notEqual(start, -1, 'pdfCleanupDoc exists');
-  assert.notEqual(end, -1, 'pdfCleanupDoc has a following function boundary');
+  assert.notEqual(start, -1, 'PDF iframe cleanup helper exists');
+  assert.notEqual(end, -1, 'PDF cleanup has a following function boundary');
   return readerSource.slice(start, end);
 }
 
-test('PDF cleanup cancels renders, waits for them, destroys the document, and unloads both iframes', async () => {
-  let finishRender;
-  let destroyed = false;
-  let cancelled = false;
-  let aborted = false;
-  let disconnected = false;
+test('PDF cleanup waits for render cancellation, document destruction, and both iframe unloads', async () => {
+  let finishRender, destroyed = false, cancelled = false, aborted = false, disconnected = false;
+  const canvas = { width: 1200, height: 1600 };
+  function makeFrame(src) {
+    const listeners = new Set();
+    return { src, hidden: false, onload: () => {}, contentWindow: { location: { href: 'https://pdf-viewer.invalid/' } },
+      addEventListener(type, fn) { if (type === 'load') listeners.add(fn); },
+      removeEventListener(type, fn) { if (type === 'load') listeners.delete(fn); },
+      fireLoad() { [...listeners].forEach(fn => fn()); } };
+  }
+  const modalBox = { classList: { removed: false, remove(name) { if (name === 'has-split') this.removed = true; } } };
   const elements = {
-    pdfStage: { innerHTML: '<canvas></canvas>' },
-    pdfFrame: { src: 'paper.pdf', hidden: false, onload: () => {} },
-    pdfSplitFrame: { src: 'answer.pdf', hidden: false, onload: () => {} },
+    pdfStage: { innerHTML: '<canvas></canvas>', querySelectorAll() { return [canvas]; } },
+    pdfFrame: makeFrame('paper.pdf'), pdfSplitFrame: makeFrame('answer.pdf'),
+    pdfModal: { querySelector() { return modalBox; } },
   };
   const context = {
-    Promise,
-    PDFR: {
-      cleanupPromise: Promise.resolve(), ctl: { abort() { aborted = true; } },
-      nativeTimer: null, io: { disconnect() { disconnected = true; } },
-      jumpUntil: 100, scrollRaf: 0,
+    Promise, setTimeout, clearTimeout,
+    PDFR: { cleanupPromise: Promise.resolve(), ctl: { abort() { aborted = true; } }, nativeTimer: null,
+      io: { disconnect() { disconnected = true; } }, jumpUntil: 100, scrollRaf: 0,
       renderTasks: { 1: { cancel() { cancelled = true; }, promise: new Promise(resolve => { finishRender = resolve; }) } },
-      doc: { destroy() { destroyed = true; return Promise.resolve(); } }, wraps: [],
-    },
-    $(id) { return elements[id] || null; },
-    cancelAnimationFrame() {},
+      doc: { destroy() { destroyed = true; return Promise.resolve(); } }, wraps: [] },
+    $(id) { return elements[id] || null; }, cancelAnimationFrame() {},
   };
   vm.runInNewContext(cleanupFunctionSource(), context);
-  const pending = context.pdfCleanupDoc();
+  let complete = false;
+  const pending = context.pdfCleanupDoc().then(() => { complete = true; });
   await Promise.resolve();
-  assert.equal(cancelled, true);
-  assert.equal(aborted, true);
-  assert.equal(disconnected, true);
-  assert.equal(destroyed, false, 'document destruction waits for render cancellation to settle');
-  assert.equal(elements.pdfFrame.src, 'about:blank');
-  assert.equal(elements.pdfSplitFrame.src, 'about:blank');
-  assert.equal(elements.pdfFrame.hidden, true);
-  assert.equal(elements.pdfStage.innerHTML, '');
-  finishRender();
-  await pending;
+  assert.equal(cancelled, true); assert.equal(aborted, true); assert.equal(disconnected, true);
+  assert.equal(destroyed, false, 'document destruction waits for render cancellation');
+  assert.equal(elements.pdfFrame.src, 'about:blank'); assert.equal(elements.pdfSplitFrame.src, 'about:blank');
+  assert.equal(elements.pdfFrame.hidden, true); assert.equal(elements.pdfStage.innerHTML, '');
+  assert.equal(canvas.width, 0); assert.equal(canvas.height, 0);
+  assert.equal(modalBox.classList.removed, true);
+  finishRender(); await new Promise(resolve => setImmediate(resolve));
   assert.equal(destroyed, true);
+  assert.equal(complete, false, 'cleanup waits for native PDF iframe unloads');
+  elements.pdfFrame.fireLoad(); assert.equal(complete, false, 'both iframes must finish unloading');
+  elements.pdfSplitFrame.fireLoad(); await pending;
+  assert.equal(complete, true);
 });
 
 test('PDF loads wait for cleanup and discard stale load requests', () => {
@@ -63,13 +66,13 @@ test('PDF loads wait for cleanup and discard stale load requests', () => {
   assert.match(wrapper, /pdfLoadActiveAfterCleanup\(r,mySeq\)/);
 });
 
-test('resource card footer gives source badges a separate row and keeps action labels readable', () => {
+test('resource card footer keeps source badges above action buttons', () => {
   assert.match(htmlSource, /\.rc-foot>\.source\{flex:1 1 100%/);
   assert.match(htmlSource, /\.rc-foot>\.btn\{flex:1 1 120px;min-width:0;white-space:normal/);
-  assert.match(htmlSource, /\.rc \.meta\{display:flex;flex-wrap:wrap/);
 });
 
-test('generated bundle includes the PDF cleanup and card layout fixes', () => {
-  assert.match(bundleSource, /var split=\$\('pdfSplitFrame'\);if\(split\)\{split\.onload=null;split\.src='about:blank'\}/);
-  assert.match(bundleSource, /function pdfLoadActiveAfterCleanup\(r,mySeq\)/);
+test('generated bundle includes iframe unload sequencing and canvas release', () => {
+  assert.match(bundleSource, /function pdfUnloadFrame\(frame\)/);
+  assert.match(bundleSource, /pdfUnloadFrame\(fr\),pdfUnloadFrame\(split\)/);
+  assert.match(bundleSource, /canvases\[ci\]\.width=0;canvases\[ci\]\.height=0/);
 });

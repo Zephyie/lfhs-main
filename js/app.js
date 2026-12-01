@@ -4133,6 +4133,26 @@ function pdfSetProgress(pct,text){
   if(meta&&text!=null)meta.textContent=text;
 }
 
+function pdfUnloadFrame(frame){
+  if(!frame)return Promise.resolve();
+  return new Promise(function(resolve){
+    var done=false,timer=setTimeout(finish,1500);
+    function finish(){
+      if(done)return;
+      done=true;
+      clearTimeout(timer);
+      try{frame.removeEventListener('load',finish)}catch(e){}
+      try{frame.onload=null}catch(e){}
+      resolve();
+    }
+    try{frame.addEventListener('load',finish,{once:true})}catch(e){}
+    try{frame.src='about:blank'}catch(e){finish()}
+    try{
+      if(frame.contentWindow&&frame.contentWindow.location.href==='about:blank')setTimeout(finish,0);
+    }catch(e){}
+  });
+}
+
 function pdfCleanupDoc(){
   var previous=PDFR.cleanupPromise||Promise.resolve();
   if(PDFR.ctl){try{PDFR.ctl.abort()}catch(e){}PDFR.ctl=null}
@@ -4145,13 +4165,20 @@ function pdfCleanupDoc(){
   PDFR.renderTasks={};
   var doc=PDFR.doc;PDFR.doc=null;
   PDFR.wraps=[];
-  var st=$('pdfStage');if(st)st.innerHTML='';
-  var fr=$('pdfFrame');if(fr){fr.onload=null;fr.src='about:blank';fr.hidden=true}
-  var split=$('pdfSplitFrame');if(split){split.onload=null;split.src='about:blank'}
+  var st=$('pdfStage');
+  if(st){
+    var canvases=st.querySelectorAll?st.querySelectorAll('canvas'):[];
+    for(var ci=0;ci<canvases.length;ci++){try{canvases[ci].width=0;canvases[ci].height=0}catch(e){}}
+    st.innerHTML='';
+  }
+  var box=$('pdfModal');if(box){var modalBox=box.querySelector('.pdf-modal');if(modalBox)modalBox.classList.remove('has-split')}
+  var fr=$('pdfFrame');if(fr)fr.hidden=true;
+  var split=$('pdfSplitFrame');
+  var frameWaits=[pdfUnloadFrame(fr),pdfUnloadFrame(split)];
   var taskWaits=tasks.map(function(task){return task&&task.promise?Promise.resolve(task.promise).catch(function(){}):Promise.resolve()});
   var current=Promise.all(taskWaits).then(function(){
     if(doc&&typeof doc.destroy==='function')return Promise.resolve(doc.destroy()).catch(function(){});
-  });
+  }).then(function(){return Promise.all(frameWaits)});
   PDFR.cleanupPromise=Promise.all([Promise.resolve(previous).catch(function(){}),current]).then(function(){return undefined});
   return PDFR.cleanupPromise;
 }
