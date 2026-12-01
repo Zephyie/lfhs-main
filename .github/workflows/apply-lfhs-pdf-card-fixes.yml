@@ -1,0 +1,31 @@
+name: Apply verified LFHS PDF and card fixes
+
+on:
+  push:
+    branches:
+      - fix/pdf-reader-mobile-card-layout
+    paths:
+      - scripts/apply-lfhs-pdf-card-fixes.mjs
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Apply fixes, rebuild, and test
+        run: node scripts/apply-lfhs-pdf-card-fixes.mjs
+      - name: Commit verified changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Fix PDF reader cleanup and mobile resource cards"
+          git push origin HEAD:${{ github.ref_name }}
