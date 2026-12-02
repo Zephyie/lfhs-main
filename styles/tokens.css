@@ -1,0 +1,109 @@
+/* LFHS Academic Hub — Authoritative Design Tokens (v24)
+   Single source of truth replacing competing legacy :root blocks. */
+:root {
+  --ease: cubic-bezier(.22, .61, .36, 1);
+  --ease-out: cubic-bezier(.16, 1, .3, 1);
+  --ease-spring: cubic-bezier(.34, 1.4, .64, 1);
+
+  --primary: #0068d6;            /* was #0071e3 (4.31:1 on the page grey); now 4.9:1 */
+  --primary-fill: var(--primary); /* background for solid primary fills that carry white text */
+  --primary-hover: #0077ed;
+  --primary-soft: #eef5fe;
+  --primary-border: #cfe2f9;
+  --btn: #0071e3;
+  --btn-hover: #0077ed;
+
+  --bg: #f5f5f7;
+  --card-bg: #ffffff;
+  --surface-2: #f2f2f5;
+  --surface-3: #e8e8ed;
+
+  --text-main: #3a3a3d;
+  --text-heading: #1d1d1f;
+  --text-muted: #6e6e73;
+
+  --border: rgba(0, 0, 0, .08);
+  --border-strong: rgba(0, 0, 0, .14);
+  --ring: rgba(0, 113, 227, .42);
+
+  --accent: #10b981;
+  --accent-soft: #ecfdf5;
+  --success: #047857;
+  --warn-bg: #fffbeb;
+  --warn-border: #fde68a;
+  --warn-text: #92400e;
+  --danger: #ef4444;
+  --danger-bg: #fef2f2;
+  --official: #047857;
+  --official-bg: #ecfdf5;
+  --third-party: #7c3aed;
+  --third-party-bg: #f5f3ff;
+
+  --fs-xs: .72rem;
+  --fs-sm: .8rem;
+  --fs-base: .95rem;
+  --fs-md: 1rem;
+  --fs-lg: 1.15rem;
+  --fs-xl: 1.5rem;
+  --fs-2xl: 2rem;
+
+  --sp-1: .25rem;
+  --sp-2: .5rem;
+  --sp-3: .75rem;
+  --sp-4: 1rem;
+  --sp-5: 1.4rem;
+  --sp-6: 1.75rem;
+
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 20px;
+  --r-xl: 28px;
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, .04);
+  --shadow-sm: 0 2px 10px rgba(0, 0, 0, .05), 0 1px 2px rgba(0, 0, 0, .03);
+  --shadow-md: 0 12px 36px rgba(0, 0, 0, .09);
+  --shadow-lg: 0 28px 80px rgba(0, 0, 0, .18);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+[data-theme="dark"] {
+  --primary: #2997ff;
+  --primary-hover: #5aaeff;
+  --primary-soft: #0c1a2c;
+  --primary-border: #17375f;
+  --primary-fill: #0a6adf;       /* white text on this is 5.1:1 (was 3.0:1 on #2997ff) */
+  --btn: #0a6adf;                /* was #0a84ff: white text 3.65:1, now 5.1:1 */
+  --btn-hover: #0b72e6;
+
+  --bg: #000000;
+  --card-bg: #1c1c1e;
+  --surface-2: #2c2c2e;
+  --surface-3: #3a3a3c;
+
+  --text-main: #d2d2d7;
+  --text-heading: #f5f5f7;
+  --text-muted: #a1a1a6;
+
+  --border: rgba(255, 255, 255, .1);
+  --border-strong: rgba(255, 255, 255, .18);
+  --ring: rgba(41, 151, 255, .5);
+
+  --accent: #34d399;
+  --accent-soft: #062f24;
+  --success: #34d399;
+  --warn-bg: #2a2310;
+  --warn-border: #5b4a14;
+  --warn-text: #fcd34d;
+  --danger: #f87171;
+  --danger-bg: #2a1010;
+  --official: #6ee7b7;
+  --official-bg: #0d2a22;
+  --third-party: #c4b5fd;
+  --third-party-bg: #2e1065;
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, .5);
+  --shadow-sm: 0 2px 12px rgba(0, 0, 0, .45);
+  --shadow-md: 0 14px 40px rgba(0, 0, 0, .55);
+  --shadow-lg: 0 30px 90px rgba(0, 0, 0, .7);
+  color-scheme: dark;
+}

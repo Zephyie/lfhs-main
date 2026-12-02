@@ -1,0 +1,28 @@
+# Runs on every push and pull request: checks that js/app.js matches js/src, then runs the test suite.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: OCR and PDF tools (needed by the language/ingest tests)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-mal tesseract-ocr-hin poppler-utils
+          python3 -m pip install reportlab pillow
+      - name: js/app.js is up to date with js/src
+        run: node scripts/build-js.mjs --check
+      - name: Tests
+        run: node --test tests/*.test.mjs
