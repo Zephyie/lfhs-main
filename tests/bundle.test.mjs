@@ -26,6 +26,15 @@ test('service worker precaches the scripts index.html loads', () => {
   for (const f of ['/js/hero.js', '/js/app.js']) assert.ok(sw.includes(`'${f}'`), `${f} missing from APP_SHELL`);
 });
 
+test('PDF reader waits for native iframe unload before loading the next engine', () => {
+  const reader = read('js/src/09-pwa-reader.js');
+  assert.match(reader, /function pdfUnloadFrame\(frame\)/);
+  assert.match(reader, /graceTimer=setTimeout\(finish,120\)/);
+  assert.match(reader, /timeoutTimer=setTimeout\(finish,1500\)/);
+  assert.match(reader, /pdfCleanupDoc\(\)\.then\(function\(\)/);
+  assert.match(reader, /canvas\.width=0;\s*canvas\.height=0;/);
+});
+
 test('every source file parses (syntax check of the bundle)', () => {
   assert.doesNotThrow(() => new Function(read('js/app.js')), 'js/app.js has a syntax error');
   assert.doesNotThrow(() => new Function(read('js/hero.js')), 'js/hero.js has a syntax error');

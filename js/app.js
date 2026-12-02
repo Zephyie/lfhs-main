@@ -4149,6 +4149,19 @@ var PDFR={
   seq:0
 };
 
+/* True only where the browser can show a PDF inside an <iframe> (desktop Chrome/Edge/Firefox, Safari on a Mac). Android Chrome and iOS
+   cannot: the frame stays empty or shows a broken-page icon, so those devices always use the built-in LFHS reader (pdf.js). */
+function canNativePdf(){return !isTouchReaderDevice()&&navigator.pdfViewerEnabled!==false}
+/* The "Answer key" button of the reader. On phones it switches the reader to the key; the button then becomes "Question paper". */
+function pdfSetKeyButton(btn,pair,back){
+  if(!btn)return;
+  var target=back||pair;
+  btn.hidden=!target;btn.dataset.pairId=target?target.id:'';btn.dataset.mode=back?'back':'key';
+  var ic=btn.querySelector('i'),lb=btn.querySelector('span'),name=back?'Question paper':'Answer key';
+  if(ic)ic.className='fa-solid '+(back?'fa-file-lines':'fa-key');
+  if(lb)lb.textContent=name;
+  btn.title=back?'Back to the question paper':'Compare paired answer key';btn.setAttribute('aria-label',name);
+}
 function isTouchReaderDevice(){
   return (window.matchMedia&&matchMedia('(pointer: coarse)').matches)||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent||'');
 }
@@ -4193,6 +4206,28 @@ function pdfSetProgress(pct,text){
   if(meta&&text!=null)meta.textContent=text;
 }
 
+function pdfUnloadFrame(frame){
+  if(!frame)return Promise.resolve();
+  return new Promise(function(resolve){
+    var finished=false,graceTimer=null,timeoutTimer=null;
+    function finish(){
+      if(finished)return;
+      finished=true;
+      if(graceTimer)clearTimeout(graceTimer);
+      if(timeoutTimer)clearTimeout(timeoutTimer);
+      frame.removeEventListener('load',onLoad);
+      resolve();
+    }
+    function onLoad(){
+      if(graceTimer)return;
+      graceTimer=setTimeout(finish,120);
+    }
+    frame.addEventListener('load',onLoad);
+    timeoutTimer=setTimeout(finish,1500);
+    try{frame.src='about:blank'}catch(e){finish()}
+  });
+}
+
 function pdfCleanupDoc(){
   if(PDFR.ctl){try{PDFR.ctl.abort()}catch(e){}PDFR.ctl=null}
   if(PDFR.nativeTimer){clearTimeout(PDFR.nativeTimer);PDFR.nativeTimer=null}
@@ -4205,8 +4240,18 @@ function pdfCleanupDoc(){
   PDFR.renderTasks={};
   if(PDFR.doc){try{PDFR.doc.destroy()}catch(e){}PDFR.doc=null}
   PDFR.wraps=[];
-  var st=$('pdfStage');if(st)st.innerHTML='';
-  var fr=$('pdfFrame');if(fr){fr.src='about:blank';fr.hidden=true}
+  var st=$('pdfStage');
+  if(st){
+    st.querySelectorAll('canvas').forEach(function(canvas){
+      canvas.width=0;
+      canvas.height=0;
+    });
+    st.innerHTML='';
+  }
+  var fr=$('pdfFrame');
+  var split=$('pdfSplitFrame');
+  if(fr)fr.hidden=true;
+  return Promise.all([pdfUnloadFrame(fr),pdfUnloadFrame(split)]);
 }
 
 function pdfSyncHeaderButtons(r){
@@ -4411,7 +4456,7 @@ function pdfRenderError(r,msg){
     lm.innerHTML=esc(msg||'Check your internet connection and try again.')
       +'<div class="pdf-err-actions">'
       +'<button class="btn btn-primary btn-sm" type="button" id="pdfErrRetry"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Retry</button>'
-      +(PDFR.engine!=='native'?'<button class="btn btn-outline btn-sm" type="button" id="pdfErrNative">Try browser viewer</button>':'')
+      +(PDFR.engine!=='native'&&canNativePdf()?'<button class="btn btn-outline btn-sm" type="button" id="pdfErrNative">Try browser viewer</button>':'')
       +'<a class="btn btn-ghost btn-sm" href="'+esc(r.url)+'" target="_blank" rel="noopener noreferrer">Open file <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>'
       +'</div>';
     var rb=$('pdfErrRetry');if(rb)rb.addEventListener('click',function(){pdfLoadActive()});
@@ -4421,8 +4466,16 @@ function pdfRenderError(r,msg){
 
 function pdfLoadActive(){
   var r=BYID[PDFR.id];if(!r)return;
+  if(PDFR.engine==='native'&&!canNativePdf())PDFR.engine='pdfjs';
   var mySeq=++PDFR.seq;
-  pdfCleanupDoc();
+  pdfCleanupDoc().then(function(){
+    if(mySeq!==PDFR.seq)return;
+    pdfStartActiveLoad(r,mySeq);
+  });
+}
+
+function pdfStartActiveLoad(r,mySeq){
+  if(!r||mySeq!==PDFR.seq)return;
   pdfSyncHeaderButtons(r);
   var loading=$('pdfLoading'),stage=$('pdfStage'),frame=$('pdfFrame'),tools=$('pdfTools');
   var lt=$('pdfLoadTitle');if(lt)lt.textContent=r.title;
@@ -4549,8 +4602,8 @@ function openPdfViewer(id,page){
   }
   PDFR.id=r.id;
   PDFR.startPage=Math.max(0,Math.floor(Number(page)||0));
-  PDFR.lastFocused=document.activeElement;
-  var canNative=!isTouchReaderDevice()&&navigator.pdfViewerEnabled!==false&&window.innerWidth>900;
+  if(!($('pdfModal')&&$('pdfModal').classList.contains('show')))PDFR.lastFocused=document.activeElement;
+  var canNative=canNativePdf()&&window.innerWidth>900;
   PDFR.engine=(canNative&&r.bytes&&r.bytes>20*1024*1024)?'native':'pdfjs';
   var S=r.subj&&SUBJ[r.subj]?SUBJ[r.subj]:null;
   var ico=$('pdfModalIco');
@@ -4560,10 +4613,11 @@ function openPdfViewer(id,page){
   var dl=$('pdfModalDl');if(dl){dl.href=cleanUrl;dl.setAttribute('download',r.file||'document.pdf')}
   var modal=$('pdfModal');
   var box=modal.querySelector('.pdf-modal');if(box)box.classList.remove('has-split');
-  var spFrame=$('pdfSplitFrame');if(spFrame)spFrame.src='about:blank';
+  var spFrame=$('pdfSplitFrame');if(spFrame)pdfUnloadFrame(spFrame);
   var pair=findPairedAnswerKey(r);
-  var keyBtn=$('pdfModalKey');
-  if(keyBtn){keyBtn.hidden=!pair;keyBtn.dataset.pairId=pair?pair.id:'';}
+  var back=PDFR.nextBack&&BYID[PDFR.nextBack]&&PDFR.nextBack!==r.id?BYID[PDFR.nextBack]:null;PDFR.nextBack='';
+  pdfSetKeyButton($('pdfModalKey'),pair,back);
+  var engBtn=$('pdfModalEngine');if(engBtn)engBtn.hidden=!canNativePdf();
   modal.classList.add('show');
   modal.setAttribute('aria-hidden','false');
   document.body.classList.add('modal-open');
@@ -4577,7 +4631,7 @@ function closePdfModal(){
   pdfCleanupDoc();
   modal.classList.remove('show','is-full');
   var box=modal.querySelector('.pdf-modal');if(box)box.classList.remove('has-split');
-  var spFrame=$('pdfSplitFrame');if(spFrame)spFrame.src='about:blank';
+  var spFrame=$('pdfSplitFrame');if(spFrame)pdfUnloadFrame(spFrame);
   modal.setAttribute('aria-hidden','true');
   var fullBtn=$('pdfModalFull');
   if(fullBtn)fullBtn.innerHTML='<i class="fa-solid fa-expand" aria-hidden="true"></i>';
@@ -4608,6 +4662,13 @@ function initPdfReader(){
   if(keyBtn){
     keyBtn.addEventListener('click',function(){
       var pair=BYID[keyBtn.dataset.pairId||''];if(!pair)return;
+      if(!canNativePdf()){          // phones and tablets cannot show a PDF in a frame: switch the reader to the other document
+        var toKey=keyBtn.dataset.mode!=='back';
+        PDFR.nextBack=toKey?PDFR.id:'';
+        openPdfViewer(pair.id);
+        if(toKey)toast('Answer key opened. Tap the page icon at the top to go back to the question paper.');
+        return;
+      }
       var box=modal.querySelector('.pdf-modal'),spFrame=$('pdfSplitFrame'),spTitle=$('pdfSplitTitle'),spOpen=$('pdfSplitOpen');
       if(!box||!spFrame)return;
       var on=!box.classList.contains('has-split');
@@ -4617,7 +4678,7 @@ function initPdfReader(){
         if(spTitle)spTitle.textContent=pair.title||'Answer key';
         if(spOpen)spOpen.href=u||'#';
         if(u)spFrame.src=u+'#toolbar=1&navpanes=0&view=FitH';
-      }else{spFrame.src='about:blank';}
+      }else{pdfUnloadFrame(spFrame);}
       if(PDFR.engine==='pdfjs'&&PDFR.doc&&PDFR.zoomMode==='fit')setTimeout(pdfLayoutPages,80);
     });
   }
@@ -4639,6 +4700,7 @@ function initPdfReader(){
     });
   }
   $('pdfModalEngine').addEventListener('click',function(){
+    if(!canNativePdf())return;
     PDFR.engine=PDFR.engine==='native'?'pdfjs':'native';
     pdfLoadActive();
   });
