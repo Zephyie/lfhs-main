@@ -1,6 +1,6 @@
 {
  "v": 1,
- "built": "2026-11-22T16:58:00.421Z",
+ "built": "2026-12-03T01:31:03.939Z",
  "shards": {
   "10-art.json": {
    "cls": "10",
@@ -13,7 +13,7 @@
   "10-biology.json": {
    "cls": "10",
    "subj": "biology",
-   "built": "2026-11-22T16:56:07.305Z",
+   "built": "2026-12-03T01:23:28.021Z",
    "resources": 26,
    "chunks": 1810,
    "chars": 885619
@@ -29,7 +29,7 @@
   "10-chemistry.json": {
    "cls": "10",
    "subj": "chemistry",
-   "built": "2026-11-22T16:57:03.966Z",
+   "built": "2026-12-03T01:24:31.662Z",
    "resources": 28,
    "chunks": 1225,
    "chars": 548849
@@ -37,10 +37,18 @@
   "10-english.json": {
    "cls": "10",
    "subj": "english",
-   "built": "2026-11-22T16:57:49.848Z",
+   "built": "2026-12-03T01:24:39.723Z",
    "resources": 42,
    "chunks": 2128,
    "chars": 1197095
+  },
+  "10-general.json": {
+   "cls": "10",
+   "subj": "general",
+   "built": "2026-12-03T01:30:53.630Z",
+   "resources": 1,
+   "chunks": 9,
+   "chars": 1471
   },
   "10-hindi.json": {
    "cls": "10",
@@ -53,7 +61,7 @@
   "10-ict.json": {
    "cls": "10",
    "subj": "ict",
-   "built": "2026-11-22T16:56:06.222Z",
+   "built": "2026-12-03T01:23:26.240Z",
    "resources": 16,
    "chunks": 835,
    "chars": 506923
@@ -61,15 +69,15 @@
   "10-malayalam.json": {
    "cls": "10",
    "subj": "malayalam",
-   "built": "2026-11-19T15:28:06.832Z",
-   "resources": 2,
-   "chunks": 250,
-   "chars": 155683
+   "built": "2026-12-03T01:30:53.331Z",
+   "resources": 29,
+   "chunks": 990,
+   "chars": 595199
   },
   "10-maths.json": {
    "cls": "10",
    "subj": "maths",
-   "built": "2026-11-22T16:58:00.399Z",
+   "built": "2026-12-03T01:31:03.837Z",
    "resources": 32,
    "chunks": 1006,
    "chars": 475673
@@ -77,7 +85,7 @@
   "10-physics.json": {
    "cls": "10",
    "subj": "physics",
-   "built": "2026-11-22T16:57:05.582Z",
+   "built": "2026-12-03T01:24:32.493Z",
    "resources": 33,
    "chunks": 1203,
    "chars": 594126
@@ -85,7 +93,7 @@
   "10-ss.json": {
    "cls": "10",
    "subj": "ss",
-   "built": "2026-11-22T16:57:50.611Z",
+   "built": "2026-12-03T01:24:40.897Z",
    "resources": 38,
    "chunks": 3041,
    "chars": 1595928
@@ -93,18 +101,18 @@
   "8-art.json": {
    "cls": "8",
    "subj": "art",
-   "built": "2026-11-22T16:25:53.674Z",
+   "built": "2026-12-03T00:45:23.677Z",
    "resources": 10,
    "chunks": 643,
-   "chars": 349632
+   "chars": 349766
   },
   "8-english.json": {
    "cls": "8",
    "subj": "english",
-   "built": "2026-11-22T16:55:46.617Z",
+   "built": "2026-12-03T01:22:46.828Z",
    "resources": 21,
    "chunks": 680,
-   "chars": 391706
+   "chars": 392806
   },
   "8-hindi.json": {
    "cls": "8",
@@ -117,7 +125,7 @@
   "8-ict.json": {
    "cls": "8",
    "subj": "ict",
-   "built": "2026-11-22T16:55:24.587Z",
+   "built": "2026-12-03T01:22:20.666Z",
    "resources": 3,
    "chunks": 313,
    "chars": 189993
@@ -125,66 +133,66 @@
   "8-malayalam.json": {
    "cls": "8",
    "subj": "malayalam",
-   "built": "2026-11-19T15:27:54.533Z",
-   "resources": 2,
-   "chunks": 268,
-   "chars": 155314
+   "built": "2026-12-03T01:23:22.165Z",
+   "resources": 16,
+   "chunks": 493,
+   "chars": 265045
   },
   "8-maths.json": {
    "cls": "8",
    "subj": "maths",
-   "built": "2026-11-22T16:55:46.969Z",
+   "built": "2026-12-03T00:48:56.024Z",
    "resources": 18,
-   "chunks": 430,
-   "chars": 235481
+   "chunks": 435,
+   "chars": 237379
   },
   "8-science.json": {
    "cls": "8",
    "subj": "science",
-   "built": "2026-11-22T16:55:47.583Z",
+   "built": "2026-12-03T00:48:56.551Z",
    "resources": 28,
-   "chunks": 956,
-   "chars": 535147
+   "chunks": 959,
+   "chars": 536288
   },
   "8-ss.json": {
    "cls": "8",
    "subj": "ss",
-   "built": "2026-11-22T16:55:47.753Z",
+   "built": "2026-12-03T00:53:09.449Z",
    "resources": 28,
-   "chunks": 937,
-   "chars": 593165
+   "chunks": 964,
+   "chars": 598410
   },
   "9-art.json": {
    "cls": "9",
    "subj": "art",
-   "built": "2026-11-22T16:56:03.736Z",
+   "built": "2026-12-03T01:02:33.265Z",
    "resources": 13,
-   "chunks": 558,
-   "chars": 305912
+   "chunks": 559,
+   "chars": 306171
   },
   "9-biology.json": {
    "cls": "9",
    "subj": "biology",
-   "built": "2026-11-22T16:56:04.645Z",
+   "built": "2026-12-03T01:23:23.824Z",
    "resources": 23,
-   "chunks": 683,
-   "chars": 396889
+   "chunks": 685,
+   "chars": 398732
   },
   "9-chemistry.json": {
    "cls": "9",
    "subj": "chemistry",
-   "built": "2026-11-22T16:40:11.023Z",
+   "built": "2026-12-03T01:03:53.615Z",
    "resources": 17,
    "chunks": 414,
-   "chars": 222681
+   "chars": 222813
   },
   "9-english.json": {
    "cls": "9",
    "subj": "english",
-   "built": "2026-11-22T16:56:04.151Z",
+   "built": "2026-12-03T01:23:22.883Z",
    "resources": 23,
    "chunks": 864,
-   "chars": 467255
+   "chars": 468124
   },
   "9-hindi.json": {
    "cls": "9",
@@ -205,34 +213,34 @@
   "9-malayalam.json": {
    "cls": "9",
    "subj": "malayalam",
-   "built": "2026-11-19T16:02:38.329Z",
-   "resources": 3,
-   "chunks": 275,
-   "chars": 184805
+   "built": "2026-12-03T01:22:15.034Z",
+   "resources": 21,
+   "chunks": 609,
+   "chars": 368941
   },
   "9-maths.json": {
    "cls": "9",
    "subj": "maths",
-   "built": "2026-11-22T16:56:04.375Z",
+   "built": "2026-12-03T01:04:33.782Z",
    "resources": 19,
-   "chunks": 538,
-   "chars": 306614
+   "chunks": 554,
+   "chars": 316451
   },
   "9-physics.json": {
    "cls": "9",
    "subj": "physics",
-   "built": "2026-11-22T16:39:51.471Z",
+   "built": "2026-12-03T01:03:27.279Z",
    "resources": 17,
-   "chunks": 580,
-   "chars": 319570
+   "chunks": 589,
+   "chars": 321833
   },
   "9-ss.json": {
    "cls": "9",
    "subj": "ss",
-   "built": "2026-11-22T16:40:42.762Z",
+   "built": "2026-12-03T01:04:34.194Z",
    "resources": 26,
-   "chunks": 1141,
-   "chars": 686499
+   "chunks": 1166,
+   "chars": 689559
   }
  },
  "resources": {
@@ -1006,6 +1014,13 @@
    "chunks": 20,
    "ocr": 0
   },
+  "LFHS-594": {
+   "status": "ok",
+   "medium": "Bilingual (Malayalam & English)",
+   "pages": 21,
+   "chunks": 9,
+   "ocr": 0
+  },
   "LFHS-372": {
    "status": "ok",
    "medium": "Hindi",
@@ -1256,6 +1271,195 @@
    "medium": "Malayalam",
    "pages": 64,
    "chunks": 104,
+   "ocr": 0
+  },
+  "LFHS-374": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 4,
+   "chunks": 9,
+   "ocr": 4
+  },
+  "LFHS-375": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 19,
+   "chunks": 38,
+   "ocr": 0
+  },
+  "LFHS-376": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 11,
+   "chunks": 22,
+   "ocr": 0
+  },
+  "LFHS-377": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 1,
+   "chunks": 13,
+   "ocr": 0
+  },
+  "LFHS-378": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 19,
+   "chunks": 38,
+   "ocr": 0
+  },
+  "LFHS-379": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 4,
+   "chunks": 12,
+   "ocr": 0
+  },
+  "LFHS-380": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 6,
+   "chunks": 9,
+   "ocr": 6
+  },
+  "LFHS-384": {
+   "status": "ok",
+   "medium": "Malayalam (First Language Part I)",
+   "pages": 3,
+   "chunks": 9,
+   "ocr": 0
+  },
+  "LFHS-385": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 12,
+   "chunks": 35,
+   "ocr": 0
+  },
+  "LFHS-386": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 2,
+   "chunks": 14,
+   "ocr": 0
+  },
+  "LFHS-387": {
+   "status": "ok",
+   "medium": "Malayalam (First Language Part I)",
+   "pages": 3,
+   "chunks": 5,
+   "ocr": 0
+  },
+  "LFHS-388": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 6,
+   "chunks": 12,
+   "ocr": 0
+  },
+  "LFHS-389": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 17,
+   "chunks": 36,
+   "ocr": 0
+  },
+  "LFHS-391": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 4,
+   "chunks": 11,
+   "ocr": 0
+  },
+  "LFHS-392": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 5,
+   "chunks": 16,
+   "ocr": 0
+  },
+  "LFHS-395": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 4,
+   "chunks": 10,
+   "ocr": 4
+  },
+  "LFHS-396": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 4,
+   "chunks": 10,
+   "ocr": 0
+  },
+  "LFHS-397": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 3,
+   "chunks": 15,
+   "ocr": 0
+  },
+  "LFHS-398": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 4,
+   "chunks": 17,
+   "ocr": 4
+  },
+  "LFHS-410": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 5,
+   "chunks": 7,
+   "ocr": 4
+  },
+  "LFHS-411": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 5,
+   "chunks": 4,
+   "ocr": 3
+  },
+  "LFHS-412": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 6,
+   "chunks": 11,
+   "ocr": 6
+  },
+  "LFHS-413": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 6,
+   "chunks": 10,
+   "ocr": 6
+  },
+  "LFHS-590": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 94,
+   "chunks": 233,
+   "ocr": 69
+  },
+  "LFHS-591": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 44,
+   "chunks": 122,
+   "ocr": 37
+  },
+  "LFHS-592": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 3,
+   "chunks": 5,
+   "ocr": 0
+  },
+  "LFHS-593": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 5,
+   "chunks": 17,
    "ocr": 0
   },
   "LFHS-226": {
@@ -2259,6 +2463,104 @@
    "chunks": 103,
    "ocr": 0
   },
+  "LFHS-414": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 3,
+   "chunks": 9,
+   "ocr": 0
+  },
+  "LFHS-415": {
+   "status": "ok",
+   "medium": "Malayalam (First Language Part I)",
+   "pages": 16,
+   "chunks": 35,
+   "ocr": 0
+  },
+  "LFHS-416": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 15,
+   "chunks": 40,
+   "ocr": 0
+  },
+  "LFHS-418": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 4,
+   "chunks": 8,
+   "ocr": 0
+  },
+  "LFHS-419": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 4,
+   "chunks": 15,
+   "ocr": 0
+  },
+  "LFHS-421": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 4,
+   "chunks": 8,
+   "ocr": 4
+  },
+  "LFHS-422": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 4,
+   "chunks": 15,
+   "ocr": 4
+  },
+  "LFHS-424": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 4,
+   "chunks": 10,
+   "ocr": 4
+  },
+  "LFHS-425": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 1,
+   "chunks": 10,
+   "ocr": 1
+  },
+  "LFHS-428": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 44,
+   "chunks": 43,
+   "ocr": 43
+  },
+  "LFHS-452": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 3,
+   "chunks": 16,
+   "ocr": 0
+  },
+  "LFHS-494": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 1,
+   "chunks": 2,
+   "ocr": 1
+  },
+  "LFHS-495": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 2,
+   "chunks": 6,
+   "ocr": 2
+  },
+  "LFHS-496": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 3,
+   "chunks": 8,
+   "ocr": 3
+  },
   "LFHS-010": {
    "status": "ok",
    "medium": "English",
@@ -2298,7 +2600,7 @@
    "status": "ok",
    "medium": "English",
    "pages": 4,
-   "chunks": 10,
+   "chunks": 11,
    "ocr": 0
   },
   "LFHS-042": {
@@ -2312,14 +2614,14 @@
    "status": "ok",
    "medium": "English",
    "pages": 9,
-   "chunks": 11,
+   "chunks": 14,
    "ocr": 0
   },
   "LFHS-065": {
    "status": "ok",
    "medium": "English",
    "pages": 4,
-   "chunks": 14,
+   "chunks": 15,
    "ocr": 0
   },
   "LFHS-066": {
@@ -2466,7 +2768,7 @@
    "status": "ok",
    "medium": "English",
    "pages": 4,
-   "chunks": 13,
+   "chunks": 16,
    "ocr": 0
   },
   "LFHS-046": {
@@ -2606,7 +2908,7 @@
    "status": "ok",
    "medium": "English",
    "pages": 6,
-   "chunks": 13,
+   "chunks": 12,
    "ocr": 0
   },
   "LFHS-032": {
@@ -2620,7 +2922,7 @@
    "status": "ok",
    "medium": "English",
    "pages": 5,
-   "chunks": 12,
+   "chunks": 13,
    "ocr": 0
   },
   "LFHS-044": {
@@ -2634,14 +2936,14 @@
    "status": "ok",
    "medium": "English",
    "pages": 40,
-   "chunks": 121,
+   "chunks": 137,
    "ocr": 0
   },
   "LFHS-051": {
    "status": "ok",
    "medium": "English",
    "pages": 7,
-   "chunks": 17,
+   "chunks": 19,
    "ocr": 0
   },
   "LFHS-052": {
@@ -2669,7 +2971,7 @@
    "status": "ok",
    "medium": "English",
    "pages": 5,
-   "chunks": 12,
+   "chunks": 14,
    "ocr": 0
   },
   "LFHS-056": {
@@ -2697,7 +2999,7 @@
    "status": "ok",
    "medium": "English",
    "pages": 7,
-   "chunks": 17,
+   "chunks": 19,
    "ocr": 0
   },
   "LFHS-060": {
@@ -2711,7 +3013,7 @@
    "status": "ok",
    "medium": "English",
    "pages": 9,
-   "chunks": 29,
+   "chunks": 34,
    "ocr": 0
   },
   "LFHS-067": {
@@ -2851,7 +3153,7 @@
    "status": "ok",
    "medium": "English",
    "pages": 2,
-   "chunks": 7,
+   "chunks": 8,
    "ocr": 0
   },
   "LFHS-195": {
@@ -2935,7 +3237,7 @@
    "status": "ok",
    "medium": "English",
    "pages": 4,
-   "chunks": 17,
+   "chunks": 18,
    "ocr": 0
   },
   "LFHS-150": {
@@ -2949,7 +3251,7 @@
    "status": "ok",
    "medium": "English",
    "pages": 6,
-   "chunks": 27,
+   "chunks": 28,
    "ocr": 0
   },
   "LFHS-152": {
@@ -3463,6 +3765,132 @@
    "chunks": 103,
    "ocr": 55
   },
+  "LFHS-423": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 18,
+   "chunks": 40,
+   "ocr": 0
+  },
+  "LFHS-433": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 8,
+   "chunks": 15,
+   "ocr": 0
+  },
+  "LFHS-434": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 9,
+   "chunks": 17,
+   "ocr": 0
+  },
+  "LFHS-435": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 11,
+   "chunks": 22,
+   "ocr": 0
+  },
+  "LFHS-436": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 16,
+   "chunks": 34,
+   "ocr": 0
+  },
+  "LFHS-439": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 4,
+   "chunks": 8,
+   "ocr": 4
+  },
+  "LFHS-440": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 5,
+   "chunks": 18,
+   "ocr": 0
+  },
+  "LFHS-442": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 4,
+   "chunks": 8,
+   "ocr": 0
+  },
+  "LFHS-443": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 4,
+   "chunks": 12,
+   "ocr": 0
+  },
+  "LFHS-446": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 4,
+   "chunks": 15,
+   "ocr": 0
+  },
+  "LFHS-447": {
+   "status": "ok",
+   "medium": "Malayalam (First Language Part I)",
+   "pages": 4,
+   "chunks": 16,
+   "ocr": 0
+  },
+  "LFHS-448": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 18,
+   "chunks": 46,
+   "ocr": 18
+  },
+  "LFHS-449": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 4,
+   "chunks": 14,
+   "ocr": 4
+  },
+  "LFHS-450": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 4,
+   "chunks": 10,
+   "ocr": 4
+  },
+  "LFHS-451": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 1,
+   "chunks": 8,
+   "ocr": 1
+  },
+  "LFHS-453": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 16,
+   "chunks": 31,
+   "ocr": 0
+  },
+  "LFHS-454": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 4,
+   "chunks": 12,
+   "ocr": 4
+  },
+  "LFHS-455": {
+   "status": "ok",
+   "medium": "Malayalam (First Language — Common)",
+   "pages": 4,
+   "chunks": 8,
+   "ocr": 4
+  },
   "LFHS-098": {
    "status": "ok",
    "medium": "English",
@@ -3523,15 +3951,15 @@
    "status": "ok",
    "medium": "English",
    "pages": 19,
-   "chunks": 4,
-   "ocr": 0
+   "chunks": 10,
+   "ocr": 6
   },
   "LFHS-163": {
    "status": "ok",
    "medium": "English",
    "pages": 21,
-   "chunks": 1,
-   "ocr": 0
+   "chunks": 9,
+   "ocr": 8
   },
   "LFHS-183": {
    "status": "ok",
@@ -3551,7 +3979,7 @@
    "status": "ok",
    "medium": "English",
    "pages": 6,
-   "chunks": 5,
+   "chunks": 7,
    "ocr": 0
   },
   "LFHS-197": {
@@ -3642,7 +4070,7 @@
    "status": "ok",
    "medium": "English",
    "pages": 5,
-   "chunks": 15,
+   "chunks": 24,
    "ocr": 0
   },
   "LFHS-145": {
@@ -3845,7 +4273,7 @@
    "status": "ok",
    "medium": "English",
    "pages": 30,
-   "chunks": 93,
+   "chunks": 118,
    "ocr": 0
   },
   "LFHS-187": {
@@ -3899,9 +4327,9 @@
   }
  },
  "totals": {
-  "shards": 29,
-  "resources": 524,
-  "chunks": 23512,
-  "chars": 12953231
+  "shards": 30,
+  "resources": 584,
+  "chunks": 24908,
+  "chars": 13715866
  }
 }
