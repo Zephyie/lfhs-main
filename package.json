@@ -7,7 +7,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "node scripts/build-js.mjs",
+    "build:js": "node scripts/build-js.mjs",
     "check:js": "node scripts/build-js.mjs --check",
     "verify": "node scripts/verify.mjs",
     "verify:lib": "node scripts/verify.mjs --library-only",
