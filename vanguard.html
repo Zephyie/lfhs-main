@@ -31,7 +31,30 @@
           st.setProperty('--sab', d.b);
           st.setProperty('--sal', d.l);
         });
-        if (!inFrame) return;
+        if (!inFrame) {
+          var backCss = document.createElement('style');
+          backCss.textContent = '#hub-back-link{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:3px;border:1px solid rgba(255,255,255,0.16);background:rgba(16,20,28,0.88);color:#e2e8f0;font-size:12px;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;text-decoration:none;white-space:nowrap;transition:border-color .15s,background-color .15s,color .15s}#hub-back-link:hover,#hub-back-link:focus-visible{border-color:#d8ab54;background:rgba(26,32,44,0.95);color:#ffffff;outline:2px solid #d8ab54;outline-offset:2px}#pause-back-hub{display:block;width:100%;padding:10px 12px;border-radius:2px;border:1px solid rgba(255,255,255,0.14);background:rgba(16,20,28,0.88);color:#cbd5e1;font-family:"Barlow Condensed",sans-serif;font-size:17px;letter-spacing:0.14em;text-transform:uppercase;text-decoration:none;text-align:center;transition:border-color .15s,color .15s}#pause-back-hub:hover,#pause-back-hub:focus-visible{border-color:#d8ab54;color:#ffffff;outline:2px solid #d8ab54;outline-offset:2px}';
+          document.head.appendChild(backCss);
+          var settingsBtn = document.getElementById('btn-open-settings');
+          if (settingsBtn && settingsBtn.parentNode) {
+            var backLink = document.createElement('a');
+            backLink.id = 'hub-back-link';
+            backLink.href = '/';
+            backLink.setAttribute('aria-label', 'Return to LFHS Academic Hub');
+            backLink.innerHTML = '&#8592; <span class="hidden sm:inline">Academic </span>Hub';
+            settingsBtn.parentNode.insertBefore(backLink, settingsBtn);
+          }
+          var pauseLeave = document.getElementById('btn-pause-leave');
+          if (pauseLeave && pauseLeave.parentNode) {
+            var pauseBack = document.createElement('a');
+            pauseBack.id = 'pause-back-hub';
+            pauseBack.href = '/';
+            pauseBack.setAttribute('aria-label', 'Return to LFHS Academic Hub');
+            pauseBack.textContent = '\u2190 Back to Hub';
+            pauseLeave.parentNode.appendChild(pauseBack);
+          }
+          return;
+        }
         var css = document.createElement('style');
         css.textContent = '#hub-exit{position:fixed;left:calc(12px + var(--sal,0px));bottom:calc(12px + var(--sab,0px));z-index:2147483000;width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.3);background:rgba(10,12,16,.84);color:#e8e6e1;cursor:pointer;padding:0}#hub-exit:active{transform:scale(.92)}#hub-exit svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}';
         document.head.appendChild(css);

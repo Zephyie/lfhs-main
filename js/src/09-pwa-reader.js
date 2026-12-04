@@ -1,9 +1,8 @@
 /* ---- v20: PWA Service Worker & Offline Detection ---- */
 var offlinePrepareBusy=false;
 function announceOfflineStatus(message){
-  var sr=$('offlineActionStatus'),visible=$('offlineMenuStatus');
+  var sr=$('offlineActionStatus');
   if(sr)sr.textContent=message;
-  if(visible)visible.textContent=message;
 }
 function setOfflinePrepareLabel(label){
   document.querySelectorAll('[data-offline-label]').forEach(function(el){el.textContent=label});
@@ -30,15 +29,25 @@ function postOfflineWorkerMessage(worker,type,timeoutMs){
     try{worker.postMessage({type:type},[channel.port2])}catch(err){clearTimeout(timer);channel.port1.close();reject(err)}
   });
 }
-var offlineProgressTimer=null,offlinePopupStarted=0;
+var offlineProgressTimer=null,offlinePopupStarted=0,offlineProgressLastFocused=null;
+function closeOfflineProgress(){
+  if(offlineProgressTimer){clearInterval(offlineProgressTimer);offlineProgressTimer=null;}
+  var overlay=$('offlineProgressOverlay');
+  if(overlay)overlay.remove();
+  var lf=offlineProgressLastFocused;offlineProgressLastFocused=null;
+  if(lf&&lf.isConnected&&lf.focus){try{lf.focus()}catch(e){}}
+}
 function showOfflineProgress(){
-  var existing=$('offlineProgressOverlay');if(existing)existing.remove();
-  var overlay=document.createElement('div');overlay.id='offlineProgressOverlay';overlay.className='offline-progress-overlay';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-labelledby','offlineProgressTitle');
+  var existing=$('offlineProgressOverlay');
+  if(!existing)offlineProgressLastFocused=document.activeElement;
+  else existing.remove();
+  var overlay=document.createElement('div');overlay.id='offlineProgressOverlay';overlay.className='offline-progress-overlay';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-labelledby','offlineProgressTitle');overlay.tabIndex=-1;
   overlay.innerHTML='<div class="offline-progress-card"><button type="button" class="offline-progress-close" id="offlineProgressClose" aria-label="Hide offline progress window"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button><div class="offline-progress-icon"><i class="fa-solid fa-cloud-arrow-down" aria-hidden="true"></i></div><h3 id="offlineProgressTitle">Preparing your offline space</h3><p class="offline-progress-copy">Saving the app shell on this device (continues in background if hidden). Some external resources, AI, sign-in, and syncing still need an internet connection.</p><div class="offline-progress-track" role="progressbar" aria-label="Saving app for offline use" aria-valuemin="0" aria-valuemax="100" aria-valuenow="4"><span id="offlineProgressFill"></span></div><div class="offline-progress-meta"><span id="offlineProgressStatus">Getting things ready…</span><strong id="offlineProgressPercent">4%</strong></div></div>';
   document.body.appendChild(overlay);
   var closeBtn=$('offlineProgressClose');
-  if(closeBtn)closeBtn.addEventListener('click',function(){if(offlineProgressTimer){clearInterval(offlineProgressTimer);offlineProgressTimer=null;}overlay.remove();});
+  if(closeBtn)closeBtn.addEventListener('click',closeOfflineProgress);
   if(window.LFHSA11y)window.LFHSA11y.bindDialogTrap(overlay);
+  try{overlay.focus()}catch(e){}
   offlinePopupStarted=Date.now();var value=4;
   offlineProgressTimer=setInterval(function(){value=Math.min(92,value+Math.max(1,(92-value)*.09));var fill=$('offlineProgressFill'),pct=$('offlineProgressPercent'),track=overlay.querySelector('[role=progressbar]');if(fill)fill.style.width=value+'%';if(pct)pct.textContent=Math.round(value)+'%';if(track)track.setAttribute('aria-valuenow',String(Math.round(value)));},130);
 }
@@ -46,7 +55,7 @@ function finishOfflineProgress(success,message){
   if(offlineProgressTimer){clearInterval(offlineProgressTimer);offlineProgressTimer=null;}
   var overlay=$('offlineProgressOverlay');if(!overlay)return;
   var elapsed=Date.now()-offlinePopupStarted,wait=Math.max(0,2000-elapsed);
-  setTimeout(function(){var fill=$('offlineProgressFill'),pct=$('offlineProgressPercent'),status=$('offlineProgressStatus'),track=overlay.querySelector('[role=progressbar]');if(fill)fill.style.width=(success?100:0)+'%';if(pct)pct.textContent=success?'100%':'Retry';if(track)track.setAttribute('aria-valuenow',success?'100':'0');if(status)status.textContent=message;overlay.classList.add('is-finishing');setTimeout(function(){overlay.remove()},success?500:900);},wait);
+  setTimeout(function(){var fill=$('offlineProgressFill'),pct=$('offlineProgressPercent'),status=$('offlineProgressStatus'),track=overlay.querySelector('[role=progressbar]');if(fill)fill.style.width=(success?100:0)+'%';if(pct)pct.textContent=success?'100%':'Retry';if(track)track.setAttribute('aria-valuenow',success?'100':'0');if(status)status.textContent=message;overlay.classList.add('is-finishing');setTimeout(closeOfflineProgress,success?500:900);},wait);
 }
 function prepareOfflineApp(){
   if(offlinePrepareBusy)return;
@@ -681,7 +690,7 @@ function initPdfReader(){
     spClose.addEventListener('click',function(){
       var box=modal.querySelector('.pdf-modal'),spFrame=$('pdfSplitFrame');
       if(box)box.classList.remove('has-split');
-      if(spFrame)spFrame.src='about:blank';
+      if(spFrame)pdfUnloadFrame(spFrame);
       if(PDFR.engine==='pdfjs'&&PDFR.doc&&PDFR.zoomMode==='fit')setTimeout(pdfLayoutPages,80);
     });
   }

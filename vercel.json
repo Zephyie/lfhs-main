@@ -1,11 +1,12 @@
 {
+  "cleanUrls": true,
   "functions": {
     "api/chat.js": {
       "maxDuration": 30,
       "includeFiles": "api/_kb/**"
     },
     "api/textsearch.js": {
-      "maxDuration": 10,
+      "maxDuration": 15,
       "includeFiles": "api/_kb/**"
     },
     "api/account.js": {

@@ -3,6 +3,63 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>
+(() => {
+  let embedded = false;
+  try { embedded = window.parent !== window; } catch (_e) { embedded = true; }
+  try {
+    if (!embedded && new URLSearchParams(window.location.search).get('embed') === '1') embedded = true;
+  } catch (_e) {}
+  const root = document.documentElement;
+  if (embedded) root.classList.add('is-embedded');
+
+  function readHubTheme() {
+    let th = '';
+    if (embedded) {
+      try {
+        const pDoc = window.parent && window.parent.document;
+        const pTheme = pDoc && pDoc.documentElement && pDoc.documentElement.dataset && pDoc.documentElement.dataset.theme;
+        if (pTheme) th = pTheme;
+      } catch (_e) {}
+    }
+    if (!th) {
+      try {
+        const raw = localStorage.getItem('lfhs.theme');
+        if (raw !== null) {
+          try { th = JSON.parse(raw); } catch (_p) { th = raw; }
+        }
+      } catch (_e) {}
+    }
+    if (!th && embedded && typeof window.matchMedia === 'function') {
+      th = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+    return th === 'light' ? 'light' : 'dark';
+  }
+
+  function applyTheme(theme) {
+    if (!embedded) return;
+    const isLight = theme === 'light';
+    root.classList.toggle('light', isLight);
+    root.classList.toggle('dark', !isLight);
+    root.dataset.theme = isLight ? 'light' : 'dark';
+    root.style.colorScheme = isLight ? 'light' : 'dark';
+  }
+
+  if (embedded) {
+    applyTheme(readHubTheme());
+    window.addEventListener('storage', e => {
+      if (e.key === 'lfhs.theme') applyTheme(readHubTheme());
+    });
+    try {
+      const pRoot = window.parent && window.parent.document && window.parent.document.documentElement;
+      if (pRoot && typeof MutationObserver === 'function') {
+        new MutationObserver(() => applyTheme(readHubTheme()))
+          .observe(pRoot, { attributes: true, attributeFilter: ['data-theme'] });
+      }
+    } catch (_e) {}
+  }
+})();
+</script>
 <title>About Us — LFHS Academic Hub</title>
 <meta name="description" content="A calmer, student-built space for Little Flower High School learners to find study resources, plan their day, and explore what comes next." />
 <link rel="canonical" href="https://lfhs-site.vercel.app/about.html">
@@ -1976,7 +2033,7 @@ body.inspect-wireframes [data-build-node] {
 
 @media (max-width: 640px) {
   .audio-activate-pill {
-    bottom: 102px;
+    bottom: calc(118px + env(safe-area-inset-bottom, 0px));
     font-size: 10px;
     padding: 5px 11px;
   }
@@ -2418,6 +2475,251 @@ body.inspect-wireframes [data-build-node] {
 .campus-site-badge,.photo-credit{backdrop-filter:blur(6px)!important;-webkit-backdrop-filter:blur(6px)!important}
 html{scroll-behavior:auto}
 @media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+
+/* ===== Embedded & Hub Theme Sync ===== */
+html.is-embedded header.nav,
+html.is-embedded footer.footer {
+  display: none !important;
+}
+html.is-embedded .hero {
+  min-height: 100dvh;
+}
+html.is-embedded .cta {
+  margin-bottom: 0;
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+}
+
+html.light {
+  --bg: #f5f5f7;
+  --bg-2: #ffffff;
+  --surface: rgba(255, 255, 255, 0.88);
+  --surface-strong: rgba(255, 255, 255, 0.96);
+  --line: rgba(15, 23, 42, 0.1);
+  --line-strong: rgba(15, 23, 42, 0.22);
+  --text: #1d1d1f;
+  --muted: #515154;
+  --soft: #6e6e73;
+  --accent: #0071e3;
+  --accent-2: #0284c7;
+  --accent-3: #6366f1;
+  --shadow: 0 24px 64px rgba(15, 23, 42, 0.08);
+  color-scheme: light;
+}
+html.light body::before {
+  background-image:
+    linear-gradient(rgba(0, 113, 227, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 113, 227, 0.05) 1px, transparent 1px),
+    linear-gradient(rgba(15, 23, 42, 0.024) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(15, 23, 42, 0.024) 1px, transparent 1px);
+}
+html.light body::after {
+  background:
+    radial-gradient(960px 640px at 16% 12%, rgba(56, 189, 248, 0.14), transparent 62%),
+    radial-gradient(880px 580px at 84% 20%, rgba(99, 102, 241, 0.09), transparent 62%),
+    radial-gradient(820px 660px at 54% 76%, rgba(16, 185, 129, 0.07), transparent 66%);
+}
+html.light .reg-plus { color: rgba(2, 132, 199, 0.3); }
+html.light .reg-plus.active { color: #0071e3; }
+html.light .orb.one { background: radial-gradient(circle, rgba(56, 189, 248, 0.16), rgba(56, 189, 248, 0) 68%); }
+html.light .orb.two { background: radial-gradient(circle, rgba(45, 212, 191, 0.1), transparent 68%); }
+html.light .eyebrow,
+html.light .kicker,
+html.light .dash-section small,
+html.light .feature .mini-label,
+html.light .campus-copy > a:hover,
+html.light .welcome .tiny { color: #0071e3; }
+html.light .gradient {
+  background: linear-gradient(102deg, #0f172a 0%, #0071e3 42%, #4f46e5 76%, #059669 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+html.light .hero-copy,
+html.light .campus-copy p,
+html.light .section-head p,
+html.light .about-panel p,
+html.light .cta-panel p { color: #475569; }
+html.light .meta { color: #64748b; }
+html.light .meta b { color: #0f172a; }
+html.light .button.primary,
+html.light .nav-cta {
+  background: linear-gradient(135deg, #0071e3 0%, #0284c7 100%);
+  color: #ffffff;
+  box-shadow: 0 12px 28px rgba(0, 113, 227, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+html.light .button.secondary {
+  border-color: rgba(15, 23, 42, 0.14);
+  background: rgba(255, 255, 255, 0.85);
+  color: #1d1d1f;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+}
+html.light .button.secondary:hover {
+  background: #ffffff;
+  border-color: rgba(0, 113, 227, 0.45);
+}
+html.light .visual-3d-pedestal {
+  border-color: rgba(2, 132, 199, 0.22);
+  background:
+    linear-gradient(rgba(0, 113, 227, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 113, 227, 0.04) 1px, transparent 1px);
+}
+html.light .dashboard {
+  border-color: rgba(15, 23, 42, 0.12);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.98) 100%);
+  box-shadow: 0 28px 70px rgba(15, 23, 42, 0.12), inset 0 1px 0 #ffffff;
+}
+html.light .dash-title { color: #0071e3; }
+html.light .dash-sub,
+html.light .welcome p,
+html.light .class-card small,
+html.light .resource-text small,
+html.light .float-card small,
+html.light .scroll-cue,
+html.light .strip-label { color: #64748b; }
+html.light .welcome h3,
+html.light .class-card strong,
+html.light .resource-text strong,
+html.light .float-card strong,
+html.light .saved .big { color: #0f172a; }
+html.light .class-card span { color: #475569; }
+html.light .class-card,
+html.light .resource {
+  border-color: rgba(15, 23, 42, 0.1);
+  background: linear-gradient(145deg, rgba(248, 250, 252, 0.95), rgba(241, 245, 249, 0.85));
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.05);
+}
+html.light .class-card.active {
+  background: linear-gradient(145deg, rgba(0, 113, 227, 0.12), rgba(56, 189, 248, 0.08));
+  border-color: rgba(0, 113, 227, 0.55);
+  box-shadow: 0 10px 24px rgba(0, 113, 227, 0.12);
+}
+html.light .resource-icon,
+html.light .symbol {
+  border-color: rgba(0, 113, 227, 0.2);
+  background: linear-gradient(145deg, rgba(0, 113, 227, 0.12), rgba(99, 102, 241, 0.08));
+  color: #0071e3;
+}
+html.light .resource .chev { color: #0071e3; }
+html.light .progress {
+  background: rgba(15, 23, 42, 0.08);
+  border-color: rgba(15, 23, 42, 0.08);
+}
+html.light .float-card {
+  border-color: rgba(15, 23, 42, 0.12);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.12);
+}
+html.light .saved .big em { color: #059669; }
+html.light .strip {
+  border-color: rgba(15, 23, 42, 0.08);
+  background: rgba(255, 255, 255, 0.65);
+}
+html.light .strip-item { color: #334155; }
+html.light .strip-item span {
+  background: rgba(0, 113, 227, 0.1);
+  border-color: rgba(0, 113, 227, 0.2);
+  color: #0071e3;
+}
+html.light .campus-copy > a { color: #0f172a; }
+html.light .feature {
+  border-color: rgba(15, 23, 42, 0.1);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.96), rgba(248, 250, 252, 0.92));
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.06);
+}
+html.light .feature:hover { border-color: rgba(0, 113, 227, 0.42); }
+html.light .feature p { color: #475569; }
+html.light .about-panel {
+  border-color: rgba(15, 23, 42, 0.1);
+  background: radial-gradient(ellipse at 10% 0%, rgba(0, 113, 227, 0.08), transparent 42%), linear-gradient(135deg, #ffffff, #f1f5f9);
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.07);
+}
+html.light .principle {
+  border-color: rgba(15, 23, 42, 0.09);
+  background: rgba(255, 255, 255, 0.78);
+}
+html.light .principle small { color: #475569; }
+html.light .check {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.28);
+  color: #059669;
+}
+html.light .cta-panel {
+  border-color: rgba(15, 23, 42, 0.1);
+  background: radial-gradient(ellipse at 50% 0%, rgba(0, 113, 227, 0.1), transparent 58%), linear-gradient(135deg, #ffffff, #eef2ff);
+  box-shadow: 0 20px 54px rgba(15, 23, 42, 0.08);
+}
+html.light .agentic-hud-bar {
+  background: rgba(255, 255, 255, 0.94) !important;
+  border-color: rgba(15, 23, 42, 0.14);
+  color: #1e293b;
+  box-shadow: 0 18px 48px rgba(15, 23, 42, 0.16), 0 0 0 1px rgba(0, 113, 227, 0.08);
+}
+html.light .hud-metrics { color: #64748b; }
+html.light .hud-metrics strong { color: #0f172a; }
+html.light .hud-timecode {
+  background: rgba(241, 245, 249, 0.95);
+  border-color: rgba(15, 23, 42, 0.12);
+  color: #0284c7;
+}
+html.light .hud-progress-track {
+  background: rgba(15, 23, 42, 0.1);
+  border-color: rgba(15, 23, 42, 0.12);
+  box-shadow: none;
+}
+html.light .hud-phase-badge {
+  background: rgba(0, 113, 227, 0.1);
+  border-color: rgba(0, 113, 227, 0.28);
+  color: #0369a1;
+}
+html.light .hud-phase-badge.touring {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.34);
+  color: #047857;
+}
+html.light .hud-phase-badge.complete {
+  background: rgba(99, 102, 241, 0.12);
+  border-color: rgba(99, 102, 241, 0.32);
+  color: #4338ca;
+}
+html.light .hud-btn {
+  border-color: rgba(15, 23, 42, 0.12);
+  background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+  color: #1e293b;
+}
+html.light .hud-btn:hover {
+  background: #ffffff;
+  border-color: rgba(0, 113, 227, 0.45);
+  color: #0071e3;
+}
+html.light .hud-btn.active {
+  background: rgba(0, 113, 227, 0.14);
+  border-color: #0071e3;
+  color: #0071e3;
+  box-shadow: none;
+}
+html.light .audio-activate-pill {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: rgba(0, 113, 227, 0.32);
+  color: #0f172a;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+}
+html.light .audio-activate-pill .pill-shortcut {
+  background: rgba(0, 113, 227, 0.12);
+  color: #0071e3;
+}
+html.light .reel-speed-toast {
+  background: rgba(255, 255, 255, 0.96);
+  border-color: rgba(0, 113, 227, 0.35);
+  color: #0f172a;
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.16);
+}
+html.light [data-build-node].build-wireframe,
+html.light [data-build-node].build-wireframe span,
+html.light [data-build-node].build-wireframe .gradient {
+  -webkit-text-stroke: 1.5px rgba(0, 113, 227, 0.78) !important;
+  text-shadow: none !important;
+}
 </style>
 </head>
 <body>
@@ -3886,7 +4188,7 @@ html{scroll-behavior:auto}
       return cs.display !== 'none' && cs.visibility !== 'hidden';
     }) || els[0];
     info.type = info.primary.getAttribute('data-build-type') || 'frame';
-    const parentNav = info.primary.closest('.navlinks');
+    const parentNav = info.primary.closest('.navlinks, header.nav');
     info.navEl = parentNav || null;
     info.resolved = true;
   }

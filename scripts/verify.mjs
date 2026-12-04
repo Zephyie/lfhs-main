@@ -118,11 +118,13 @@ if (existsSync('data/acquisition.json')) {
 const jsFiles = [...readdirSync('api').filter((f) => f.endsWith('.js')).map((f) => 'api/' + f), ...(existsSync('scripts') ? readdirSync('scripts').filter((f) => f.endsWith('.mjs')).map((f) => 'scripts/' + f) : []), 'sw.js'];
 for (const f of jsFiles) { try { execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' }); ok('syntax ' + f); } catch (e) { bad('syntax error in ' + f + ': ' + String(e.stderr).split('\n')[0]); } }
 try {
-  const html = read('index.html'); const scripts = [...html.matchAll(/<script(?![^>]*\bsrc=)(?![^>]*\btype=["']application\/ld\+json["'])[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).filter((x) => x.trim());
+  const html = read('index.html'); const appJs = existsSync('js/app.js') ? read('js/app.js') : '';
+  const scripts = [...html.matchAll(/<script(?![^>]*\bsrc=)(?![^>]*\btype=["']application\/ld\+json["'])[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).filter((x) => x.trim());
   let n = 0; for (const code of scripts) { try { new vm.Script(code); n++; } catch (e) { bad('index.html inline script: ' + e.message); } }
   ok('index.html: ' + n + '/' + scripts.length + ' inline scripts parse');
-  for (const need of ['/api/chat', 'aiToolsBtn', 'openPdfViewer(id,page)', 'srcMedium']) if (!html.includes(need)) bad('index.html is missing "' + need + '"');
-  for (const gone of ['data-aimode', 'id="aiSubj"']) if (html.includes(gone)) bad('index.html still contains removed control ' + gone);
+  if (!html.includes('aiToolsBtn')) bad('index.html is missing "aiToolsBtn"');
+  for (const need of ['/api/chat', 'openPdfViewer(id,page)', 'srcMedium']) if (!appJs.includes(need)) bad('js/app.js is missing "' + need + '"');
+  for (const gone of ['data-aimode', 'id="aiSubj"']) if (html.includes(gone) || appJs.includes(gone)) bad('app still contains removed control ' + gone);
 } catch (e) { bad('index.html: ' + e.message); }
 
 /* ---- vercel.json ---- */

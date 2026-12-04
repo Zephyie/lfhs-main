@@ -8,6 +8,18 @@ let pass = 0; const t = async (n, f) => { try { await f(); pass++; console.log('
 const get = (cls, text, o = {}) => { const r = K.retrieve({ cls, text, ...o }); return { ...r, gate: K.evidenceEnough(r.rows, r.terms) }; };
 
 await t('terms drop filler words', () => assert.deepEqual(K.extractTerms('What is DNA fingerprinting? Explain simply'), ['dna', 'fingerprinting']));
+await t('content nouns in Malayalam/Hindi are NOT treated as stop words', () => {
+  for (const w of ['പുസ്തകം', 'കഥ', 'കവിത', 'കഥാപാത്രം']) assert.deepEqual(K.extractTerms(w), [w], w);
+  for (const w of ['पुस्तक', 'कहानी', 'कविता', 'पात्र']) assert.deepEqual(K.extractTerms(w), [w], w);
+});
+await t('numeric tokens (2-4 digits, paired single digit) and mixed Indic tokens like 10ാം are preserved', () => {
+  assert.deepEqual(K.extractTerms('Article 370'), ['article', '370']);
+  assert.deepEqual(K.extractTerms('Revolt of 1857'), ['revolt', '1857']);
+  assert.deepEqual(K.extractTerms('Group 7 elements'), ['group', '7', 'elements']);
+  assert.deepEqual(K.extractTerms('7'), []);
+  assert.deepEqual(K.extractTerms('10ാം ക്ലാസ്'), ['10ാം', 'ക്ലാസ്']);
+  assert.ok(K.keysOf('10ാം').length >= 1);
+});
 await t('stemming joins word forms', () => { assert.equal(K.stem('fingerprinting'), K.stem('fingerprint')); assert.equal(K.stem('electricity'), K.stem('electrical')); assert.equal(K.stem('genes'), K.stem('gene')); });
 await t('subject mapping (class 8 science merge)', () => { assert.equal(K.subjectKey('Biology', '8'), 'science'); assert.equal(K.subjectKey('Biology', '10'), 'biology'); assert.equal(K.subjectKey('Social Science', '9'), 'ss'); assert.equal(K.subjectKey('Malayalam', '10'), 'malayalam'); assert.equal(K.subjectKey('Hindi', '9'), 'hindi'); assert.equal(K.subjectKey('Sanskrit', '10'), null); });
 await t('subject named in the question is detected; otherwise left to ranking', () => { assert.equal(K.inferSubject('In physics, what is Ohm\'s law?', '10'), 'physics'); assert.equal(K.inferSubject('what is Ohm\'s law?', '10'), null); assert.equal(K.inferSubject('biology of the cell', '8'), 'science'); });

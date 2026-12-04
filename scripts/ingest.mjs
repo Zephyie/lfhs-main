@@ -40,7 +40,8 @@ const DRY = !!A['dry-run'];
 const FORCE = !!A.force;
 const OCR_MODE = A.ocr === 'off' ? 'off' : 'auto';
 const MEDIA_PREFIXES = ['english', 'malayalam', 'hindi', 'bilingual'];
-const langOf = (e) => { const m = String(e.medium || 'English').toLowerCase(); return m.startsWith('mal') ? 'malayalam' : m.startsWith('hin') ? 'hindi' : 'english'; };
+const isBilingual = (e) => /\bbilingual\b/i.test(String((e && e.medium) || ''));
+const langOf = (e) => { const m = String(e.medium || 'English').toLowerCase(); return m.includes('mal') ? 'malayalam' : m.includes('hin') ? 'hindi' : 'english'; };
 const CLASSES = ['8', '9', '10'];
 const list = (v) => (typeof v === 'string' ? v.split(',').map((s) => s.trim()).filter(Boolean) : null);
 const f_ids = list(A.ids), f_cls = list(A.cls), f_subj = list(A.subj), f_type = list(A.type);
@@ -60,22 +61,27 @@ const MIN_CHUNK = 40;
 
 // NFC; old-style Malayalam chillu (consonant + virama + ZWJ) becomes the atomic chillu letter BEFORE zero-width characters are removed.
 const CHILLU = { 'ന': 'ൻ', 'ര': 'ർ', 'ല': 'ൽ', 'ള': 'ൾ', 'ണ': 'ൺ' };
+const WATERMARK_RE = /(?:For more (?:study materials|resources|notes|questions|updates)[^\n]*(?:BIO-?VISION|visit|whatsapp|blogspot|t\.me)[^\n]*|Downloaded\s+From\s*[:;a-z]?\s*htt[pb]s?[:;\/]+\S+|Visit\s+www\.sheniblog\.in[^\n]*|To\s+Join\s+our\s+Telegram\s+Group\s+https?:\/\/\S+|\bBIO-?VISION(?:\s+BLOG)?(?:\s+or\s+send\s+message[^\n]*)?)/gi;
 const normText = (t) => String(t == null ? '' : t).normalize('NFC')
   .replace(/([നരലളണ])\u0d4d\u200d/g, (m, c) => CHILLU[c])
   .replace(/[\u200b\u200c\u200d\u2060\ufeff\ufffd]/g, '')
+  .replace(WATERMARK_RE, '')
   .replace(/(\p{M})\1+/gu, '$1');
 // Output cleanup (after the page-quality decision). Word/PDF "symbol font" glyphs live in the private-use area (U+F0xx); the common ones
 // are mapped to the real character (arrows, comparison signs, bullets), everything else private-use or U+FFFD is dropped.
 const SYMBOLS = { f0ae: '\u2192', f0ac: '\u2190', f0ad: '\u2191', f0af: '\u2193', f0ba: '\u2261', f0b1: '\u00b1', f0b3: '\u2265', f0a3: '\u2264', f0b4: '\u00d7', f0b8: '\u00f7', f0b9: '\u2260', f0bb: '\u2248', f0b0: '\u00b0', f0a5: '\u221e', f0de: '\u21d2', f0db: '\u21d4',
   f0b7: '\u2022', f06c: '\u2022', f0a7: '\u25aa', f076: '\u2022', f0d8: '\u2022', f0fc: '\u2713', f020: ' ', f074: '\u2022', f097: '\u25aa' };
-const cleanSym = (t) => t.replace(/[\ue000-\uf8ff\ufffd]/g, (c) => SYMBOLS[c.charCodeAt(0).toString(16)] || '');
+const cleanSym = (t) => t
+  .replace(/[\ue000-\uf8ff\ufffd]/g, (c) => SYMBOLS[c.charCodeAt(0).toString(16)] || '')
+  .replace(/[\x00-\x09\x0b-\x1f\x7f]/g, ' ')
+  .replace(/ {2,}/g, ' ');
 function tidy(s) {
   return normText(s).replace(/\u00a0/g, ' ').replace(/[ \t]+$/gm, '').replace(/ {2,}/g, ' ');
 }
 
 const scriptRe = { malayalam: /[\u0d00-\u0d7f]/g, hindi: /[\u0900-\u097f]/g };
 // True when a page's text layer is unusable (legacy-font preface, private-use symbol soup, wrong script...). Language-aware.
-function looksGarbled(t, lang = 'english') {
+function looksGarbled(t, lang = 'english', bilingual = false) {
   const toks = t.match(/\S+/g) || [];
   if (toks.length < 15) return false;
   let bad = 0;
@@ -83,7 +89,8 @@ function looksGarbled(t, lang = 'english') {
   if (bad / Math.max(1, t.length) > 0.02) return true;
   if (lang === 'malayalam' || lang === 'hindi') {
     const own = (t.match(scriptRe[lang]) || []).length; const chars = t.replace(/\s/g, '').length;
-    return own / Math.max(1, chars) < 0.25; // a page of a Malayalam/Hindi textbook is mostly its own script
+    if (own / Math.max(1, chars) >= 0.25) return false;
+    return bilingual ? looksGarbled(t, 'english', false) : true; // a page of a Malayalam/Hindi textbook is mostly its own script; bilingual allows English pages too
   }
   const ok = toks.filter((x) => /^([A-Za-z][a-z]{2,}[.,;:?)]*|[0-9]+[.)]?|[A-Za-z]\)|[-\u2013\u2014])$/.test(x)).length;
   let odd = 0;
@@ -144,6 +151,7 @@ function textbookStructure(rawPages) {
   for (let i = 0; i < Math.min(15, rawPages.length) && !chapters.length; i++) {
     let rows = [...rawPages[i].matchAll(/^\s*(\d{1,2})\s{2,}(\S.*?)\s{2,}(\d{1,3})\s*$/gm)];
     if (rows.length < 2) rows = [...rawPages[i].matchAll(/^\s*(\d{1,2})[.)]?\s+(\S.*?)\s*(?:[.\u00b7\u2026_]{2,}|\s{3,})\s*(\d{1,3})\s*$/gm)];
+    if (rows.length < 2 && i < 10 && /(contents|ഉള്ളടക്കം|अनुक्रम|index|units|chapters)/i.test(rawPages[i])) rows = [...rawPages[i].matchAll(/^\s*(\d{1,2})[.)]?\s+([^\d\n].*?)\s+(\d{1,3})\s*$/gm)];
     if (rows.length >= 2) chapters = rows.map((m) => ({ n: Number(m[1]), title: normText(m[2]).trim(), printed: Number(m[3]) })).filter((c) => !/^\d+$/.test(c.title));
   }
   const votes = new Map();
@@ -205,21 +213,24 @@ function keyTableRows(pdfPath, page) {
 /* ---------------- one resource ---------------- */
 function processPdf(entry, pdfPath) {
   const lang = langOf(entry);
+  const bilingual = isBilingual(entry);
   const rawPages0 = execFileSync('pdftotext', ['-layout', '-enc', 'UTF-8', pdfPath, '-'], { maxBuffer: 1 << 29 }).toString('utf8').split('\f');
   if (rawPages0.length && !rawPages0[rawPages0.length - 1].trim()) rawPages0.pop();
+  const tocPages = rawPages0.slice();
   const rawPages = rawPages0.map(tidy);
   // OCR pass: pages whose text layer is blank/unreadable (and, for Malayalam/Hindi books or scanned books, blank pages too)
   const ocrPages = []; let ocrNeeded = 0; let ocrMissing = false;
   if (OCR_MODE !== 'off') {
-    const usable = rawPages.filter((x) => x.trim().length >= 60 && !looksGarbled(x, lang)).length; const scannedBook = usable < rawPages.length * 0.3;
+    const usable = rawPages.filter((x) => x.trim().length >= 60 && !looksGarbled(x, lang, bilingual)).length; const scannedBook = usable < rawPages.length * 0.3;
     // English books are OCR'd only when the whole book is scanned. A few unreadable pages inside an otherwise normal English book are usually
     // legacy-font Malayalam prefaces: OCR with the English model would only produce junk, so they stay skipped (and are counted in the report).
-    const want = (x) => (x.trim().length < 60 ? lang !== 'english' || scannedBook : (lang !== 'english' || scannedBook) && looksGarbled(x, lang));
+    const want = (x) => (x.trim().length < 60 ? lang !== 'english' || scannedBook : (lang !== 'english' || scannedBook) && looksGarbled(x, lang, bilingual));
     const can = rawPages.some(want) ? ocrAvailable(lang) : true;
     rawPages.forEach((x, i) => {
       if (!want(x)) return; ocrNeeded++; if (!can) return;
-      const t = tidy(ocrPage(pdfPath, i + 1, lang));
-      if (t.trim().length >= 60 && !looksGarbled(t, lang)) { rawPages[i] = t; ocrPages.push(i + 1); }
+      const ocrRaw = ocrPage(pdfPath, i + 1, lang);
+      const t = tidy(ocrRaw);
+      if (t.trim().length >= 60 && !looksGarbled(t, lang, bilingual)) { rawPages[i] = t; tocPages[i] = ocrRaw; ocrPages.push(i + 1); }
     });
     ocrMissing = ocrNeeded > 0 && !can;
   }
@@ -235,7 +246,7 @@ function processPdf(entry, pdfPath) {
   const isPaper = types.includes('papers');
   const rep = repeatedLines(rawPages);
   const fixed = titleChapter(entry);
-  const tb = isTextbook ? textbookStructure(rawPages0) : null; // use untidied pages: the contents regex needs the column gaps
+  const tb = isTextbook ? textbookStructure(tocPages) : null; // run after OCR so scanned textbooks still yield contents & page offsets
 
   const base = { resource_id: entry.id, cls: entry.cls, subj: entry.subj };
   const chunks = []; const skipped = []; const seen = new Set();
@@ -245,7 +256,7 @@ function processPdf(entry, pdfPath) {
   rawPages.forEach((raw, idx) => {
     const page = idx + 1;
     if (raw.trim().length < 60) { skipped.push([page, 'blank']); return; }
-    if (looksGarbled(raw, lang)) { skipped.push([page, 'unreadable text layer']); return; }
+    if (looksGarbled(raw, lang, bilingual)) { skipped.push([page, 'unreadable text layer']); return; }
     const text = stripFurniture(raw, rep);
     if (tb && tb.chapters.length && tb.chapters[0].start <= rawPages.length && page < Math.max(1, tb.chapters[0].start)) { skipped.push([page, 'front matter']); return; }
     if (isQB && !qbChapter && !/^\s*Chapter\s*\d/m.test(text)) { skipped.push([page, 'front matter']); return; }
@@ -276,10 +287,8 @@ function processPdf(entry, pdfPath) {
     if (isQB || isPaper || isKey) {
       const kind = isKey ? 'answer' : isQB ? qbMode : 'question';
       // update running marks heading, then split by question number
-      const mk = [...text.matchAll(/^\s*(\d+)\s*Marks?(?:\s*Questions?)?\s*$/gim)];
-      const body = text.replace(/^\s*(\d+)\s*Marks?(?:\s*Questions?)?\s*$/gim, (_, n) => '\u0001' + n + '\u0001');
       let curMarks = marks;
-      const parts = body.split('\u0001');
+      const parts = text.split(/^\s*(\d+)\s*Marks?(?:\s*Questions?)?\s*$/gim);
       // parts alternates: text, marksNumber, text, ...
       let qlast = lastQ;
       for (let i = 0; i < parts.length; i++) {
@@ -434,11 +443,11 @@ async function main() {
       const textPages = new Set(r.chunks.map((c) => c.page)).size;
       // never record a failed extraction as a successful (empty) textbook
       let status = 'ok'; let problem = null;
-      if (r.chunks.length === 0 && r.pages > 3) {
-        if (lang !== 'english' && r.diag === 'english_text') { status = 'wrong_script'; problem = 'the PDF contains English text, not ' + lang + ': wrong medium in the catalog or wrong book'; }
+      if (r.chunks.length === 0) {
+        if (lang !== 'english' && !isBilingual(e) && r.diag === 'english_text') { status = 'wrong_script'; problem = 'the PDF contains English text, not ' + lang + ': wrong medium in the catalog or wrong book'; }
         else { status = 'no_text'; problem = 'no extractable text' + (r.diag === 'unreadable_symbols' ? ' (the text layer is unreadable symbols: a legacy-font PDF)' : r.diag === 'blank' ? ' (scanned pages, no text layer)' : '') + (r.ocrMissing ? '; OCR needed but tesseract with ' + OCR_LANGS[lang] + ' data is not installed' : ' (even after OCR)'); }
       }
-      else if (lang !== 'english') {
+      else if (lang !== 'english' && !isBilingual(e)) {
         const own = (r.chunks.map((c) => c.text).join('').match(scriptRe[lang]) || []).length;
         if (own / Math.max(1, chars) < 0.3) { status = 'wrong_script'; problem = 'text is not mostly ' + lang + ' script (' + Math.round(100 * own / Math.max(1, chars)) + '%): wrong medium in catalog, wrong book, or a legacy-font PDF that needs OCR'; }
       }

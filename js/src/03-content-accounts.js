@@ -226,7 +226,10 @@ function creatorShell(){
   creatorBack.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.id==='crPass'){e.preventDefault();doUnlock()}});
   return creatorBack;
 }
-function hideCreator(){if(creatorBack)creatorBack.classList.remove('show');document.body.classList.remove('modal-open')}
+function hideCreator(){
+  if(creatorBack)creatorBack.classList.remove('show');
+  if(!document.querySelector('.modal-back.show, .pdf-modal-back.show, .modal.open'))document.body.classList.remove('modal-open');
+}
 function requestClose(){
   if(CS.creator&&CS.dirty&&!window.confirm('You have unsaved changes. Close without saving? They stay in the panel until you exit creator mode.'))return;
   hideCreator();
@@ -318,6 +321,7 @@ function creatorEditorView(keepStatus){
   showCreator(head+tabs+body+foot);
   if(!keepStatus)setStatus(CS.dirty?'Unsaved changes':'All changes saved',CS.dirty?'warn':'');
 }
+var edRenderTimer=null;
 function onEdInput(e){
   var t=e.target;
   if(t.id==='crFeatSearch'){if(e.type==='input')$('crFeatResults').innerHTML=featResults(t.value);return}
@@ -325,7 +329,9 @@ function onEdInput(e){
   var item=CS.draft[k]&&CS.draft[k][+t.dataset.i];if(!item)return;
   var f=t.dataset.f;
   item[f]=f==='pin'?t.checked:t.value;
-  markDirty();renderAllContent();
+  markDirty();
+  clearTimeout(edRenderTimer);
+  edRenderTimer=setTimeout(renderAllContent,150);
 }
 function validateDraft(){
   var d=CS.draft,i;
@@ -580,8 +586,9 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&accBack&&ac
 document.addEventListener('visibilitychange',function(){if(document.hidden&&AC.pending&&AC.token)pushSync(true)});
 
 /* ---- account modal ---- */
-var accBack=null;
+var accBack=null,accLastFocused=null;
 function openModal(html,label){
+  if(!accBack||!accBack.classList.contains('show'))accLastFocused=document.activeElement;
   if(!accBack){
     accBack=document.createElement('div');accBack.className='modal-back';
     accBack.innerHTML='<div class="modal acc-modal" role="dialog" aria-modal="true"></div>';
@@ -595,9 +602,15 @@ function openModal(html,label){
   accBack.firstChild.innerHTML=html;accBack.firstChild.setAttribute('aria-label',label||'Account');
   if(window.LFHSA11y)window.LFHSA11y.bindDialogTrap(accBack.firstChild);
   accBack.classList.add('show');document.body.classList.add('modal-open');
-  setTimeout(function(){var f=accBack.querySelector('input:not([type=checkbox])');if(f)f.focus()},0);
+  setTimeout(function(){var f=accBack.querySelector('input:not([type=checkbox]), button:not([disabled])');if(f&&f.focus)f.focus()},0);
 }
-function closeAccount(){if(accBack)accBack.classList.remove('show');document.body.classList.remove('modal-open')}
+function closeAccount(){
+  if(!accBack||!accBack.classList.contains('show'))return;
+  accBack.classList.remove('show');
+  if(!document.querySelector('.modal-back.show, .pdf-modal-back.show, .modal.open'))document.body.classList.remove('modal-open');
+  var lf=accLastFocused;accLastFocused=null;
+  if(lf&&lf.isConnected&&lf.focus){try{lf.focus()}catch(e){}}
+}
 function accMsg(msg,kind){var el=$('accMsg');if(el){el.textContent=msg;el.className='acc-msg '+(kind||'')}}
 function openAccount(msg){
   if(AC.token)return viewAccount(msg);
@@ -796,7 +809,7 @@ function mergeGuestData(local,remote){
   var quizzes={};(Array.isArray(remote.quizHistory)?remote.quizHistory:[]).concat(Array.isArray(local.quizHistory)?local.quizHistory:[]).forEach(function(q){if(q&&q.id){var prev=quizzes[q.id];if(!prev||Number(q.date||0)>=Number(prev.date||0))quizzes[q.id]=q}});
   out.quizHistory=Object.keys(quizzes).map(function(k){return quizzes[k]}).sort(function(a,b){return Number(a.date||0)-Number(b.date||0)}).slice(-5);
   var aiSeen={},aiAll=(Array.isArray(remote.aiSaved)?remote.aiSaved:[]).concat(Array.isArray(local.aiSaved)?local.aiSaved:[]);
-  out.aiSaved=aiAll.filter(function(x){if(!x||!x.q||aiSeen[x.q])return false;aiSeen[x.q]=1;return true}).slice(-25);
+  out.aiSaved=aiAll.filter(function(x){if(!x||!x.q||aiSeen[x.q])return false;aiSeen[x.q]=1;return true}).slice(-30);
   var uSeen={};out.updSeen=(Array.isArray(remote.updSeen)?remote.updSeen:[]).concat(Array.isArray(local.updSeen)?local.updSeen:[]).filter(function(id){if(!id||uSeen[id])return false;uSeen[id]=1;return true}).slice(0,80);
   return out;
 }
@@ -855,8 +868,10 @@ function initAccount(){
       var before=JSON.stringify(localData());
       applyRemote(remote);
       setSyncNote('Account data synced');
-      if(JSON.stringify(localData())!==before&&!sessionStorage.getItem('lfhs.reloaded')){sessionStorage.setItem('lfhs.reloaded','1');location.reload()}
-      else sessionStorage.removeItem('lfhs.reloaded');
+      try{
+        if(JSON.stringify(localData())!==before&&!sessionStorage.getItem('lfhs.reloaded')){sessionStorage.setItem('lfhs.reloaded','1');location.reload()}
+        else sessionStorage.removeItem('lfhs.reloaded');
+      }catch(e){}
     });
   });
 }

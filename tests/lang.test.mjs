@@ -28,7 +28,9 @@ let pass = 0; const t = async (n, f) => { try { await f(); pass++; console.log('
 
 /* ---------- ingestion ---------- */
 const run1 = ingest('--local', pdfDir); const out1 = run1.stdout; const shard = (f) => JSON.parse(readFileSync(join(kbDir, f), 'utf8'));
-const hasOcr = spawnSync('tesseract', ['--list-langs'], { encoding: 'utf8' }).stdout?.includes('eng');
+const tessLangs = spawnSync('tesseract', ['--list-langs'], { encoding: 'utf8' }).stdout || '';
+const hasOcr = /\beng\b/.test(tessLangs);
+const hasMalOcr = hasOcr && /\bmal\b/.test(tessLangs);
 await t('ingest: Malayalam and Hindi textbooks are extracted in their own script (NFC) with chapters, pages and medium', () => {
   assert.match(out1, /LFHS-T01.*malayalam.*11 pp/); assert.match(out1, /LFHS-T02.*hindi.*11 pp/);
   const ml = shard('10-malayalam.json'); assert.equal(ml.res['LFHS-T01'].status, 'ok'); assert.equal(ml.res['LFHS-T01'].medium, 'Malayalam'); assert.ok(ml.c.length >= 9);
@@ -41,14 +43,25 @@ await t('ingest: front matter (cover) and nothing else is skipped; no page silen
   const ml = shard('10-malayalam.json'); const pages = new Set(ml.c.map((r) => r[1])); for (let p = 3; p <= 11; p++) assert.ok(pages.has(p), 'page ' + p + ' has text');
 });
 await t('ingest: failed books are reported and NOT stored as successful empty books', () => {
-  for (const id of ['LFHS-T10', 'LFHS-T11', 'LFHS-T12', 'LFHS-T13', 'LFHS-T14', 'LFHS-T15', 'LFHS-T16', 'LFHS-T17']) assert.match(out1, new RegExp(id + '[^\\n]*(FAILED|INVALID|missing)'), id);
+  const mustFail = ['LFHS-T10', ...(hasMalOcr ? [] : ['LFHS-T11']), 'LFHS-T12', 'LFHS-T13', 'LFHS-T14', 'LFHS-T15', 'LFHS-T16', 'LFHS-T17'];
+  for (const id of mustFail) assert.match(out1, new RegExp(id + '[^\\n]*(FAILED|INVALID|missing)'), id);
   assert.match(out1, /LFHS-T10[^\n]*unreadable symbols[^\n]*legacy-font/); assert.match(out1, /LFHS-T12[^\n]*contains English text, not malayalam/);
-  assert.match(out1, /LFHS-T13[^\n]*not a PDF/); assert.match(out1, /LFHS-T14[^\n]*(corrupted|unreadable)/); assert.match(out1, /LFHS-T15[^\n]*bytes/); assert.match(out1, /LFHS-T16[^\n]*medium must be/);
-  assert.match(out1, /LFHS-T11[^\n]*scanned pages[^\n]*OCR needed/);
-  for (const f of readdirSync(kbDir).filter((x) => /^9-(malayalam|hindi)\.json$/.test(x))) { const s = shard(f); for (const id of ['LFHS-T10', 'LFHS-T11', 'LFHS-T12', 'LFHS-T13', 'LFHS-T14', 'LFHS-T15', 'LFHS-T16', 'LFHS-T17']) assert.ok(!(id in s.res), id + ' must not be in ' + f); }
-  const rep = JSON.parse(readFileSync(join(kbDir, 'ingest-report.json'), 'utf8')); assert.ok(rep.failed.length >= 8);
+  assert.match(out1, /LFHS-T13[^\n]*not a PDF/); assert.match(out1, /LFHS-T14[^\n]*(corrupted|unreadable)/); assert.match(out1, /LFHS-T15[^\n]*bytes/); assert.match(out1, /LFHS-T16[^\n]*medium must (?:be|start with)/);
+  if (!hasMalOcr) assert.match(out1, /LFHS-T11[^\n]*scanned pages[^\n]*OCR needed/);
+  for (const f of readdirSync(kbDir).filter((x) => /^9-(malayalam|hindi)\.json$/.test(x))) { const s = shard(f); for (const id of mustFail) assert.ok(!(id in s.res), id + ' must not be in ' + f); }
+  const rep = JSON.parse(readFileSync(join(kbDir, 'ingest-report.json'), 'utf8')); assert.ok(rep.failed.length >= mustFail.length);
 });
-await t('ingest: scanned Malayalam without OCR data fails loudly and says what to install', () => { assert.match(out1, /LFHS-T11[^\n]*(tesseract|OCR)/); });
+await t('ingest: scanned Malayalam handles OCR availability cleanly (extracts with mal OCR or fails loudly without)', () => {
+  if (hasMalOcr) {
+    assert.match(out1, /LFHS-T11[^\n]*OCR [1-9]/);
+    const s = shard('9-malayalam.json');
+    assert.equal(s.res['LFHS-T11'].status, 'ok');
+    assert.ok(s.res['LFHS-T11'].ocr >= 3);
+    assert.ok(s.c.some((r) => r[0] === 'LFHS-T11' && /[\u0d00-\u0d7f]/.test(r[7])), 'OCR extracted Malayalam text');
+  } else {
+    assert.match(out1, /LFHS-T11[^\n]*(tesseract|OCR)/);
+  }
+});
 await t('ingest: OCR path works on a scanned book (English OCR here; Malayalam/Hindi need tesseract-ocr-mal/hin)', () => {
   if (!hasOcr) { console.log('     (tesseract not installed: skipped)'); return; }
   assert.match(out1, /LFHS-T20[^\n]*OCR [1-9]/); const s = shard('9-biology.json'); assert.equal(s.res['LFHS-T20'].status, 'ok'); assert.ok(s.res['LFHS-T20'].ocr >= 3);
@@ -73,12 +86,46 @@ await t('ingest: download path rejects an HTML page served as a PDF and a 404, k
   const r = await new Promise((ok) => { const p = spawn(process.execPath, ['scripts/ingest.mjs', '--catalog', dl, '--kb-dir', mkdtempSync(join(tmpdir(), 'dl-kb-'))]); let o = ''; p.stdout.on('data', (d) => (o += d)); p.on('close', () => ok({ stdout: o })); }); srv.close(); // async: the test's own web server must keep answering
   assert.match(r.stdout, /LFHS-D1[^\n]*not a PDF/); assert.match(r.stdout, /LFHS-D2[^\n]*HTTP 404/); assert.match(r.stdout, /LFHS-D3[^\n]*malayalam[^\n]*11 pp/);
 });
+await t('ingest: watermark stripping, Bilingual (Malayalam & English) medium, and no_text for short empty PDFs', () => {
+  const regDir = mkdtempSync(join(tmpdir(), 'reg-pdfs-')); const regKb = mkdtempSync(join(tmpdir(), 'reg-kb-'));
+  const py = [
+    'from reportlab.pdfgen import canvas',
+    `c = canvas.Canvas(${JSON.stringify(join(regDir, 'promo.pdf'))}, pageCompression=0)`,
+    'c.setFont("Helvetica", 12)',
+    'c.drawString(50, 760, "2 Marks")',
+    'c.drawString(50, 740, "1. Photosynthesis is the process by which green plants prepare food using sunlight and chlorophyll.")',
+    'c.drawString(50, 720, "For more Resources visit BIO-VISION BLOG or send message to join our whatsapp 8547378281")',
+    'c.setStrokeColorRGB(1, 1, 1)',
+    'for i in range(250): c.line(0, i, 10, i)',
+    'c.showPage(); c.save()',
+    `b = canvas.Canvas(${JSON.stringify(join(regDir, 'blank2.pdf'))}, pageCompression=0)`,
+    'b.setStrokeColorRGB(1, 1, 1)',
+    'for i in range(250): b.line(0, i, 10, i)',
+    'b.showPage(); b.showPage(); b.save()',
+  ].join('\n');
+  assert.equal(spawnSync('python3', ['-c', py]).status, 0);
+  const regCat = join(mkdtempSync(join(tmpdir(), 'reg-cat-')), 'pdfs.js');
+  writeFileSync(regCat, 'window.LFHS_PDFS=' + JSON.stringify([
+    E('LFHS-R1', '10', 'biology', 'English', 'promo.pdf', { types: ['papers'] }),
+    E('LFHS-R2', '10', 'english', 'English', 'blank2.pdf', { types: ['worksheets'] }),
+    E('LFHS-R3', '10', 'general', 'Bilingual (Malayalam & English)', 'ml_textbook.pdf'),
+  ]) + ';');
+  const rr = spawnSync(process.execPath, ['scripts/ingest.mjs', '--catalog', regCat, '--kb-dir', regKb, '--local', regDir, '--ocr', 'off', '--ids', 'LFHS-R1,LFHS-R2'], { encoding: 'utf8' });
+  assert.equal(rr.status, 0);
+  const bio = JSON.parse(readFileSync(join(regKb, '10-biology.json'), 'utf8'));
+  assert.ok(bio.c.length >= 1 && !bio.c.some((x) => /BIO-VISION|For more Resources/i.test(x[7])), 'promo watermark stripped');
+  const eng = JSON.parse(readFileSync(join(regKb, '10-english.json'), 'utf8'));
+  assert.equal(eng.res['LFHS-R2'].status, 'no_text', '2-page blank PDF must be marked no_text');
+  const bi = spawnSync(process.execPath, ['scripts/ingest.mjs', '--catalog', regCat, '--kb-dir', regKb, '--local', pdfDir, '--ids', 'LFHS-R3'], { encoding: 'utf8' });
+  assert.match(bi.stdout, /LFHS-R3[^\n]*malayalam[^\n]*11 pp/);
+});
 
 /* ---------- retrieval ---------- */
 process.env.LFHS_KB_DIR = kbDir; const K = await import('../api/_kb.js'); K.resetIndex();
 const get = (cls, text, o = {}) => { const r = K.retrieve({ cls, text, kinds: K.KINDS.explain, ...o }); return { ...r, gate: K.evidenceEnough(r.rows, r.terms) }; };
-await t('Unicode: tokens keep Malayalam/Hindi letters and combining marks; stop words removed; digits ignored in queries', () => {
-  assert.deepEqual(K.extractTerms('പുസ്തകത്തിന്റെ വില എത്ര?'), ['പുസ്തകത്തിന്റെ', 'വില', 'എത്ര']); assert.deepEqual(K.extractTerms('नदी का पानी क्या है? 2024'), ['नदी', 'पानी']);
+await t('Unicode: tokens keep Malayalam/Hindi letters and combining marks; stop words removed; meaningful numbers kept', () => {
+  assert.deepEqual(K.extractTerms('പുസ്തകത്തിന്റെ വില എത്ര?'), ['പുസ്തകത്തിന്റെ', 'വില', 'എത്ര']); assert.deepEqual(K.extractTerms('नदी का पानी क्या है? 2024'), ['नदी', 'पानी', '2024']);
+  assert.deepEqual(K.extractTerms('7'), []);
   assert.equal(K.normText('അവന്\u200d'), 'അവൻ'); assert.equal(K.normText('\u095d'), K.normText('\u0922\u093c')); assert.equal(K.scriptOf('മഴ പെയ്യുന്നു'), 'ml'); assert.equal(K.scriptOf('बारिश होती है'), 'hi'); assert.equal(K.scriptOf('rain falls'), 'en');
 });
 await t('Malayalam: chapter title and real questions find the right textbook, chapter and page', () => {

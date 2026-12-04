@@ -200,7 +200,12 @@ function toastWithAction(msg,label,action){
 
 var WELCOME_MESSAGE='Namaskaram! I am your LFHS Academic Assistant. Ask me about your lessons and I will look through your class textbooks and papers, and show you the pages I used.';
 var chatHistory=[];var isSending=false;
-function askAiAbout(promptText){location.hash='#ai';$('userInput').value=promptText;setTimeout(sendMessage,0)}
+function askAiAbout(promptText){
+  location.hash='#ai';
+  if(isSending){toast('Please wait for the current AI reply to finish.');return}
+  $('userInput').value=promptText;
+  setTimeout(sendMessage,0);
+}
 var aiQuickIndex=0,aiQuickTimer=null;
 function renderAiQuick(){
   var box=$('chatQuick');if(!box)return;
@@ -210,17 +215,28 @@ function renderAiQuick(){
   box.innerHTML=items.map(function(q){return '<button class="qchip" type="button" data-ask="'+esc(q)+'" title="Use suggestion">'+esc(q)+'</button>'}).join('');
 }
 function startAiQuickRotation(){if(aiQuickTimer)clearInterval(aiQuickTimer);aiQuickTimer=setInterval(function(){if(!document.hidden&&!isSending&&document.querySelector('.chat-container:not(.ai-full)')){var QL=aiQuickList();aiQuickIndex=(aiQuickIndex+Math.min(4,QL.length))%QL.length;renderAiQuick()}},4200)}
-function inlineFormat(str){
-  return str.replace(/`([^`]+)`/g,'<code>$1</code>')
+function inlineFormat(str,tokens){
+  var stash=function(html){
+    if(!tokens)return html;
+    var id=tokens.push(html)-1;
+    return '\u0000CODE_'+id+'\u0000';
+  };
+  return str.replace(/`([^`]+)`/g,function(_,code){return stash('<code>'+code+'</code>')})
     .replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>')
     .replace(/(^|[^*])\*([^*\n]+)\*/g,'$1<em>$2</em>');
 }
-function renderMarkdown(text){
-  var blocks=esc(text).split(/```/);var html='';
+function renderMarkdown(text,grounded){
+  var tokens=[];
+  var stash=function(chunk){
+    var id=tokens.push(chunk)-1;
+    return '\u0000CODE_'+id+'\u0000';
+  };
+  var safe=esc(text).replace(/\u0000/g,'');
+  var blocks=safe.split(/```/);var html='';
   blocks.forEach(function(block,i){
-    if(i%2===1){html+='<pre><code>'+block.replace(/^[a-zA-Z0-9]*\r?\n/,'')+'</code></pre>';return}
+    if(i%2===1){html+=stash('<pre><code>'+block.replace(/^[a-zA-Z0-9]*\r?\n/,'')+'</code></pre>');return}
     var listType=null;var paragraph=[];
-    var flushParagraph=function(){if(paragraph.length)html+='<p>'+paragraph.map(inlineFormat).join('<br>')+'</p>';paragraph=[]};
+    var flushParagraph=function(){if(paragraph.length)html+='<p>'+paragraph.map(function(l){return inlineFormat(l,tokens)}).join('<br>')+'</p>';paragraph=[]};
     var closeList=function(){if(listType)html+='</'+listType+'>';listType=null};
     block.split('\n').forEach(function(rawLine){
       var line=rawLine.trim();
@@ -228,13 +244,14 @@ function renderMarkdown(text){
       var numbered=line.match(/^\d+[.)]\s+(.*)/);
       var heading=line.match(/^#{1,6}\s+(.*)/);
       if(!line){flushParagraph();closeList()}
-      else if(heading){flushParagraph();closeList();html+='<h4>'+inlineFormat(heading[1])+'</h4>'}
-      else if(bullet||numbered){flushParagraph();var type=bullet?'ul':'ol';if(listType!==type){closeList();html+='<'+type+'>';listType=type}html+='<li>'+inlineFormat((bullet||numbered)[1])+'</li>'}
+      else if(heading){flushParagraph();closeList();html+='<h4>'+inlineFormat(heading[1],tokens)+'</h4>'}
+      else if(bullet||numbered){flushParagraph();var type=bullet?'ul':'ol';if(listType!==type){closeList();html+='<'+type+'>';listType=type}html+='<li>'+inlineFormat((bullet||numbered)[1],tokens)+'</li>'}
       else{closeList();paragraph.push(line)}
     });
     flushParagraph();closeList();
   });
-  return html;
+  if(grounded)html=html.replace(/\[(\d{1,2})\]/g,'<sup class="cite">$1</sup>');
+  return html.replace(/\u0000CODE_(\d+)\u0000/g,function(_,idx){return tokens[Number(idx)]});
 }
 function appendBubble(className,content,asHtml){
   var chatMessages=$('chatMessages');
@@ -308,8 +325,7 @@ function sendMessage(opts){
     if(action==='chat')chatHistory.push({role:'model',text:d.reply});
     setModel(d.cached?'Cached':(d.provider?(LABEL[d.provider]||'AI'):(d.noAi?'Your papers':'AI')));
     var idx=AI_ANS.push({q:text,a:d.reply,s:(d.sources||[]).map(function(x){return {id:x.id,page:x.page}})})-1;
-    var body=renderMarkdown(d.reply);
-    if(d.grounded)body=body.replace(/\[(\d{1,2})\]/g,'<sup class="cite">$1</sup>');
+    var body=renderMarkdown(d.reply,d.grounded);
     var badge='';
     if(d.supplementary)badge='<div class="ai-badge gen"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> General answer, not from your textbooks. It may go beyond your syllabus.</div>';
     else if(d.unverified)badge='<div class="ai-badge warn">I could not tie this to a page. Please check your textbook.</div>';
@@ -332,7 +348,12 @@ function sendMessage(opts){
   setModel('AI assistant');
   kbCall(ctx,action==='chat'?chatHistory:[{role:'user',text:topic}]).then(function(d){
     if(d&&d.noEvidence)showNoEvidence(d);else if(d&&d.reply)showReply(d);else showError({status:502,data:{}});
-  }).catch(showError).then(function(){isSending=false;sendBtn.disabled=false;input.focus()});
+  }).catch(showError).then(function(){
+    isSending=false;sendBtn.disabled=false;
+    if(state.tab==='ai'&&!document.body.classList.contains('modal-open')&&!document.body.classList.contains('sheet-open')&&!document.querySelector('.modal-back.show,.pdf-modal-back.show')){
+      input.focus();
+    }
+  });
 }
 function aiSavedList(){var v=store.get('lfhs.aiSaved',[]);return Array.isArray(v)?v:[]}
 function showSavedAnswers(){
@@ -349,7 +370,21 @@ document.addEventListener('click',function(e){
   if(t.dataset.aicopy!==undefined){var a=AI_ANS[Number(t.dataset.aicopy)];if(!a)return;var txt=a.a+(a.s.length?'\n\nSources:\n'+a.s.map(srcName).join('\n'):'');
     (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(txt):Promise.reject()).then(function(){toast('Answer copied')}).catch(function(){toast('Could not copy on this device')});return}
   if(t.dataset.aisave!==undefined){var s=AI_ANS[Number(t.dataset.aisave)];if(!s)return;var l=aiSavedList();l.push({q:s.q,a:s.a,s:s.s,t:Date.now()});store.set('lfhs.aiSaved',l.slice(-30));toast('Answer saved on this device');return}
-  if(t.dataset.aisavedDel){store.set('lfhs.aiSaved',aiSavedList().filter(function(x){return String(x.t)!==t.dataset.aisavedDel}));toast('Deleted');return}
+  if(t.dataset.aisavedDel){
+    store.set('lfhs.aiSaved',aiSavedList().filter(function(x){return String(x.t)!==t.dataset.aisavedDel}));
+    var item=t.closest('.ai-saved-item');
+    if(item){
+      var bubble=item.closest('.chat-bubble');
+      item.remove();
+      if(bubble&&!bubble.querySelector('.ai-saved-item')){
+        var readBtn=bubble.querySelector('[data-read-aloud]');
+        bubble.innerHTML='No saved answers yet. Tap the bookmark under an answer to keep it on this device.';
+        if(readBtn)bubble.appendChild(readBtn);
+      }
+    }
+    toast('Deleted');
+    return;
+  }
   if(t.dataset.aifollow){var q=t.dataset.q||'';if(t.dataset.aifollow==='chat'){sendMessage({text:q})}else sendMessage({action:t.dataset.aifollow,text:'Revision sheet: '+q.slice(0,80),topic:q});return}
   var act=t.dataset.aiact;setAiTools(false);if(act==='saved'){showSavedAnswers();return}
   var typed=($('userInput').value||'').trim();
@@ -362,29 +397,25 @@ var AI_API=false;
 function fsEl(){return document.fullscreenElement||document.webkitFullscreenElement||null}
 function paintAiFull(on){
   var c=document.querySelector('.chat-container');if(!c)return;
-  c.classList.toggle('ai-full',on);
+  c.classList.toggle('ai-full',!!on);
+  document.body.classList.toggle('ai-open',!!on);
   var b=$('aiFullBtn');
   if(b){b.innerHTML='<i class="fa-solid '+(on?'fa-compress':'fa-expand')+'" aria-hidden="true"></i>';b.setAttribute('aria-label',on?'Exit full screen':'Full screen')}
 }
 function setFullScreen(on){
-  var c=document.querySelector('.chat-container');if(!c)return;
-  paintAiFull(on);
-  if(on){
-    var desktop=window.matchMedia&&window.matchMedia('(min-width:901px)').matches;
-    var req=c.requestFullscreen||c.webkitRequestFullscreen;
-    if(desktop&&req){
-      try{var r=req.call(c);AI_API=true;if(r&&r.catch)r.catch(function(){AI_API=false})}catch(e){AI_API=false}
-    }
-  }else if(AI_API){
-    AI_API=false;
-    if(fsEl()){var ex=document.exitFullscreen||document.webkitExitFullscreen;try{var r2=ex.call(document);if(r2&&r2.catch)r2.catch(function(){})}catch(e){}}
-  }
+  paintAiFull(!!on);
 }
 document.addEventListener('click',function(e){
   if(!e.target.closest('#aiFullBtn'))return;
   setFullScreen(!document.querySelector('.chat-container').classList.contains('ai-full'));
 });
-document.addEventListener('keydown',function(e){if(e.key==='Escape')setFullScreen(false)});
+document.addEventListener('keydown',function(e){
+  if(e.key!=='Escape')return;
+  var c=document.querySelector('.chat-container');
+  if(!c||!c.classList.contains('ai-full'))return;
+  if($('offlineProgressOverlay')||document.querySelector('.modal-back.show,.pdf-modal-back.show,.sheet:not([hidden]),.filter-bottom-sheet:not([hidden])'))return;
+  setFullScreen(false);
+});
 function handleKeyPress(e){if(e.key==='Enter'&&!e.isComposing)sendMessage()}
 if($('chatNewBtn'))$('chatNewBtn').addEventListener('click',function(){clearChat()});
 if($('sendBtn'))$('sendBtn').addEventListener('click',function(){sendMessage()});

@@ -22,14 +22,14 @@
 | `scripts/ingest.mjs` | Builds the library from the PDFs |
 | `scripts/verify.mjs` | Deploy-readiness check |
 | `.github/workflows/build-library.yml` | Builds the whole library in the cloud (no computer needed) |
-| `index.html`, `sw.js` | AI tab simplified; sources open the PDF at the page; quizzes/flashcards call the library; service-worker cache bumped to v27 |
+| `index.html`, `sw.js` | AI tab simplified; sources open the PDF at the page; quizzes/flashcards call the library; service-worker cache bumped (`v37` / `lfhs-cache-v*`) |
 | `tests/` | Search, API and browser tests |
 
 Unchanged: `api/account.js`, `api/content.js`, `data/pdfs.js`, login, planner, saved resources, Creator Panel, resource IDs and URLs.
 New local-only keys: `lfhs.aiSaved` (saved answers).
 
 ## Costs and limits
-- Library size: about 0.9 KB of text per PDF page, so roughly 8-10 MB for all 9,100 pages. The Vercel function limit is 250 MB.
+- Library size: ~16.8 MB uncompressed across 30 subject shards and `index.json` (584 indexed resources from the 595-resource `data/pdfs.js` catalog, 24,908 chunks, ~13.7M characters; original 362-PDF English baseline was 9,100 pages). The Vercel function limit is 250 MB.
 - A class library (about 3-6 MB) loads in about 0.5 s on a cold start and answers a search in a few milliseconds.
 - AI use: one call per question at most (none for past questions, none when a quiz/flashcard request is unsupported); at most 4 upstream calls per request; providers that fail 3 times pause for 60 s; generated quizzes/flashcards/revision sheets are cached in memory (and in Supabase if you keep those variables set).
 - Supabase is **no longer needed for the AI library**. Login/sync still use it.
@@ -38,7 +38,7 @@ New local-only keys: `lfhs.aiSaved` (saved answers).
 - Keyword search, not meaning-based: a question that shares no words with the textbook can miss. (Stemming helps: "electricity" finds "electric".)
 - Scanned PDFs without a text layer are skipped and listed in the build log.
 - Chapter detection: textbook Contents page, "Chapter N" headings in question banks, "Ch. N" in note titles.
-- `data/pdfs.js` lists all four library repos (lfhs-1 to lfhs-4, 595 resources). `api/_kb/ingest-report.json` is rewritten by every run of the "Build AI library" workflow, so if it still lists resources under `failed` after a catalog or ingest fix, re-run the workflow (Actions tab) to refresh the library and the report.
+- `data/pdfs.js` lists all four library repos (`lfhs-1` to `lfhs-4`, 595 resources; current KB `index.json`: 30 shards, 584 indexed resources, 24,908 chunks). `api/_kb/ingest-report.json` is rewritten by every run of the "Build AI library" workflow, so if it still lists resources under `failed` after a catalog or ingest fix, re-run the workflow (Actions tab) to refresh the library and the report.
 - Generated-answer cache is per server instance unless Supabase variables are set.
 
 
@@ -55,7 +55,7 @@ The engine now indexes, searches and answers from **English, Malayalam and Hindi
 | Tokenizing | `[a-z0-9]` only, so every Malayalam/Hindi word vanished | Unicode letters + combining marks of any script (`\p{L}\p{M}\p{N}`) |
 | Normalizing | none | NFC; old-style Malayalam chillu (consonant + virama + ZWJ) becomes the atomic chillu letter; zero-width characters removed. Queries and stored text are normalized the same way |
 | Matching inflected words | English stemmer only | English stemmer; Malayalam/Hindi words also index a prefix key (5 code points Malayalam, 4 Devanagari) so പുസ്തകങ്ങൾ finds പുസ്തകത്തിന്റെ and नदियों finds नदियाँ |
-| Stop words | English | English + short Hindi and Malayalam function-word lists (never content words) |
+| Stop words | English | English, Hindi, and Malayalam lists (`STOP_EN`, `STOP_HI`, `STOP_ML`) covering function words and study-metadata terms (e.g. "chapter", "notes", "sslc", "पाठ", "अध्याय", "പാഠം", "അധ്യായം"; never content words) |
 | Medium | not modelled | every catalog entry has `medium` (English / Malayalam / Hindi); stored per book in the shard; each passage knows its language |
 | Retrieval | one pool | a Malayalam or Hindi question searches that medium first; only if that has no evidence does it widen to everything, and every source names its medium. English questions behave exactly as before |
 | Subject detection | English names | also "Malayalam", "Hindi", "Padavali", മലയാളം, पाठാവലി, हिंदी ... |

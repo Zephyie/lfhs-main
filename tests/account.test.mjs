@@ -70,5 +70,54 @@ await t('change password still works and needs the old password', async () => {
   const ok = await call({ action: 'changePassword', oldPassword: PW, newPassword: 'brand-new-pw-1' }, userTok); assert.equal(ok.code, 200);
   assert.equal((await call({ action: 'login', username: 'ayesha.k', password: 'brand-new-pw-1' })).code, 200);
 });
+await t('change password locks out after repeated wrong oldPassword attempts', async () => {
+  const reg = await call({ action: 'register', username: 'cpwlock', password: PW });
+  assert.equal(reg.code, 200);
+  const tok = reg.body.token;
+  const ip = '172.16.0.20';
+  let last;
+  for (let i = 0; i < 9; i++) {
+    last = await call({ action: 'changePassword', oldPassword: 'wrong-' + i + '-pw', newPassword: 'brand-new-pw-2' }, tok, ip);
+  }
+  assert.equal(last.code, 429);
+  assert.equal((await call({ action: 'changePassword', oldPassword: PW, newPassword: 'brand-new-pw-2' }, tok, ip)).code, 429);
+});
+await t('missing OWNER_USERNAME fails closed in memory without downgrading stored creator role', async () => {
+  const prevOwner = process.env.OWNER_USERNAME;
+  try {
+    process.env.OWNER_USERNAME = '';
+    const meRes = await call({ action: 'me' }, ownerTok);
+    assert.equal(meRes.code, 200);
+    assert.equal(meRes.body.isOwner, false);
+    assert.equal(meRes.body.role, 'user');
+    assert.equal((await call({ action: 'listMembers' }, ownerTok)).code, 403);
+    const loginRes = await call({ action: 'login', username: 'owner', password: PW });
+    assert.equal(loginRes.code, 200);
+    assert.equal(loginRes.body.isOwner, false);
+    assert.equal(loginRes.body.role, 'user');
+    assert.equal(JSON.parse(kv.get('user:owner').value).role, 'creator');
+  } finally {
+    process.env.OWNER_USERNAME = prevOwner;
+  }
+  assert.equal((await call({ action: 'me' }, ownerTok)).body.isOwner, true);
+});
+await t('oversized password (>200 chars) on login and verifyPassword is rejected quickly without crashing', async () => {
+  const huge = 'a'.repeat(250);
+  const t0 = Date.now();
+  const l = await call({ action: 'login', username: 'ayesha.k', password: huge });
+  const v = await call({ action: 'verifyPassword', password: huge }, ownerTok);
+  assert.ok(l.code === 400 || l.code === 401 || l.code === 403);
+  assert.ok(v.code === 400 || v.code === 403);
+  assert.ok(Date.now() - t0 < 500);
+});
+await t('register rate limit triggers after repeated registrations from the same IP', async () => {
+  const ip = '192.168.77.10';
+  for (let i = 0; i < 10; i++) {
+    const r = await call({ action: 'register', username: 'reglim_' + i, password: PW }, null, ip);
+    assert.equal(r.code, 200);
+  }
+  const blocked = await call({ action: 'register', username: 'reglim_10', password: PW }, null, ip);
+  assert.equal(blocked.code, 429);
+});
 await t('logout still works', async () => { assert.equal((await call({ action: 'logout', token: classTok })).code, 200); assert.equal((await call({ action: 'me' }, classTok)).code, 401); });
 console.log('\n' + pass + ' passed');

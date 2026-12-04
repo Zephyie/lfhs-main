@@ -2,7 +2,7 @@
 // "Search inside textbooks": returns the textbook / answer-key passages that best match the words typed, with the page to open.
 // No AI is involved, so it uses no AI-provider quota and answers in milliseconds. It reuses the library index built for the AI assistant
 // (api/_kb/*.json), so Malayalam and Hindi text is searchable too.
-import { retrieve, KINDS } from './_kb.js';
+import { retrieve, KINDS, normText, stem } from './_kb.js';
 
 const MAX_Q = 120;            // characters of the query that are used
 const LIMIT = 12;             // passages returned
@@ -19,19 +19,34 @@ function limited(ip) {
 
 const squash = (s) => String(s || '').replace(/\s+/g, ' ').trim();
 
-// Words of the query (letters, combining marks and digits, so Malayalam and Hindi words stay whole) and a light stem of each,
-// so "photosynthesis" also finds "photosynthetic".
+const ML_SUFFIX = /(ത്തിന്റെ|ത്തിലെ|ത്തിൽ|ത്തോടെ|ത്തോട്|ത്തിന്|ത്തു|ത്ത്|ുകളുടെ|ുകളിലെ|ുകളിൽ|ുകളെ|ുകൾ|ിന്റെ|ിനെ|ിലെ|ിൽ|ിന്|യുടെ|യിലെ|യിൽ|യെ|യും|ങ്ങൾ|കളിൽ|കളെ|കൾ|ന്റെ|ുമെ|ും|ു|ം)$/u;
+const HI_SUFFIX = /(ियों|ियाँ|ियां|ाओं|ों|एँ|एं|ें)$/u;
+function stemWord(w) {
+  if (!/[\u0900-\u0d7f]/.test(w)) return stem(w);
+  let s = w;
+  if (/[\u0d00-\u0d7f]/.test(w)) {
+    const m = w.match(ML_SUFFIX);
+    if (m && w.length - m[0].length >= 3) s = w.slice(0, -m[0].length);
+  } else {
+    const m = w.match(HI_SUFFIX);
+    if (m && w.length - m[0].length >= 2) s = w.slice(0, -m[0].length);
+  }
+  return s.replace(/[\u0d4d\u094d]$/, '') || w;
+}
+
+// Words of the query (letters, combining marks and digits, so Malayalam and Hindi words stay whole) and a stem of each,
+// without corrupting Malayalam/Hindi vowel signs.
 export function termsOf(q) {
-  const all = (String(q || '').toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) || []);
+  const all = (normText(q).toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) || []);
   const long = all.filter((w) => [...w].length >= 3);
-  return (long.length ? long : all).map((w) => { const c = [...w]; return c.length <= 4 ? w : c.slice(0, Math.max(4, c.length - 3)).join(''); });
+  return (long.length ? long : all).map(stemWord);
 }
 
 // The index returns passages that match ANY query word. Keep only the ones that contain enough of the typed words, so a page is never
 // shown that does not contain what the student asked for.
 function enough(text, stems) {
   if (!stems.length) return true;
-  const t = String(text || '').toLowerCase();
+  const t = normText(text).toLowerCase();
   const need = stems.length <= 1 ? 1 : Math.ceil(stems.length * 0.6);
   let found = 0; for (const st of stems) if (t.includes(st)) found++;
   return found >= need;
@@ -39,7 +54,7 @@ function enough(text, stems) {
 
 // A window of text around the first typed word that appears in the passage.
 export function snippetOf(text, q) {
-  const t = squash(text); if (t.length <= SNIP) return t;
+  const t = squash(normText(text)); if (t.length <= SNIP) return t;
   const lower = t.toLowerCase(); let at = -1;
   for (const w of termsOf(q)) { const i = lower.indexOf(w); if (i !== -1 && (at === -1 || i < at)) at = i; }
   if (at === -1) return t.slice(0, SNIP).replace(/\s\S*$/, '') + '…';
@@ -55,7 +70,7 @@ export default function handler(req, res) {
   const ip = String(req.headers['x-forwarded-for'] || req.headers['x-real-ip'] || 'unknown').split(',')[0].trim() || 'unknown';
   if (limited(ip)) { res.setHeader('Cache-Control', 'no-store'); return res.status(429).json({ error: 'Too many searches. Please wait a minute.', retryable: true }); }
 
-  const q = squash(req.query && req.query.q).slice(0, MAX_Q);
+  const q = normText(squash(req.query && req.query.q)).slice(0, MAX_Q);
   const cls = String((req.query && req.query.cls) || '10');
   const subj = req.query && req.query.subj ? String(req.query.subj) : '';
   if (q.length < 2) return res.status(400).json({ error: 'Type at least 2 characters.' });

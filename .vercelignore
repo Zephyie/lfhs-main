@@ -11,6 +11,9 @@ tests
 scripts
 supabase
 KNOWLEDGE_ENGINE.md
+DEVELOPMENT.md
+TEXTBOOKS.md
+data/acquisition.json
 out
 
 .github

@@ -91,7 +91,7 @@ body.sheet-open,body.modal-open,body.intro-open{overflow:hidden}
 .nav-btn:hover{background:var(--surface-2);color:var(--text-heading)}
 .nav-btn[aria-current="page"]{background:var(--primary-soft);color:var(--primary);border-color:var(--primary-border);font-weight:600}
 .nav-count{margin-left:auto;font-size:.68rem;background:var(--primary-fill);color:#fff;border-radius:999px;padding:.05rem .5rem;min-width:20px;text-align:center;font-weight:700}
-[data-theme="dark"] .nav-count{color:#0a101c}
+[data-theme="dark"] .nav-count{color:#fff}
 .bottom-nav{display:none}
 .sheet{display:none}
 .main-content{min-width:0}
@@ -190,10 +190,11 @@ body.searching #tab-search{display:block}
 .results-head{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;flex-wrap:wrap;margin-bottom:var(--sp-3)}
 .results-head h2{font-size:var(--fs-lg);font-weight:700;color:var(--text-heading)}
 .results-head span{font-size:.8rem;color:var(--text-muted)}
-.empty{text-align:center;padding:2.5rem 1rem;color:var(--text-muted);background:var(--card-bg);border:1px dashed var(--border);border-radius:var(--r-lg)}
-.empty i{font-size:1.6rem;margin-bottom:.5rem;color:var(--primary)}
-.empty p{font-size:.9rem}
-.empty .chip-row{justify-content:center;margin-top:var(--sp-3)}
+.empty,.empty-state{text-align:center;padding:2.5rem 1rem;color:var(--text-muted);background:var(--card-bg);border:1px dashed var(--border);border-radius:var(--r-lg)}
+.empty i,.empty-state i{font-size:1.6rem;margin-bottom:.5rem;color:var(--primary)}
+.empty-state h3{font-size:1.02rem;color:var(--text-heading);margin-bottom:.3rem}
+.empty p,.empty-state p{font-size:.9rem}
+.empty .chip-row,.empty-state .chip-row{justify-content:center;margin-top:var(--sp-3)}
 .resource-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:var(--sp-3)}
 .rc{display:flex;flex-direction:column;gap:.55rem;background:var(--card-bg);border:1px solid var(--border);border-radius:var(--r-lg);padding:.9rem 1rem .95rem;box-shadow:var(--shadow-xs);transition:transform .15s,box-shadow .15s,border-color .15s;position:relative}
 .rc:hover{transform:translateY(-2px);box-shadow:var(--shadow-md);border-color:var(--primary-border)}
@@ -399,7 +400,8 @@ a.notice-title:hover{color:var(--primary);text-decoration:underline}
 .seg button.on,.seg button.on:hover{background:var(--card-bg);color:var(--text-heading);box-shadow:var(--shadow-xs)}
 .brand-logo{object-fit:cover;padding:0;background:none;display:block}
 .ai-by{font-size:.72rem;color:var(--text-muted);margin-top:.45rem}
-.chat-container.ai-full{position:fixed;inset:0;z-index:1000;width:100%;max-width:none;height:100%;height:100dvh;margin:0;border-radius:0;display:flex;flex-direction:column;background:var(--bg);padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+.chat-container.ai-full{position:fixed;inset:0;z-index:1050;width:100%;max-width:none;height:100%;height:100dvh;margin:0;border-radius:0;display:flex;flex-direction:column;background:var(--bg);padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body.ai-open{overflow:hidden}
 .chat-container.ai-full .chat-messages{flex:1;min-height:0;max-height:none}
 .chat-container.ai-full .chat-quick,.chat-container.ai-full .chat-input-area{flex-shrink:0}
 .cd-bar{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:var(--sp-4)}
@@ -883,7 +885,7 @@ body.searching .search-kbd, .search input:focus ~ .search-kbd, .search.has-val .
 .focus-time { font-size: 1.15rem; font-weight: 700; color: var(--text-heading); letter-spacing: -.02em; }
 .focus-actions { display: flex; flex-direction: column; gap: .5rem; flex: 1 1 200px; }
 .focus-task-row { display: flex; align-items: center; }
-.focus-task-select { width: 100%; max-width: 320px; }
+.focus-task-select,.focus-sound-select { width: 100%; max-width: 320px; }
 .focus-btn-group { display: flex; gap: .5rem; align-items: center; }
 .dash-storage-status{margin:.85rem 0 0;font-size:.76rem;line-height:1.45;color:var(--text-muted)}
 .dash-storage-status:empty{display:none}
@@ -1118,10 +1120,9 @@ body.is-offline .offline-banner { display: block; }
 .flashcard-face .gen-tag{display:table;margin:.35rem auto 0}
 
 .modal[aria-label="Creator panel"]{padding-bottom:0}
-.modal[aria-label="Creator panel"] .seg[aria-label="Creator tools"]{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:100%;padding:6px;border-radius:18px;margin:0 0 1.1rem;box-sizing:border-box}
-.modal[aria-label="Creator panel"] .seg[aria-label="Creator tools"]:has(> :nth-child(4):last-child){grid-template-columns:repeat(2,1fr)}
-.modal[aria-label="Creator panel"] .seg[aria-label="Creator tools"] a{display:flex;align-items:center;justify-content:center;text-align:center;min-height:42px;padding:.45rem .35rem;border-radius:12px;font-size:.84rem;font-weight:600;white-space:nowrap;box-sizing:border-box}
-@media (min-width:700px){.modal[aria-label="Creator panel"] .seg[aria-label="Creator tools"]{grid-template-columns:repeat(6,1fr)}.modal[aria-label="Creator panel"] .seg[aria-label="Creator tools"]:has(> :nth-child(4):last-child){grid-template-columns:repeat(4,1fr)}}
+.modal[aria-label="Creator panel"] .seg[aria-label="Creator tools"]{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;width:100%;padding:5px;border-radius:18px;margin:0 0 1.1rem;box-sizing:border-box}
+.modal[aria-label="Creator panel"] .seg[aria-label="Creator tools"] a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;min-height:44px;min-width:0;width:100%;padding:.35rem 2px;border-radius:12px;font-size:.58rem;line-height:1.15;font-weight:600;white-space:normal;overflow-wrap:anywhere;box-sizing:border-box}
+@media (min-width:700px){.modal[aria-label="Creator panel"] .seg[aria-label="Creator tools"]{gap:6px;padding:6px}.modal[aria-label="Creator panel"] .seg[aria-label="Creator tools"] a{flex-direction:row;gap:5px;min-height:42px;padding:.45rem .35rem;font-size:.78rem;white-space:normal;overflow-wrap:normal}}
 .modal[aria-label="Creator panel"] .modal-actions[style*="flex-start"]{justify-content:center!important}
 .modal[aria-label="Creator panel"] .modal-actions[style*="flex-start"] .btn,.modal[aria-label="Creator panel"] #crRefreshMembers{min-width:min(260px,100%);justify-content:center;text-align:center;border-radius:999px}
 .modal[aria-label="Creator panel"] .btn{justify-content:center;text-align:center}
@@ -1544,10 +1545,18 @@ body.is-offline .offline-banner { display: block; }
     margin-top: 6px;
   }
 
-  /* Remove top segmented control in study tab on mobile as requested */
+  /* Keep Notes & Papers segmented control visible and balanced on mobile */
   #tab-notes .section-header .seg[aria-label="Resource type"],
   #tab-papers .section-header .seg[aria-label="Resource type"] {
-    display: none !important;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+    margin-bottom: .75rem;
+  }
+  #tab-notes .section-header .seg[aria-label="Resource type"] a,
+  #tab-papers .section-header .seg[aria-label="Resource type"] a {
+    padding: 0 8px;
+    font-size: .8rem;
   }
 
   /* Compact breadcrumb summary line */
@@ -2368,7 +2377,7 @@ body.ab-open .ab-exit{display:inline-flex}
                 <option value="">General Study (No task)</option>
               </select>
             </div>
-            <div class="focus-task-row" style="margin-left:auto;">
+            <div class="focus-task-row">
               <label for="focusSoundSelect" class="sr-only">Ambient study sound</label>
               <select id="focusSoundSelect" class="focus-sound-select" aria-label="Ambient study sound" style="min-height:36px;padding:.3rem .6rem;border:1px solid var(--border);border-radius:var(--r-md);background:var(--bg);color:var(--text-heading);font-size:.82rem;">
                 <option value="none">Sound: Off</option>
@@ -2677,6 +2686,7 @@ body.ab-open .ab-exit{display:inline-flex}
   <button id="moreBtn" type="button" aria-expanded="false" aria-controls="moreSheet" aria-label="More options"><i class="fa-solid fa-ellipsis" aria-hidden="true"></i>More</button>
 </nav>
 <div id="moreSheet" class="sheet" role="dialog" aria-modal="true" aria-label="More options" hidden>
+  <a href="#papers"><i class="fa-solid fa-file-lines" aria-hidden="true"></i> Question Papers</a>
   <a href="#saved" style="position:relative"><i class="fa-solid fa-star" aria-hidden="true"></i> Saved resources<span id="sheetSavedCount" class="nav-count" style="margin-left:auto;" hidden></span></a>
   <a href="#coding"><i class="fa-solid fa-laptop-code" aria-hidden="true"></i> PictoBlox &amp; ICT</a>
   <a href="#careers"><i class="fa-solid fa-compass" aria-hidden="true"></i> Career &amp; Colleges</a>

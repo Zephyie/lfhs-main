@@ -32,9 +32,48 @@ r = call({ q: 'zzzzqqqq', cls: '10' }); assert.equal(r.code, 200); assert.deepEq
 assert.deepEqual(call({ q: 'gene zebra', cls: '10' }).body.results, []);           // one of two words missing -> nothing
 assert.ok(call({ q: 'gene editing', cls: '10' }).body.results.length >= 1);
 assert.deepEqual(call({ q: 'പ്രകാശസംശ്ലേഷണം', cls: '10' }).body.results.filter((x) => !/പ്രകാശസംശ്ലേഷ/.test(x.snippet)), []);  // no unrelated Malayalam pages
-assert.deepEqual(termsOf("Ohm's law, conductor!"), ['ohm', 'law', 'conductor'.slice(0, 6)]);
+assert.deepEqual(termsOf("Ohm's law, conductor!"), ['ohm', 'law', 'conductor']);
 assert.deepEqual(termsOf('ab'), ['ab']);
-assert.deepEqual(termsOf('photosynthesis'), ['photosynthe'.slice(0, 11)]);
+assert.deepEqual(termsOf('photosynthesis'), ['photosynthesis']);
+assert.deepEqual(termsOf('conducting'), ['conduct']);
+assert.deepEqual(termsOf('പ്രകാശസംശ്ലേഷണം'), ['പ്രകാശസംശ്ലേഷണ']);
+assert.deepEqual(termsOf('പുസ്തകത്തിന്റെ'), ['പുസ്തക']);
+assert.deepEqual(termsOf('അവന്\u200d'), ['അവൻ']);
+assert.deepEqual(termsOf('पढ\u093cने'), ['पढ़ने']);
+
+// Malayalam chillu / NFD normalization and inflected queries against a Malayalam/Hindi shard
+const mlDir = makeLibrary({ real: false, synthetic: false });
+const { writeFileSync } = await import('node:fs');
+const { join } = await import('node:path');
+const K = await import('../api/_kb.js');
+writeFileSync(join(mlDir, '10-malayalam.json'), JSON.stringify({
+  v: 1, cls: '10', subj: 'malayalam', built: '2026-01-01T00:00:00Z',
+  res: { 'ML-1': { medium: 'Malayalam' } }, titles: ['പുസ്തകവും വായനയും'],
+  c: [
+    ['ML-1', 4, 1, 0, 'p', 0, 0, 'പുസ്തകം വായിച്ചാൽ അറിവ് കൂടുന്നു. അവൻ കല്ലുവയൽ ഗ്രാമത്തിൽ ജീവിച്ചു.'],
+  ]
+}));
+writeFileSync(join(mlDir, '10-hindi.json'), JSON.stringify({
+  v: 1, cls: '10', subj: 'hindi', built: '2026-01-01T00:00:00Z',
+  res: { 'HI-1': { medium: 'Hindi' } }, titles: ['नदी और जीवन'],
+  c: [
+    ['HI-1', 7, 1, 0, 'p', 0, 0, 'नदियाँ और पुस्तक हमारे जीवन का आधार हैं। बच्चे रोज़ पढ़ने जाते हैं।'],
+  ]
+}));
+const prevKb = process.env.LFHS_KB_DIR;
+process.env.LFHS_KB_DIR = mlDir; K.resetIndex();
+try {
+  const infMl = call({ q: 'പുസ്തകത്തിന്റെ', cls: '10', subj: 'malayalam' });
+  assert.equal(infMl.code, 200); assert.equal(infMl.body.results.length, 1); assert.equal(infMl.body.results[0].id, 'ML-1');
+  const chilluMl = call({ q: 'അവന്\u200d കല്ലുവയല്\u200d', cls: '10', subj: 'malayalam' });
+  assert.equal(chilluMl.code, 200); assert.equal(chilluMl.body.results.length, 1);
+  const nfdHi = call({ q: 'पढ\u093cने', cls: '10', subj: 'hindi' });
+  assert.equal(nfdHi.code, 200); assert.equal(nfdHi.body.results.length, 1);
+  const infHi = call({ q: 'नदियों', cls: '10', subj: 'hindi' });
+  assert.equal(infHi.code, 200); assert.equal(infHi.body.results.length, 1);
+} finally {
+  process.env.LFHS_KB_DIR = prevKb; K.resetIndex();
+}
 
 // validation
 assert.equal(call({ q: 'a', cls: '10' }).code, 400);

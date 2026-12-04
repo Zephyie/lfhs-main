@@ -7,21 +7,23 @@ import {
   cacheKey, kbVersion, kbStatus, memo, breaker, dedupe,
 } from './_kb.js';
 
-const GEMINI_KEY = process.env.GEMINI_API_KEY || '';
-const GEMINI_MODELS = (process.env.GEMINI_MODELS || 'gemini-3.8-flash,gemini-3.5-flash-lite').split(',').map((s) => s.trim()).filter(Boolean);
-const GROQ_KEY = process.env.GROQ_API_KEY || '';
-const GROQ_MODELS = (process.env.GROQ_MODEL || 'openai/gpt-oss-120b,openai/gpt-oss-20b,qwen/qwen3.8-27b').split(',').map((s) => s.trim()).filter(Boolean);
-const OR_KEY = process.env.OPENROUTER_API_KEY || '';
-const OR_MODELS = (process.env.OPENROUTER_MODELS || '').split(',').map((s) => s.trim()).filter(Boolean);
+const envVal = (k, def = '') => { const v = String(process.env[k] || '').trim(); return !v || v.startsWith('PASTE_') ? def : v; };
+const GEMINI_KEY = envVal('GEMINI_API_KEY');
+const GEMINI_MODELS = envVal('GEMINI_MODELS', 'gemini-2.5-flash,gemini-2.5-flash-lite').split(',').map((s) => s.trim()).filter(Boolean);
+const GROQ_KEY = envVal('GROQ_API_KEY');
+const GROQ_MODELS = envVal('GROQ_MODEL', 'llama-3.3-70b-versatile,llama-3.1-8b-instant,openai/gpt-oss-120b').split(',').map((s) => s.trim()).filter(Boolean);
+const OR_KEY = envVal('OPENROUTER_API_KEY');
+const OR_MODELS = (envVal('OPENROUTER_MODELS') || envVal('OPENROUTER_MODEL', 'meta-llama/llama-3.3-70b-instruct:free,google/gemma-3-27b-it:free')).split(',').map((s) => s.trim()).filter(Boolean);
 // Supabase is optional here: only used to share generated quizzes/revision sheets between serverless instances.
-const SB_URL = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
-const SB_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+const SB_URL = envVal('SUPABASE_URL').replace(/\/$/, '');
+const SB_KEY = envVal('SUPABASE_SERVICE_ROLE_KEY');
 
 const MAX_TURNS = 12;          // legacy (no ctx)
 const CTX_TURNS = 6;           // with ctx: short history to save tokens
 const MAX_CHARS = 2000;
 const HIST_CHARS = 600;
-const MAX_ATTEMPTS = 4;        // hard cap on upstream model calls per student request
+const MAX_ATTEMPTS = 6;        // hard cap on total upstream model calls per student request
+const MAX_PROVIDER_ATTEMPTS = 2; // per-provider cap so one failing provider cannot starve others
 const TRANSIENT_STATUS = [0, 429, 500, 502, 503, 504];
 const CACHE_TTL = 14 * 24 * 3600;
 const GENERAL_MARK = '[[GENERAL]]';
@@ -68,12 +70,18 @@ async function send(url, options, timeoutMs, deadline) {
     return { ok: false, status: 0, data: { message: e && e.name === 'AbortError' ? 'timeout' : 'network_error' } };
   } finally { clearTimeout(timer); }
 }
-const spend = (job) => (++job.attempts <= MAX_ATTEMPTS); // per-request budget (job object is per request)
+const spend = (job, name) => {
+  const used = job.providerAttempts[name] || 0;
+  if (used >= MAX_PROVIDER_ATTEMPTS || job.attempts >= MAX_ATTEMPTS) return false;
+  job.providerAttempts[name] = used + 1;
+  job.attempts++;
+  return true;
+};
 
 async function askGemini(job, deadline) {
   let last = { ok: false, status: 0, data: {} };
   for (const model of GEMINI_MODELS) {
-    if (Date.now() > deadline || !spend(job)) break;
+    if (Date.now() > deadline || !spend(job, 'gemini')) break;
     const generationConfig = { maxOutputTokens: job.maxTokens, temperature: job.temperature };
     if (model.startsWith('gemini-2.5')) generationConfig.thinkingConfig = { thinkingBudget: 0 };
     else if (model.startsWith('gemini-3')) generationConfig.thinkingConfig = { thinkingLevel: 'low' };
@@ -81,8 +89,8 @@ async function askGemini(job, deadline) {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_KEY },
       body: JSON.stringify({ systemInstruction: { parts: [{ text: job.system }] }, contents: job.msgs.map((m) => ({ role: m.role, parts: [{ text: m.text }] })), generationConfig }),
     }, 8500, deadline);
-    if (last.ok || last.status === 400 || last.status === 0) return last;
-    if (!TRANSIENT_STATUS.includes(last.status) && last.status !== 404) return last;
+    if (last.ok) return last;
+    if (!TRANSIENT_STATUS.includes(last.status) && last.status !== 404 && last.status !== 400) return last;
   }
   return last;
 }
@@ -91,25 +99,25 @@ const geminiReply = (d) => (((d.candidates || [])[0] || {}).content || { parts: 
 async function askGroq(job, deadline) {
   let last = { ok: false, status: 0, data: {} };
   for (const model of GROQ_MODELS) {
-    if (Date.now() > deadline || !spend(job)) break;
+    if (Date.now() > deadline || !spend(job, 'groq')) break;
     last = await send('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + GROQ_KEY },
       body: JSON.stringify({ model, max_tokens: job.maxTokens, temperature: job.temperature, messages: [{ role: 'system', content: job.system }].concat(job.msgs.map((m) => ({ role: m.role === 'model' ? 'assistant' : 'user', content: m.text }))) }),
     }, 8500, deadline);
-    if (last.ok || last.status === 400 || last.status === 0) return last;
-    if (!TRANSIENT_STATUS.includes(last.status) && last.status !== 404) return last;
+    if (last.ok) return last;
+    if (!TRANSIENT_STATUS.includes(last.status) && last.status !== 404 && last.status !== 400) return last;
   }
   return last;
 }
 function askOpenRouter(job, deadline) {
-  if (!spend(job)) return Promise.resolve({ ok: false, status: 504, data: { message: 'attempt_budget' } });
+  if (!spend(job, 'openrouter')) return Promise.resolve({ ok: false, status: 504, data: { message: 'attempt_budget' } });
   return send('https://openrouter.ai/api/v1/chat/completions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + OR_KEY, 'HTTP-Referer': 'https://lfhs-site.vercel.app', 'X-Title': 'LFHS Academic Hub' },
     body: JSON.stringify({ model: OR_MODELS[0], models: OR_MODELS, max_tokens: job.maxTokens, temperature: job.temperature, messages: [{ role: 'system', content: job.system }].concat(job.msgs.map((m) => ({ role: m.role === 'model' ? 'assistant' : 'user', content: m.text }))) }),
   }, 9000, deadline);
 }
-const canFailOver = (s) => TRANSIENT_STATUS.includes(s) || s === 401 || s === 403 || s === 404;
+const canFailOver = (s) => TRANSIENT_STATUS.includes(s) || s === 400 || s === 401 || s === 403 || s === 404;
 const openAiReply = (d) => (((((d.choices || [])[0] || {}).message) || {}).content || '').trim();
 
 function providerList(only) {
@@ -123,6 +131,7 @@ function providerList(only) {
 // Runs one generation: providers in order, skipping ones whose circuit is open. Never loops forever.
 async function generate(job, only, deadline) {
   job.attempts = 0;
+  job.providerAttempts = {};
   const providers = providerList(only);
   if (!providers.length) return { error: { status: 503, message: 'AI is not configured yet.', retryable: false } };
   let lastErr = null; let skipped = 0;
@@ -185,9 +194,44 @@ function chatSystem(cls, grounded) {
     ' and answer at ' + clsName(cls) + ' level, saying when it may go beyond the syllabus. If it is not a school-subject question (greeting, study planning, careers, coding basics), just answer normally.';
 }
 
+function recoverJsonArray(slice) {
+  const m = slice.match(/"(questions|cards)"\s*:\s*\[/);
+  if (!m) return null;
+  const key = m[1];
+  const arrStart = m.index + m[0].length;
+  const items = [];
+  let inStr = false, esc = false, depth = 0, objStart = -1;
+  for (let i = arrStart; i < slice.length; i++) {
+    const ch = slice[i];
+    if (inStr) {
+      if (esc) esc = false;
+      else if (ch === '\\') esc = true;
+      else if (ch === '"') inStr = false;
+      continue;
+    }
+    if (ch === '"') { inStr = true; continue; }
+    if (ch === '{') {
+      if (depth === 0) objStart = i;
+      depth++;
+    } else if (ch === '}') {
+      if (depth > 0) {
+        depth--;
+        if (depth === 0 && objStart >= 0) {
+          try { const item = JSON.parse(slice.slice(objStart, i + 1)); if (item && typeof item === 'object') items.push(item); } catch (e) { /* skip malformed item */ }
+          objStart = -1;
+        }
+      }
+    } else if (ch === ']' && depth === 0) {
+      break;
+    }
+  }
+  return items.length ? { [key]: items } : null;
+}
 function parseJson(reply) {
   const t = String(reply || '').replace(/```(json)?/gi, ''); const a = t.indexOf('{'), b = t.lastIndexOf('}');
-  if (a < 0 || b <= a) return null; try { return JSON.parse(t.slice(a, b + 1)); } catch (e) { return null; }
+  if (a < 0) return null;
+  if (b > a) { try { return JSON.parse(t.slice(a, b + 1)); } catch (e) { /* fall through to partial array recovery */ } }
+  return recoverJsonArray(t.slice(a));
 }
 const validSrc = (x, n) => (Array.isArray(x) ? x : [x]).map(Number).filter((k) => Number.isInteger(k) && k >= 1 && k <= n);
 function shapeQuiz(reply, n, want) {
@@ -298,7 +342,7 @@ async function ask(res, body, ctx, only, deadline) {
 
   // 3) honest labelling, checked in code
   let reply = out.reply; let general = false;
-  if (reply.includes(GENERAL_MARK)) { general = true; reply = reply.replace(GENERAL_MARK, '').trim(); }
+  if (reply.includes(GENERAL_MARK)) { general = true; reply = reply.replaceAll(GENERAL_MARK, '').trim(); }
   if (!gate.ok || general) return res.status(200).json({ reply, provider: out.provider, grounded: false, supplementary: general, sources: [] });
   const c = checkCitations(reply, sources.length);
   return res.status(200).json({ reply: c.text, provider: out.provider, grounded: true, supplementary: false, sources: sources.map((s) => ({ ...s, cited: c.used.includes(s.n) })), unverified: c.used.length === 0 });
@@ -310,10 +354,13 @@ async function practiceSet(res, ctx, topic, only, deadline) {
   const wantN = Math.max(1, Math.min(Number(ctx.count) || 5, 10));
   const mcq = action === 'quiz' && ctx.qtype !== 'short';
   const subj = ctx.subj || inferSubject(topic, cls);
+  const cacheSubj = ctx.subjUnsupported ? ('unsupported:' + ctx.subjLabel.toLowerCase().trim()) : subj;
+  const isIndicPractice = /[\u0900-\u0d7f]/.test(topic) || subj === 'malayalam' || subj === 'hindi';
+  const practiceTokens = (n) => Math.min(4096, Math.max(2200, n * (isIndicPractice ? 320 : 240)));
   const run = (job) => generate(job, only, deadline);
 
   let key = null;
-  key = cacheKey({ type: action, cls, subj, chapter: ctx.chapter, topic, count: wantN, qtype: ctx.qtype, version: kbVersion(cls) });
+  key = cacheKey({ type: action, cls, subj: cacheSubj, chapter: ctx.chapter, topic, count: wantN, qtype: ctx.qtype, version: kbVersion(cls) });
   if (topic.length <= 80) { const hit = await cacheGet(key); if (hit) return res.status(200).json({ ...hit, cached: true }); } else key = null;
 
   // 1) textbook-grounded items
@@ -328,8 +375,8 @@ async function practiceSet(res, ctx, topic, only, deadline) {
       const { context, kept } = buildContext(rr.rows, 3800); sources = sourcesOf(kept);
       const base = STUDY_RULES + ' You are helping a ' + clsName(cls) + ' Kerala SCERT student. Reply in the language the student writes in.';
       const job = action === 'quiz'
-        ? { system: base + ' Write exam-style practice questions that each come from the excerpts. Reply with ONLY JSON: ' + (mcq ? '{"questions":[{"q":"...","options":["..","..","..",".."],"answer":0,"explain":"..","src":[1]}]}' : '{"questions":[{"q":"...","a":"model answer","explain":"..","src":[1]}]}') + ' where src lists the excerpt numbers used and answer is the index 0-3. Keep each question under 20 words. Write fewer questions rather than inventing any the excerpts do not support.', msgs: [{ role: 'user', text: 'EXCERPTS:\n' + context + '\n\nWrite up to ' + wantN + (mcq ? ' multiple-choice' : ' short-answer') + ' questions on: ' + topic }], maxTokens: 160 * wantN + 200, temperature: 0.3 }
-        : { system: base + ' Make active-recall flashcards (definitions, formulas, key concepts) from the excerpts. Reply with ONLY JSON {"cards":[{"q":"...","a":"... (under 60 words)","src":[1]}]} where src lists excerpt numbers. Make fewer cards rather than inventing any.', msgs: [{ role: 'user', text: 'EXCERPTS:\n' + context + '\n\nMake up to ' + wantN + ' flashcards on: ' + topic }], maxTokens: 140 * wantN + 200, temperature: 0.3 };
+        ? { system: base + ' Write exam-style practice questions that each come from the excerpts. Reply with ONLY JSON: ' + (mcq ? '{"questions":[{"q":"...","options":["..","..","..",".."],"answer":0,"explain":"..","src":[1]}]}' : '{"questions":[{"q":"...","a":"model answer","explain":"..","src":[1]}]}') + ' where src lists the excerpt numbers used and answer is the index 0-3. Keep each question under 20 words. Write fewer questions rather than inventing any the excerpts do not support.', msgs: [{ role: 'user', text: 'EXCERPTS:\n' + context + '\n\nWrite up to ' + wantN + (mcq ? ' multiple-choice' : ' short-answer') + ' questions on: ' + topic }], maxTokens: practiceTokens(wantN), temperature: 0.3 }
+        : { system: base + ' Make active-recall flashcards (definitions, formulas, key concepts) from the excerpts. Reply with ONLY JSON {"cards":[{"q":"...","a":"... (under 60 words)","src":[1]}]} where src lists excerpt numbers. Make fewer cards rather than inventing any.', msgs: [{ role: 'user', text: 'EXCERPTS:\n' + context + '\n\nMake up to ' + wantN + ' flashcards on: ' + topic }], maxTokens: practiceTokens(wantN), temperature: 0.3 };
       const out = await dedupe(key ? key + ':g' : 'g' + Math.random(), () => run(job));
       if (out.error) return fail(res, out.error);
       provider = out.provider;
@@ -345,15 +392,15 @@ async function practiceSet(res, ctx, topic, only, deadline) {
     const langName = subj === 'malayalam' ? 'Malayalam (Malayalam script)' : subj === 'hindi' ? 'Hindi (Devanagari script)' : scriptOf(topic) === 'ml' ? 'Malayalam (Malayalam script)' : scriptOf(topic) === 'hi' ? 'Hindi (Devanagari script)' : 'the language the student writes in';
     const baseG = 'You write study material for a ' + clsName(cls) + ' Kerala SCERT student. This material is NOT taken from the textbook, so keep it at ' + clsName(cls) + ' level, accurate and exam-style. Write in ' + langName + '.';
     const job = action === 'quiz'
-      ? { system: baseG + (mcq ? ' Reply with ONLY JSON: {"questions":[{"q":"...","options":["..","..","..",".."],"answer":0,"explain":".."}]} where answer is the index 0-3. Keep each question under 20 words.' : ' Reply with ONLY JSON: {"questions":[{"q":"...","a":"model answer","explain":".."}]}. Keep each question under 20 words.'), msgs: [{ role: 'user', text: 'Write exactly ' + need + (mcq ? ' multiple-choice' : ' short-answer') + ' questions on: ' + topic + (ctx.subjLabel ? ' (' + ctx.subjLabel + ')' : '') + (avoid ? '\nDo not repeat these:\n' + avoid : '') }], maxTokens: 160 * need + 200, temperature: 0.5 }
-      : { system: baseG + ' Reply with ONLY JSON {"cards":[{"q":"...","a":"... (under 60 words)"}]}.', msgs: [{ role: 'user', text: 'Make exactly ' + need + ' flashcards on: ' + topic + (ctx.subjLabel ? ' (' + ctx.subjLabel + ')' : '') + (avoid ? '\nDo not repeat these:\n' + avoid : '') }], maxTokens: 140 * need + 200, temperature: 0.5 };
+      ? { system: baseG + (mcq ? ' Reply with ONLY JSON: {"questions":[{"q":"...","options":["..","..","..",".."],"answer":0,"explain":".."}]} where answer is the index 0-3. Keep each question under 20 words.' : ' Reply with ONLY JSON: {"questions":[{"q":"...","a":"model answer","explain":".."}]}. Keep each question under 20 words.'), msgs: [{ role: 'user', text: 'Write exactly ' + need + (mcq ? ' multiple-choice' : ' short-answer') + ' questions on: ' + topic + (ctx.subjLabel ? ' (' + ctx.subjLabel + ')' : '') + (avoid ? '\nDo not repeat these:\n' + avoid : '') }], maxTokens: practiceTokens(need), temperature: 0.5 }
+      : { system: baseG + ' Reply with ONLY JSON {"cards":[{"q":"...","a":"... (under 60 words)"}]}.', msgs: [{ role: 'user', text: 'Make exactly ' + need + ' flashcards on: ' + topic + (ctx.subjLabel ? ' (' + ctx.subjLabel + ')' : '') + (avoid ? '\nDo not repeat these:\n' + avoid : '') }], maxTokens: practiceTokens(need), temperature: 0.5 };
     const out = await dedupe(key ? key + ':gen:' + need : 'gen' + Math.random(), () => run(job));
     if (out.error) { if (!items.length) return fail(res, out.error); }
     else { provider = provider || out.provider; items = items.concat(action === 'quiz' ? shapeQuizGeneral(out.reply, need, seen, mcq) : shapeCardsGeneral(out.reply, need, seen)); }
   }
   if (!items.length) return res.status(200).json({ reply: 'I could not build ' + (action === 'quiz' ? 'questions' : 'flashcards') + ' for this topic. Try a broader topic or a chapter name.', noEvidence: true, sources: [], items: [], requested: wantN, returned: 0, provider });
   const payload = { items, sources, requested: wantN, returned: items.length, groundedCount, generalCount: items.length - groundedCount, shortfall: items.length < wantN, grounded: groundedCount > 0, provider };
-  if (key) await cacheSet(key, payload); // awaited: serverless functions can freeze right after the response
+  if (key && items.length > 0 && !payload.shortfall) await cacheSet(key, payload); // awaited: serverless functions can freeze right after the response
   return res.status(200).json(payload);
 }
 
@@ -416,7 +463,8 @@ function cleanCtx(c) {
   const cls = String(c.cls || ''); if (!CLASSES.includes(cls)) return null;
   const KNOWN = ['maths', 'physics', 'chemistry', 'biology', 'english', 'ss', 'ict', 'science', 'art', 'career', 'malayalam', 'hindi', 'general'];
   const raw = String(c.subj || '').toLowerCase().trim();
-  const subj = KNOWN.includes(raw) ? raw : subjectKey(c.subj, cls);
+  const mapped = subjectKey(c.subj, cls);
+  const subj = mapped !== null ? mapped : (raw === 'science' && (cls === '9' || cls === '10') ? null : (KNOWN.includes(raw) ? raw : null));
   const label = String(c.subjLabel || c.subj || '').slice(0, 40);
   const actions = ['chat', 'explain', 'revision', 'important', 'quiz', 'flashcards'];
   const chapter = Number.isInteger(Number(c.chapter)) && Number(c.chapter) > 0 && Number(c.chapter) < 40 ? Number(c.chapter) : null;
@@ -434,6 +482,8 @@ export default async function handler(req, res) {
       library: kb ? { built: kb.built, totals: kb.totals, shards: Object.keys(kb.shards) } : null });
   }
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+  const ct = String((req.headers && req.headers['content-type']) || '').toLowerCase().trim();
+  if (ct.startsWith('text/plain')) return res.status(415).json({ error: 'Unsupported Media Type' });
   const ip = String(req.headers['x-forwarded-for'] || req.headers['x-real-ip'] || 'unknown').split(',')[0].trim() || 'unknown';
   if (isRateLimited(ip)) return res.status(429).json({ error: 'Too many requests. Please wait a minute.', retryable: true });
 

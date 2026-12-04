@@ -23,7 +23,11 @@ for (let i = 0; i < argv.length; i++) { if (!argv[i].startsWith('--')) continue;
 const MANIFEST = resolve(A.manifest || 'data/acquisition.json'); const OUT = resolve(A.out || 'acquired'); const CATALOG = resolve(A.catalog || 'data/pdfs.js');
 const keys = typeof A.keys === 'string' ? A.keys.split(',') : null;
 const MIN_BYTES = Number(A['min-bytes']) || 50000; // real textbooks are megabytes; anything tiny is an error page
-const nfc = (t) => String(t || '').normalize('NFC').replace(/[\u200b\u200c\u200d\ufeff\ufffd]/g, '').replace(/([\u0d3e-\u0d4d\u093e-\u094d])\1+/g, '$1');
+const CHILLU = { 'ന': 'ൻ', 'ര': 'ർ', 'ല': 'ൽ', 'ള': 'ൾ', 'ണ': 'ൺ' };
+const nfc = (t) => String(t || '').normalize('NFC')
+  .replace(/([നരലളണ])\u0d4d\u200d/g, (m, c) => CHILLU[c])
+  .replace(/[\u200b\u200c\u200d\u2060\ufeff\ufffd]/g, '')
+  .replace(/([\u0d3e-\u0d4d\u093e-\u094d])\1+/g, '$1');
 const SCRIPT = { malayalam: /[\u0d00-\u0d7f]/g, hindi: /[\u0900-\u097f]/g };
 function looksGarbled(t) {
   const toks = t.match(/\S+/g) || [];
@@ -108,7 +112,7 @@ async function main() {
     const body = added.map((e) => ascii(JSON.stringify(e))).join(',');
     const out = text.replace(/\]\s*;\s*$/, (m) => ',' + body + '];'); // existing entries stay byte-for-byte identical
     const chk = { window: {} }; vm.runInNewContext(out, chk); const after = chk.window.LFHS_PDFS;
-    if (after.length !== cat.length || JSON.stringify(after.slice(0, after.length - added.length)) !== before.slice(0, 0) + JSON.stringify(after.slice(0, after.length - added.length))) throw new Error('catalog check failed');
+    if (after.length !== cat.length || JSON.stringify(after.slice(0, after.length - added.length)) !== before) throw new Error('catalog check failed');
     const ids = new Set(after.map((p) => p.id)); if (ids.size !== after.length) throw new Error('duplicate ids after adding');
     writeFileSync(CATALOG, out); console.log('Added ' + added.length + ' entries to ' + CATALOG + ' (backup: ' + CATALOG + '.bak): ' + added.map((e) => e.id + ' ' + e.title + ' [Class ' + e.cls + ']').join('; '));
     console.log('Now upload these PDFs to ' + host + ' and run the Build AI library workflow.');

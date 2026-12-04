@@ -14,6 +14,7 @@ global.fetch = async (url, opt = {}) => {
   if (u.includes('api.groq.com')) {
     calls.groq++; const b = JSON.parse(opt.body); last = b; if (behaviour === '429') return j(429, { error: { message: 'rate' } });
     const sys = b.messages[0].content; const user = b.messages[b.messages.length - 1].content; const reply = (c) => j(200, { choices: [{ message: { content: c } }] });
+    if (answerText) return reply(answerText);
     if (/Make exactly (\d+) flashcards/.test(user)) { generalCalls++; if (behaviour === 'generalFails') return j(500, { error: { message: 'x' } }); const n = Number(user.match(/exactly (\d+)/)[1]); return reply(JSON.stringify({ cards: [{ q: 'Card 0?', a: 'dup of a textbook card' }].concat(Array.from({ length: n + 1 }, (_, i) => ({ q: 'General card ' + i + '?', a: 'General answer ' + i }))) })); }
     if (/Write exactly (\d+) multiple-choice/.test(user)) { generalCalls++; if (behaviour === 'generalFails') return j(500, { error: { message: 'x' } }); const n = Number(user.match(/exactly (\d+)/)[1]); return reply('```json\n' + JSON.stringify({ questions: [{ q: 'Q0?', options: ['a', 'b', 'c', 'd'], answer: 0 }].concat(Array.from({ length: n + 1 }, (_, i) => ({ q: 'General Q' + i + '?', options: ['a', 'b', 'c', 'd'], answer: i % 4, explain: 'ge' }))) }) + '\n```'); }
     if (/Make up to (\d+) flashcards/.test(user)) return reply(JSON.stringify({ cards: [0, 1, 2, 3, 4, 5].map((i) => ({ q: 'Card ' + i + '?', a: 'Answer ' + i, src: [1] })) }));
@@ -22,16 +23,15 @@ global.fetch = async (url, opt = {}) => {
       const items = behaviour === 'fewer' ? [good(0), good(1), { q: 'no source', options: ['a', 'b', 'c', 'd'], answer: 1, src: [99] }, { q: 'bad answer', options: ['a', 'b', 'c', 'd'], answer: 7, src: [1] }] : [0, 1, 2, 3, 4, 5, 6].map(good);
       return reply('```json\n' + JSON.stringify({ questions: items }) + '\n```');
     }
-    if (answerText) return reply(answerText);
     if (/No matching excerpts/.test(sys)) return reply(/joke|hello|hi\b|career/i.test(user) ? 'Sure! Here is a friendly answer.' : '[[GENERAL]] Quantum entanglement is a physics idea beyond Class 10.');
     return reply('DNA fingerprinting compares DNA patterns [1]. It identifies people [2]. Invented claim [9].');
   }
   if (u.includes('generativelanguage')) { calls.gemini++; return j(503, { error: { message: 'down' } }); }
   throw new Error('unexpected fetch ' + u);
 };
-const call = async (body, query = { provider: 'auto' }, method = 'POST') => {
+const call = async (body, query = { provider: 'auto' }, method = 'POST', extraHeaders = {}) => {
   const out = { code: 0, body: null }; const res = { setHeader() {}, status(c) { out.code = c; return this; }, json(b) { out.body = b; return this; } };
-  await handler({ method, headers: { 'x-forwarded-for': '9.9.9.' + Math.floor(Math.random() * 250) }, query, body }, res); return out;
+  await handler({ method, headers: { 'x-forwarded-for': '9.9.9.' + Math.floor(Math.random() * 250), ...extraHeaders }, query, body }, res); return out;
 };
 const ctxOf = (o = {}) => ({ cls: '10', action: 'chat', ...o });
 const chat = (text, o = {}, history = []) => call({ messages: history.concat([{ role: 'user', text }]), ctx: ctxOf(o) });
@@ -133,4 +133,66 @@ await t('status endpoint reports library + provider flags, never secrets', async
   const r = await call(null, { status: '1' }, 'GET'); assert.equal(r.code, 200); assert.ok(r.body.library.totals.chunks > 0); assert.ok(r.body.providers.groq && r.body.providers.gemini && !r.body.providers.openrouter); assert.ok(!/SECRET/.test(JSON.stringify(r.body)));
 });
 await t('API keys never appear in any response', async () => { for (const q of ['What is DNA fingerprinting?', 'quantum', 'joke']) assert.ok(!/SECRET/.test(JSON.stringify((await chat(q)).body))); });
+await t('cleanCtx maps Class 8 physics->science and Class 10 science->null', async () => {
+  const r8 = await chat('x', { cls: '8', action: 'revision', topic: 'friction lubricants', subj: 'physics' });
+  assert.equal(r8.code, 200); assert.ok(r8.body.grounded && r8.body.sources.some((s) => s.id === 'SYN-SCI8'));
+  const r10 = await chat('x', { cls: '10', action: 'revision', topic: 'Ohm law conductor', subj: 'science' });
+  assert.equal(r10.code, 200); assert.ok(r10.body.grounded && r10.body.sources.some((s) => s.id === 'SYN-PHY10'));
+});
+await t('practiceSet: unsupported subject does not collide with All subjects cache key, and shortfall is never cached', async () => {
+  const g0 = calls.groq;
+  const u = await chat('x', { action: 'quiz', count: 5, topic: 'Genetics DNA', subj: 'Sanskrit', subjLabel: 'Sanskrit' });
+  assert.equal(u.code, 200); assert.ok(u.body.items.every((i) => i.general));
+  const a = await chat('x', { action: 'quiz', count: 5, topic: 'Genetics DNA', subj: 'All', subjLabel: 'All' });
+  assert.equal(a.code, 200); assert.ok(!a.body.cached && a.body.groundedCount > 0, 'All subjects must not hit Sanskrit cache');
+  behaviour = 'generalFails';
+  const s1 = await chat('x', { action: 'quiz', count: 10, topic: 'Genetics genes chromosomes', subj: 'biology' });
+  assert.ok(s1.body.shortfall && !s1.body.cached);
+  behaviour = 'ok';
+  const s2 = await chat('x', { action: 'quiz', count: 10, topic: 'Genetics genes chromosomes', subj: 'biology' });
+  assert.ok(!s2.body.cached && !s2.body.shortfall && s2.body.returned === 10, 'shortfall result must not be cached');
+  assert.ok(calls.groq > g0);
+});
+await t('partial JSON array recovery salvages complete items when model truncates mid-array', async () => {
+  answerText = '{"questions":[{"q":"Recovered Q1?","options":["a","b","c","d"],"answer":0,"explain":"e","src":[1]},{"q":"Truncated Q2?","options":["a","b"';
+  const r = await chat('x', { action: 'quiz', count: 1, topic: 'DNA nucleotides', subj: 'biology' });
+  assert.equal(r.code, 200); assert.equal(r.body.returned, 1); assert.equal(r.body.items[0].q, 'Recovered Q1?');
+});
+await t('GENERAL_MARK is stripped globally from chat replies', async () => {
+  answerText = '[[GENERAL]] General answer [[GENERAL]]';
+  const r = await chat('What is DNA fingerprinting?');
+  assert.equal(r.code, 200); assert.ok(r.body.supplementary && !r.body.reply.includes('[[GENERAL]]'));
+});
+await t('text/plain POST requests are rejected with 415', async () => {
+  const r = await call(JSON.stringify({ messages: [{ role: 'user', text: 'hi' }] }), { provider: 'auto' }, 'POST', { 'content-type': 'text/plain;charset=UTF-8' });
+  assert.equal(r.code, 415);
+});
+await t('PASTE_ env vars ignored; Groq 400/0 errors capped at 2 attempts so Gemini still runs', async () => {
+  const prevEnv = { ...process.env };
+  const prevFetch = global.fetch;
+  try {
+    Object.assign(process.env, {
+      GROQ_API_KEY: 'gk-SECRET-1', GROQ_MODEL: 'm1,m2,m3',
+      GEMINI_API_KEY: 'gm-SECRET-2', GEMINI_MODELS: 'g1,g2',
+      OPENROUTER_API_KEY: 'PASTE_OR_KEY', SUPABASE_URL: 'PASTE_URL', SUPABASE_SERVICE_ROLE_KEY: 'PASTE_KEY',
+    });
+    const h2 = (await import('../api/chat.js?failover=' + Date.now())).default;
+    const st = { code: 0, body: null };
+    await h2({ method: 'GET', headers: {}, query: { status: '1' } }, { setHeader() {}, status(c) { st.code = c; return this; }, json(b) { st.body = b; return this; } });
+    assert.equal(st.body.sharedCache, false); assert.equal(st.body.providers.openrouter, false);
+    let gCalls = 0, mCalls = 0;
+    global.fetch = async (url) => {
+      const u = String(url);
+      if (u.includes('api.groq.com')) { gCalls++; if (gCalls === 1) throw new Error('network'); return { ok: false, status: 400, json: async () => ({ error: { message: 'bad' } }) }; }
+      if (u.includes('generativelanguage')) { mCalls++; return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: 'Gemini fallback works.' }] } }] }) }; }
+      throw new Error('unexpected fetch ' + u);
+    };
+    const out = { code: 0, body: null };
+    await h2({ method: 'POST', headers: { 'x-forwarded-for': '8.8.8.8' }, query: { provider: 'auto' }, body: { messages: [{ role: 'user', text: 'hello' }] } }, { setHeader() {}, status(c) { out.code = c; return this; }, json(b) { out.body = b; return this; } });
+    assert.equal(out.code, 200); assert.equal(out.body.provider, 'gemini'); assert.equal(gCalls, 2); assert.equal(mCalls, 1);
+  } finally {
+    global.fetch = prevFetch;
+    process.env = prevEnv;
+  }
+});
 console.log('\n' + pass + ' passed');

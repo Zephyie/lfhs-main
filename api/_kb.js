@@ -79,10 +79,10 @@ const STOP_EN = new Set(('a an the is are was were be been am do does did of in 
   '8th 9th 10th eighth ninth tenth malayalam hindi keralapadavali padavali adisthana scert').split(' '));
 // Function words & study metadata terms (never content words), so they cannot hide a real topic.
 const STOP_HI = new Set(('है हैं था थी थे हो हूँ और का की के को में से पर यह वह ये वे एक कि तो भी नहीं क्या कौन कैसे क्यों कब कहाँ कहां इस उस इन उन जो या तथा लिए द्वारा साथ बारे अपने अपना अपनी कृपया बताइए बताओ समझाइए समझाओ ' +
-  'पाठ पाठों अध्याय कहानी कविता कविताएं कहानियां सारांश भावार्थ अर्थ व्याख्या विवरण विस्तार प्रश्न प्रश्नों प्रश्नोत्तर उत्तर समाधान किताब पुस्तक पाठ्यपुस्तक टिप्पणी नोट्स मुख्य महत्वपूर्ण जरूरी लिखिए दीजिए कीजिए बताएं समझाएं पात्र चरित्र विशेषताएं हिंदी हिन्दी').split(' '));
+  'पाठ पाठों अध्याय सारांश भावार्थ अर्थ व्याख्या विवरण विस्तार प्रश्न प्रश्नों प्रश्नोत्तर उत्तर समाधान किताब पाठ्यपुस्तक टिप्पणी नोट्स मुख्य महत्वपूर्ण जरूरी लिखिए दीजिए कीजिए बताएं समझाएं चरित्र विशेषताएं हिंदी हिन्दी').split(' '));
 const STOP_ML = new Set(('ഒരു ആണ് ആയിരുന്നു എന്ന എന്ന് അത് ഇത് ആ ഈ എന്ത് എന്താണ് ആരാണ് എങ്ങനെ എന്തുകൊണ്ട് എപ്പോൾ എവിടെ ഏത് ഏതാണ് പറയൂ പറയുക വിശദീകരിക്കൂ വിശദീകരിക്കുക ദയവായി കുറിച്ച് ആണു അല്ല ഉം ' +
-  'പാഠം പാഠങ്ങൾ പാഠത്തിന്റെ പാഠത്തിലെ കഥ കഥകൾ കഥയുടെ കഥയിലെ കവിത കവിതകൾ കവിതയുടെ കവിതയിലെ അധ്യായം അദ്ധ്യായം ആശയം സംഗ്രഹം സാരം വിവരണം വിവരിക്കുക വിശദീകരണം വ്യക്തമാക്കുക അർത്ഥം അർഥം ചോദ്യം ചോദ്യങ്ങൾ ചോദ്യോത്തരങ്ങൾ ഉത്തരം ഉത്തരങ്ങൾ പുസ്തകം ടെക്സ്റ്റ്ബുക്ക് പാഠപുസ്തകം കുറിപ്പ് കുറിപ്പുകൾ നോട്ട്സ് പ്രധാന പ്രധാനപ്പെട്ട മുഖ്യ എഴുതുക തയ്യാറാക്കുക സവിശേഷതകൾ പ്രത്യേകതകൾ കഥാപാത്രം കഥാപാത്രങ്ങൾ മലയാളം കേരളപാഠാവലി കേരളപദവലി അടിസ്ഥാനപാഠാവലി').split(' '));
-const isIndic = (w) => w.charCodeAt(0) >= 0x900 && /[\u0900-\u0d7f]/.test(w);
+  'പാഠം പാഠങ്ങൾ പാഠത്തിന്റെ പാഠത്തിലെ അധ്യായം അദ്ധ്യായം ആശയം സംഗ്രഹം സാരം വിവരണം വിവരിക്കുക വിശദീകരണം വ്യക്തമാക്കുക അർത്ഥം അർഥം ചോദ്യം ചോദ്യങ്ങൾ ചോദ്യോത്തരങ്ങൾ ഉത്തരം ഉത്തരങ്ങൾ ടെക്സ്റ്റ്ബുക്ക് പാഠപുസ്തകം കുറിപ്പ് കുറിപ്പുകൾ നോട്ട്സ് പ്രധാന പ്രധാനപ്പെട്ട മുഖ്യ എഴുതുക തയ്യാറാക്കുക സവിശേഷതകൾ പ്രത്യേകതകൾ മലയാളം കേരളപാഠാവലി കേരളപദവലി അടിസ്ഥാനപാഠാവലി').split(' '));
+const isIndic = (w) => /[\u0900-\u0d7f]/.test(w);
 const isStop = (w) => (isIndic(w) ? STOP_HI.has(w) || STOP_ML.has(w) : STOP_EN.has(w));
 
 const INDIC_ALIASES = {
@@ -175,7 +175,7 @@ export function keysOf(w) {
       keys = [[s, 1]];
     }
   } else {
-    const n = w.charCodeAt(0) >= 0x0d00 ? 5 : 4; // Malayalam words are longer (5 code points); Devanagari 4
+    const n = /[\u0d00-\u0d7f]/.test(w) ? 5 : 4; // Malayalam words are longer (5 code points); Devanagari 4
     keys = [[w, 1]]; // Indic scripts live in the BMP, so string length == code points
     if (w.length > n) keys.push(['~' + w.slice(0, n), 0.6]);
   }
@@ -186,10 +186,16 @@ export function keysOf(w) {
 const contentWords = (text) => words(text).filter((w) => w.length >= 2 && !isStop(w)); // numbers stay searchable, as before
 
 export function extractTerms(text, max = 8) {
+  const ws = words(text);
+  const hasWord = ws.some((w) => !/^\p{N}+$/u.test(w) && !isStop(w) && w.length >= (isIndic(w) ? 2 : 3));
   const out = [];
-  for (const w of words(text)) {
-    if (isStop(w) || /^\p{N}+$/u.test(w)) continue;
-    if (w.length < (isIndic(w) ? 2 : 3)) continue;
+  for (const w of ws) {
+    if (isStop(w)) continue;
+    if (/^\p{N}+$/u.test(w)) {
+      if (w.length > 4 || (w.length === 1 && !hasWord)) continue;
+    } else if (w.length < (isIndic(w) ? 2 : 3)) {
+      continue;
+    }
     if (!out.includes(w)) out.push(w);
     if (out.length >= max) break;
   }

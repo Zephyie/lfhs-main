@@ -6,20 +6,39 @@ import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from
 
 const SUPABASE_URL = process.env.SUPABASE_URL || '';
 const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
-const OWNER_USERNAME = String(process.env.OWNER_USERNAME || '').trim().toLowerCase();
 const SESSION_DAYS = 30;
 const MAX_FAILS = 8;
+const MAX_USERNAME_FAILS = 16;
+const MAX_REG_PER_IP = 10;
 const LOCK_SECONDS = 900;
 const MAX_DATA_CHARS = 200000;
 
 const sha = (s) => createHash('sha256').update(String(s)).digest('hex');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const ownerName = () => String(process.env.OWNER_USERNAME || '').trim().toLowerCase();
+
+function safeJsonParse(str, fallback = null) {
+  if (typeof str !== 'string' || !str) return fallback;
+  try {
+    const parsed = JSON.parse(str);
+    return parsed === null || parsed === undefined ? fallback : parsed;
+  } catch (e) {
+    return fallback;
+  }
+}
+
+function isDisallowedFormContentType(req) {
+  const ct = String((req && req.headers && req.headers['content-type']) || '').trim().toLowerCase();
+  return ct.startsWith('text/plain') || ct.startsWith('application/x-www-form-urlencoded') || ct.startsWith('multipart/form-data');
+}
 
 function sbConfig() {
   const ok = (v) => v && !String(v).startsWith('PASTE_');
+  const url = ok(SUPABASE_URL) ? SUPABASE_URL : (process.env.SUPABASE_URL || '');
+  const key = ok(SUPABASE_SERVICE_KEY) ? SUPABASE_SERVICE_KEY : (process.env.SUPABASE_SERVICE_ROLE_KEY || '');
   return {
-    url: ok(SUPABASE_URL) ? SUPABASE_URL : (process.env.SUPABASE_URL || ''),
-    key: ok(SUPABASE_SERVICE_KEY) ? SUPABASE_SERVICE_KEY : (process.env.SUPABASE_SERVICE_ROLE_KEY || ''),
+    url: ok(url) ? url : '',
+    key: ok(key) ? key : '',
   };
 }
 async function sb(method, path, body, extra) {
@@ -36,7 +55,12 @@ async function sb(method, path, body, extra) {
     const text = await res.text();
     let data = null;
     try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
-    if (!res.ok) throw new Error((data && data.message) || 'supabase ' + res.status);
+    if (!res.ok) {
+      const err = new Error((data && data.message) || 'supabase ' + res.status);
+      err.status = res.status;
+      err.code = data && data.code;
+      throw err;
+    }
     return data;
   } catch (e) {
     if (e && e.name === 'AbortError') throw new Error('supabase timeout');
@@ -52,6 +76,17 @@ async function kvGet(key) {
   if (r.expires_at && new Date(r.expires_at) < new Date()) return null;
   return r.value;
 }
+async function kvCreate(key, value, ttlSec) {
+  const expires = ttlSec ? new Date(Date.now() + ttlSec * 1000).toISOString() : null;
+  try {
+    await sb('POST', 'kv', { key: key, value: String(value), expires_at: expires },
+      { Prefer: 'return=minimal' });
+    return true;
+  } catch (e) {
+    if (e && (e.status === 409 || e.code === '23505')) return false;
+    throw e;
+  }
+}
 async function kvSet(key, value, ttlSec) {
   const expires = ttlSec ? new Date(Date.now() + ttlSec * 1000).toISOString() : null;
   await sb('POST', 'kv?on_conflict=key', { key: key, value: String(value), expires_at: expires },
@@ -60,6 +95,30 @@ async function kvSet(key, value, ttlSec) {
 async function kvDel(key) {
   await sb('DELETE', 'kv?key=eq.' + encodeURIComponent(key), null, { Prefer: 'return=minimal' });
 }
+async function paginateKvPrefix(prefix, { batchSize = 100, maxRows = 2000, startAfterKey = '', onBatch } = {}) {
+  let curKey = startAfterKey || '';
+  let scanned = 0;
+  while (scanned < maxRows) {
+    const limit = Math.min(batchSize, maxRows - scanned);
+    let path = 'kv?key=like.' + encodeURIComponent(prefix + '%') + '&order=key.asc&select=key,value&limit=' + limit;
+    if (curKey) path += '&key=gt.' + encodeURIComponent(curKey);
+    const rows = await sb('GET', path);
+    if (!Array.isArray(rows) || !rows.length) break;
+    const fresh = [];
+    let nextKey = curKey;
+    for (const row of rows) {
+      if (!row || typeof row.key !== 'string') continue;
+      if (curKey && row.key <= curKey) continue;
+      fresh.push(row);
+      if (!nextKey || row.key > nextKey) nextKey = row.key;
+    }
+    if (!fresh.length) break;
+    curKey = nextKey;
+    scanned += fresh.length;
+    if (onBatch && (await onBatch(fresh)) === true) break;
+    if (rows.length < limit) break;
+  }
+}
 
 /* ---------- passwords ---------- */
 function hashPassword(pw) {
@@ -67,24 +126,42 @@ function hashPassword(pw) {
   return 'scrypt$' + salt + '$' + scryptSync(pw, salt, 64).toString('hex');
 }
 function checkPassword(pw, stored) {
+  if (typeof pw !== 'string' || pw.length === 0 || pw.length > 100) return false;
   const parts = String(stored || '').split('$');
   if (parts.length !== 3 || parts[0] !== 'scrypt') return false;
   const want = Buffer.from(parts[2], 'hex');
-  const got = scryptSync(String(pw), parts[1], want.length);
+  const got = scryptSync(pw, parts[1], want.length);
   return got.length === want.length && timingSafeEqual(got, want);
 }
 
 /* ---------- lockout helpers ---------- */
 function clientIp(req) {
-  return String(req.headers['x-forwarded-for'] || 'unknown').split(',')[0].trim().replace(/[^0-9a-fA-F.:]/g, '') || 'unknown';
+  const h = (req && req.headers) || {};
+  const raw = String(h['x-forwarded-for'] || h['x-real-ip'] || 'unknown').split(',')[0].trim();
+  return raw.replace(/[^0-9a-fA-F.:]/g, '') || 'unknown';
 }
 
-// per-user-per-IP (login attempts)
-async function lockedUser(ip, username) { return Number((await kvGet('afail:u:' + sha(ip + ':' + username))) || 0) >= MAX_FAILS; }
+// per-user-per-IP and IP-independent per-username lockout
+async function lockedUser(ip, username) {
+  const checks = [kvGet('afail:u:' + sha(ip + ':' + username))];
+  if (username) checks.push(kvGet('afail:un:' + sha(username)));
+  const [ipUserRaw, userRaw] = await Promise.all(checks);
+  return Number(ipUserRaw || 0) >= MAX_FAILS || (!!username && Number(userRaw || 0) >= MAX_USERNAME_FAILS);
+}
 async function failedUser(ip, username) {
-  const n = Number((await kvGet('afail:u:' + sha(ip + ':' + username))) || 0);
-  await kvSet('afail:u:' + sha(ip + ':' + username), n + 1, LOCK_SECONDS);
+  const ipUserKey = 'afail:u:' + sha(ip + ':' + username);
+  const gets = [kvGet(ipUserKey)];
+  if (username) gets.push(kvGet('afail:un:' + sha(username)));
+  const [ipUserRaw, userRaw] = await Promise.all(gets);
+  const sets = [kvSet(ipUserKey, Number(ipUserRaw || 0) + 1, LOCK_SECONDS)];
+  if (username) sets.push(kvSet('afail:un:' + sha(username), Number(userRaw || 0) + 1, LOCK_SECONDS));
+  await Promise.all(sets);
   await sleep(500);
+}
+async function clearUserFailures(ip, username) {
+  const dels = [kvDel('afail:u:' + sha(ip + ':' + username))];
+  if (username) dels.push(kvDel('afail:un:' + sha(username)));
+  await Promise.all(dels);
 }
 // global IP ceiling (35 attempts)
 const MAX_GLOBAL_FAILS = 35;
@@ -98,8 +175,8 @@ async function failedGlobal(ip) {
 async function sessionOf(token) {
   if (typeof token !== 'string' || token.length < 20 || token.length > 200) return null;
   const raw = await kvGet('sess:' + sha(token));
-  if (!raw) return null;
-  try { return JSON.parse(raw); } catch (e) { return null; }
+  const s = safeJsonParse(raw, null);
+  return s && typeof s === 'object' && !Array.isArray(s) ? s : null;
 }
 async function newSession(username, role, ver) {
   const token = randomBytes(32).toString('hex');
@@ -107,10 +184,22 @@ async function newSession(username, role, ver) {
   return token;
 }
 
+function isOwnerUser(username, user) {
+  const owner = ownerName();
+  return !!owner && username === owner && !!user && user.role === 'creator';
+}
+function effectiveRole(username, user) {
+  const owner = ownerName();
+  if (!owner || !user || user.role !== 'creator') return 'user';
+  return (username === owner || user.creatorGrantedBy === owner) ? 'creator' : 'user';
+}
+
 async function removeUnissuedCreatorRole(username, user) {
+  const owner = ownerName();
+  if (!owner) return false;
   if (!user || typeof user !== 'object' || Array.isArray(user)) return false;
-  const isOwner = !!OWNER_USERNAME && username === OWNER_USERNAME;
-  const ownerGranted = !!OWNER_USERNAME && user.creatorGrantedBy === OWNER_USERNAME;
+  const isOwner = username === owner;
+  const ownerGranted = user.creatorGrantedBy === owner;
   if (user.role !== 'creator' || isOwner || ownerGranted) return false;
   user.role = 'user';
   user.ver = (user.ver || 1) + 1;
@@ -130,8 +219,8 @@ async function authSession(tokenOrBearer) {
     await kvDel('sess:' + sha(tokenOrBearer));
     return null;
   }
-  let user;
-  try { user = JSON.parse(userRaw); } catch (e) { return null; }
+  const user = safeJsonParse(userRaw, null);
+  if (!user || typeof user !== 'object' || Array.isArray(user)) return null;
   if (await removeUnissuedCreatorRole(s.u, user)) {
     await kvDel('sess:' + sha(tokenOrBearer));
     return { expired: true };
@@ -141,8 +230,7 @@ async function authSession(tokenOrBearer) {
     await kvDel('sess:' + sha(tokenOrBearer));
     return { expired: true };
   }
-  const isOwner = !!OWNER_USERNAME && s.u === OWNER_USERNAME && user.role === 'creator';
-  return { s, user, isOwner };
+  return { s, user, isOwner: isOwnerUser(s.u, user), role: effectiveRole(s.u, user) };
 }
 
 /* ---------- input rules ---------- */
@@ -284,6 +372,7 @@ export default async function handler(req, res) {
   const { url, key } = sbConfig();
   if (!url || !key) return res.status(503).json({ code: 'no_storage', error: 'Accounts are not set up yet.' });
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+  if (isDisallowedFormContentType(req)) return res.status(415).json({ error: 'Unsupported content type.' });
 
   let body = req.body;
   if (typeof body === 'string') {
@@ -297,12 +386,17 @@ export default async function handler(req, res) {
       const username = cleanName(body.username);
       if (!validName(username)) return res.status(400).json({ error: 'Username: 3 to 20 letters, numbers, dots or underscores.' });
       if (!validPass(body.password)) return res.status(400).json({ error: 'Password: at least 6 characters.' });
+      const regKey = 'reg:ip:' + sha(ip);
+      const regCount = Number((await kvGet(regKey)) || 0);
+      if (regCount >= MAX_REG_PER_IP) return res.status(429).json({ error: 'Too many accounts created from this network. Please try again later.' });
+      await kvSet(regKey, regCount + 1, LOCK_SECONDS);
       if (await kvGet('user:' + username)) return res.status(409).json({ error: 'That username is taken.' });
       const role = 'user';
       const classAccount = body.classAccount === true; // shared class login: Settings (password change, log out) is password-locked in the app
       const record = { hash: hashPassword(body.password), role, ver: 1, data: {}, created: new Date().toISOString() };
       if (classAccount) record.classAccount = true;
-      await kvSet('user:' + username, JSON.stringify(record));
+      const created = await kvCreate('user:' + username, JSON.stringify(record));
+      if (!created) return res.status(409).json({ error: 'That username is taken.' });
       const token = await newSession(username, role, 1);
       return res.status(200).json({ ok: true, token: token, username: username, role: role, isOwner: false, classAccount: classAccount });
     }
@@ -311,16 +405,21 @@ export default async function handler(req, res) {
       if (await lockedGlobal(ip)) return res.status(429).json({ error: 'Too many wrong attempts. Try again in 15 minutes.' });
       const username = cleanName(body.username);
       if (await lockedUser(ip, username)) return res.status(429).json({ error: 'Too many wrong attempts. Try again in 15 minutes.' });
+      if (typeof body.password === 'string' && body.password.length > 100) return res.status(400).json({ error: 'Password must be at most 100 characters.' });
       const raw = validName(username) ? await kvGet('user:' + username) : null;
-      const user = raw ? JSON.parse(raw) : null;
+      const parsedUser = raw ? safeJsonParse(raw, null) : null;
+      const user = parsedUser && typeof parsedUser === 'object' && !Array.isArray(parsedUser) ? parsedUser : null;
       if (!user || !checkPassword(body.password, user.hash)) {
         await failedUser(ip, username);
         await failedGlobal(ip);
         return res.status(401).json({ error: 'Wrong username or password.' });
       }
+      await clearUserFailures(ip, username);
       await removeUnissuedCreatorRole(username, user);
-      const token = await newSession(username, user.role, user.ver || 1);
-      return res.status(200).json({ ok: true, token: token, username: username, role: user.role, isOwner: !!OWNER_USERNAME && username === OWNER_USERNAME && user.role === 'creator', classAccount: user.classAccount === true });
+      const role = effectiveRole(username, user);
+      const isOwner = isOwnerUser(username, user);
+      const token = await newSession(username, role, user.ver || 1);
+      return res.status(200).json({ ok: true, token: token, username: username, role: role, isOwner: isOwner, classAccount: user.classAccount === true });
     }
 
     if (body.action === 'logout') {
@@ -338,8 +437,7 @@ export default async function handler(req, res) {
       await kvSet(throttleKey, '1', 300);
       const raw = await kvGet('user:' + username);
       if (raw) {
-        let existing = null;
-        try { existing = JSON.parse((await kvGet('pwreset:user:' + username)) || 'null'); } catch (e) {}
+        const existing = safeJsonParse(await kvGet('pwreset:user:' + username), null);
         if (!existing || existing.reviewed) {
           await kvSet('pwreset:user:' + username, JSON.stringify({
             id: randomUUID(),
@@ -358,35 +456,40 @@ export default async function handler(req, res) {
     if (!auth) return res.status(401).json({ code: 'session', error: 'Please log in again.' });
     if (auth.expired) return res.status(401).json({ code: 'session', error: 'Session expired or password changed. Please log in again.' });
 
-    const { s, user: sessionUser, isOwner } = auth;
+    const { s, user: sessionUser, isOwner, role: sessionRole } = auth;
 
-    if (body.action === 'me') return res.status(200).json({ ok: true, username: s.u, role: sessionUser.role, isOwner, classAccount: sessionUser.classAccount === true });
+    if (body.action === 'me') return res.status(200).json({ ok: true, username: s.u, role: sessionRole, isOwner, classAccount: sessionUser.classAccount === true });
 
     // Checks the signed-in account's password without changing anything (opens the locked Settings of a class account).
     if (body.action === 'verifyPassword') {
       if (await lockedUser(ip, s.u)) return res.status(429).json({ error: 'Too many wrong attempts. Try again in 15 minutes.' });
-      if (typeof body.password !== 'string' || !sessionUser.hash || !checkPassword(body.password, sessionUser.hash)) {
+      if (typeof body.password === 'string' && body.password.length > 100) return res.status(400).json({ error: 'Password must be at most 100 characters.' });
+      if (typeof body.password !== 'string' || !body.password || !sessionUser.hash || !checkPassword(body.password, sessionUser.hash)) {
         await failedUser(ip, s.u);
         return res.status(403).json({ error: 'Wrong password.' });
       }
+      await clearUserFailures(ip, s.u);
       return res.status(200).json({ ok: true });
     }
 
     if (body.action === 'listPasswordResetRequests') {
       if (!isOwner) return res.status(403).json({ error: 'Owner account required.' });
-      const [rows, legacyRaw] = await Promise.all([
-        sb('GET', 'kv?key=like.pwreset%3Auser%3A%25&select=key,value&limit=200'),
+      const byUser = new Map();
+      const [, legacyRaw] = await Promise.all([
+        paginateKvPrefix('pwreset:user:', {
+          batchSize: 100,
+          maxRows: 2000,
+          onBatch: async (rows) => {
+            for (const row of rows) {
+              const item = safeJsonParse(row.value, null);
+              if (item && typeof item === 'object' && item.username) byUser.set(item.username, item);
+            }
+          },
+        }),
         kvGet('pwreset:queue'),
       ]);
-      const byUser = new Map();
-      for (const row of rows || []) {
-        try {
-          const item = JSON.parse(row.value || 'null');
-          if (item && item.username) byUser.set(item.username, item);
-        } catch (e) {}
-      }
-      let legacy = [];
-      try { legacy = JSON.parse(legacyRaw || '[]'); } catch (e) { legacy = []; }
+      const legacyParsed = safeJsonParse(legacyRaw, []);
+      const legacy = Array.isArray(legacyParsed) ? legacyParsed : [];
       const requests = [];
       const seenIds = new Set();
       for (const item of byUser.values()) {
@@ -395,7 +498,7 @@ export default async function handler(req, res) {
           if (item.id) seenIds.add(item.id);
         }
       }
-      for (const q of Array.isArray(legacy) ? legacy : []) {
+      for (const q of legacy) {
         if (q && !q.reviewed && !byUser.has(q.username) && (!q.id || !seenIds.has(q.id))) {
           requests.push(q);
           if (q.id) seenIds.add(q.id);
@@ -407,18 +510,27 @@ export default async function handler(req, res) {
     if (body.action === 'resolvePasswordReset') {
       if (!isOwner) return res.status(403).json({ error: 'Owner account required.' });
       const id = String(body.id || '').slice(0, 80);
-      const rows = await sb('GET', 'kv?key=like.pwreset%3Auser%3A%25&select=key,value&limit=200');
-      for (const row of rows || []) {
-        let item = null;
-        try { item = JSON.parse(row.value || 'null'); } catch (e) {}
-        if (item && item.id === id) {
-          item.reviewed = true;
-          item.reviewedAt = new Date().toISOString();
-          await kvSet(row.key, JSON.stringify(item));
-          return res.status(200).json({ ok: true });
-        }
-      }
-      const requests = JSON.parse((await kvGet('pwreset:queue')) || '[]');
+      let resolved = false;
+      await paginateKvPrefix('pwreset:user:', {
+        batchSize: 100,
+        maxRows: 2000,
+        onBatch: async (rows) => {
+          for (const row of rows) {
+            const item = safeJsonParse(row.value, null);
+            if (item && typeof item === 'object' && item.id === id) {
+              item.reviewed = true;
+              item.reviewedAt = new Date().toISOString();
+              await kvSet(row.key, JSON.stringify(item));
+              resolved = true;
+              return true;
+            }
+          }
+          return false;
+        },
+      });
+      if (resolved) return res.status(200).json({ ok: true });
+      const legacyParsed = safeJsonParse(await kvGet('pwreset:queue'), []);
+      const requests = Array.isArray(legacyParsed) ? legacyParsed : [];
       const found = requests.find((q) => q && q.id === id);
       if (!found) return res.status(404).json({ error: 'Request not found.' });
       found.reviewed = true;
@@ -428,21 +540,30 @@ export default async function handler(req, res) {
     }
     if (body.action === 'listMembers') {
       if (!isOwner) return res.status(403).json({ error: 'Owner account required.' });
+      const owner = ownerName();
       const q = typeof body.q === 'string' ? body.q.trim().toLowerCase().slice(0, 40) : '';
       const cursor = typeof body.cursor === 'string' ? body.cursor.trim().toLowerCase().slice(0, 40) : '';
       const limitRaw = Number(body.limit);
-      const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? Math.max(1, Math.min(500, Math.floor(limitRaw))) : 500;
-      const rows = await sb('GET', 'kv?key=like.user%3A%25&order=key.asc&select=key,value&limit=500');
+      const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? Math.max(1, Math.min(200, Math.floor(limitRaw))) : 100;
       const members = [];
-      for (const row of rows || []) {
-        const username = String(row.key || '').slice(5);
-        if (!validName(username)) continue;
-        if (q && !username.includes(q)) continue;
-        let u = {}; try { const parsed = JSON.parse(row.value || '{}'); if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) u = parsed; } catch (e) {}
-        await removeUnissuedCreatorRole(username, u);
-        const isTargetOwner = !!OWNER_USERNAME && username === OWNER_USERNAME;
-        members.push({ username, role: isTargetOwner ? 'owner' : (u.role || 'user'), isOwner: isTargetOwner, created: u.created || null, classAccount: u.classAccount === true });
-      }
+      await paginateKvPrefix('user:', {
+        batchSize: q ? 100 : Math.min(100, limit + 1),
+        maxRows: 1000,
+        startAfterKey: cursor ? ('user:' + cursor) : '',
+        onBatch: async (rows) => {
+          for (const row of rows) {
+            const username = String(row.key || '').slice(5);
+            if (!validName(username)) continue;
+            if (q && !username.includes(q)) continue;
+            const parsed = safeJsonParse(row.value, {});
+            const u = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+            await removeUnissuedCreatorRole(username, u);
+            const isTargetOwner = !!owner && username === owner;
+            members.push({ username, role: isTargetOwner ? 'owner' : effectiveRole(username, u), isOwner: isTargetOwner, created: u.created || null, classAccount: u.classAccount === true });
+          }
+          return !q && members.length > limit;
+        },
+      });
       members.sort((a, b) => (a.username < b.username ? -1 : a.username > b.username ? 1 : 0));
       const afterCursor = cursor ? members.filter((m) => m.username > cursor) : members;
       const page = afterCursor.slice(0, limit);
@@ -451,11 +572,12 @@ export default async function handler(req, res) {
     }
     if (body.action === 'memberProfile') {
       if (!isOwner) return res.status(403).json({ error: 'Owner account required.' });
+      const owner = ownerName();
       const username = cleanName(body.username);
       if (!validName(username)) return res.status(400).json({ error: 'Choose a valid username.' });
       const raw = await kvGet('user:' + username);
       if (!raw) return res.status(404).json({ error: 'Member not found.' });
-      const targetUser = JSON.parse(raw);
+      const targetUser = safeJsonParse(raw, null);
       if (!targetUser || typeof targetUser !== 'object' || Array.isArray(targetUser)) return res.status(404).json({ error: 'Member profile is unavailable.' });
       await removeUnissuedCreatorRole(username, targetUser);
       const data = targetUser.data && typeof targetUser.data === 'object' ? targetUser.data : {};
@@ -463,10 +585,10 @@ export default async function handler(req, res) {
       const progress = data.progress && typeof data.progress === 'object' && !Array.isArray(data.progress) ? Object.values(data.progress) : [];
       const quizzes = Array.isArray(data.quizHistory) ? data.quizHistory : [];
       const quizAverage = quizzes.length ? Math.round(quizzes.reduce((sum, q) => sum + (Number(q.score) / Math.max(1, Number(q.total) || 1)) * 100, 0) / quizzes.length) : null;
-      const isTargetOwner = !!OWNER_USERNAME && username === OWNER_USERNAME;
+      const isTargetOwner = !!owner && username === owner;
       return res.status(200).json({ ok: true, profile: {
         username,
-        role: isTargetOwner ? 'owner' : (targetUser.role || 'user'),
+        role: isTargetOwner ? 'owner' : effectiveRole(username, targetUser),
         created: targetUser.created || null,
         classAccount: targetUser.classAccount === true,
         class: ['8', '9', '10'].includes(String(data.class)) ? String(data.class) : null,
@@ -484,15 +606,16 @@ export default async function handler(req, res) {
     }
     if (body.action === 'setMemberCreator') {
       if (!isOwner) return res.status(403).json({ error: 'Owner account required.' });
+      const owner = ownerName();
       const username = cleanName(body.username);
       if (!validName(username) || typeof body.creator !== 'boolean') return res.status(400).json({ error: 'Choose a valid member and creator status.' });
-      if (username === s.u || (OWNER_USERNAME && username === OWNER_USERNAME)) return res.status(400).json({ error: 'The owner account is protected from role changes.' });
+      if (username === s.u || (owner && username === owner)) return res.status(400).json({ error: 'The owner account is protected from role changes.' });
       const raw = await kvGet('user:' + username);
       if (!raw) return res.status(404).json({ error: 'Member not found.' });
-      const targetUser = JSON.parse(raw);
+      const targetUser = safeJsonParse(raw, null);
       if (!targetUser || typeof targetUser !== 'object' || Array.isArray(targetUser)) return res.status(404).json({ error: 'Member account is unavailable.' });
       await removeUnissuedCreatorRole(username, targetUser);
-      const currentCreator = targetUser.role === 'creator' && !!OWNER_USERNAME && targetUser.creatorGrantedBy === OWNER_USERNAME;
+      const currentCreator = targetUser.role === 'creator' && !!owner && targetUser.creatorGrantedBy === owner;
       if (currentCreator === body.creator) return res.status(200).json({ ok: true, changed: false, role: targetUser.role || 'user' });
       targetUser.role = body.creator ? 'creator' : 'user';
       targetUser.ver = (targetUser.ver || 1) + 1;
@@ -508,14 +631,16 @@ export default async function handler(req, res) {
     }
     if (body.action === 'deleteMember') {
       if (!isOwner) return res.status(403).json({ error: 'Owner account required.' });
+      const owner = ownerName();
       const username = cleanName(body.username);
       if (!validName(username)) return res.status(400).json({ error: 'Choose a valid username.' });
-      if (username === s.u || (OWNER_USERNAME && username === OWNER_USERNAME)) return res.status(400).json({ error: 'The owner account is protected from deletion.' });
+      if (username === s.u || (owner && username === owner)) return res.status(400).json({ error: 'The owner account is protected from deletion.' });
       if (!(await kvGet('user:' + username))) return res.status(404).json({ error: 'Member not found.' });
       await kvDel('user:' + username);
       try {
         await kvDel('pwreset:user:' + username);
-        const queue = JSON.parse((await kvGet('pwreset:queue')) || '[]');
+        const queueParsed = safeJsonParse(await kvGet('pwreset:queue'), []);
+        const queue = Array.isArray(queueParsed) ? queueParsed : [];
         const remaining = queue.filter((q) => !q || q.username !== username);
         if (remaining.length !== queue.length) await kvSet('pwreset:queue', JSON.stringify(remaining.slice(0, 100)));
       } catch (e) {
@@ -526,13 +651,15 @@ export default async function handler(req, res) {
     }
     if (body.action === 'resetPassword') {
       if (!isOwner) return res.status(403).json({ error: 'Owner account required.' });
+      const owner = ownerName();
       const username = cleanName(body.username);
       const newPassword = body.newPassword;
       if (!validName(username) || !validPass(newPassword)) return res.status(400).json({ error: 'Choose a valid username and a password of 6 to 100 characters.' });
-      if (OWNER_USERNAME && username === OWNER_USERNAME) return res.status(400).json({ error: 'The owner account is protected from member password resets.' });
+      if (owner && username === owner) return res.status(400).json({ error: 'The owner account is protected from member password resets.' });
       const raw = await kvGet('user:' + username);
       if (!raw) return res.status(404).json({ error: 'Member not found.' });
-      const targetUser = JSON.parse(raw);
+      const targetUser = safeJsonParse(raw, null);
+      if (!targetUser || typeof targetUser !== 'object' || Array.isArray(targetUser)) return res.status(404).json({ error: 'Member account is unavailable.' });
       targetUser.hash = hashPassword(newPassword);
       targetUser.ver = (targetUser.ver || 1) + 1;
       await kvSet('user:' + username, JSON.stringify(targetUser));
@@ -547,24 +674,31 @@ export default async function handler(req, res) {
     if (body.action === 'save') {
       const data = cleanData(body.data, { refreshTimestamp: true });
       if (JSON.stringify(data).length > MAX_DATA_CHARS) return res.status(413).json({ error: 'Too much data to save.' });
-      const userRaw = await kvGet('user:' + s.u);
-      const userObj = userRaw ? JSON.parse(userRaw) : {};
-      if (!userObj.hash) return res.status(404).json({ error: 'Account not found.' });
-      userObj.data = data;
-      await kvSet('user:' + s.u, JSON.stringify(userObj));
+      if (!sessionUser || !sessionUser.hash) return res.status(404).json({ error: 'Account not found.' });
+      const nextUser = Object.assign({}, sessionUser, {
+        ver: sessionUser.ver || 1,
+        data,
+      });
+      await kvSet('user:' + s.u, JSON.stringify(nextUser));
       return res.status(200).json({ ok: true, updatedAt: data.updatedAt });
     }
 
     if (body.action === 'changePassword') {
-      if (!sessionUser.hash || !checkPassword(body.oldPassword, sessionUser.hash)) return res.status(401).json({ error: 'The current password is wrong.' });
+      if (await lockedUser(ip, s.u)) return res.status(429).json({ error: 'Too many wrong attempts. Try again in 15 minutes.' });
+      if (typeof body.oldPassword === 'string' && body.oldPassword.length > 100) return res.status(400).json({ error: 'Password must be at most 100 characters.' });
+      if (typeof body.oldPassword !== 'string' || !body.oldPassword || !sessionUser.hash || !checkPassword(body.oldPassword, sessionUser.hash)) {
+        await failedUser(ip, s.u);
+        return res.status(401).json({ error: 'The current password is wrong.' });
+      }
       if (!validPass(body.newPassword)) return res.status(400).json({ error: 'New password: at least 6 characters.' });
+      await clearUserFailures(ip, s.u);
       sessionUser.hash = hashPassword(body.newPassword);
       sessionUser.ver = (sessionUser.ver || 1) + 1;
       await kvSet('user:' + s.u, JSON.stringify(sessionUser));
       // Invalidate old session
       await kvDel('sess:' + sha(tokenOrBearer));
       // Issue new session with new ver
-      const newToken = await newSession(s.u, sessionUser.role, sessionUser.ver);
+      const newToken = await newSession(s.u, effectiveRole(s.u, sessionUser), sessionUser.ver);
       return res.status(200).json({ ok: true, token: newToken });
     }
 

@@ -19,11 +19,43 @@ const SECTIONS = ['notices', 'countdown', 'featured', 'contacts', 'updates'];
 const EMPTY = { notices: [], countdown: [], featured: [], contacts: [], updates: [] };
 
 const sha = (s) => createHash('sha256').update(String(s)).digest('hex');
-const clientIp = (req) => String((req.headers && req.headers['x-forwarded-for']) || 'unknown').split(',')[0].trim().replace(/[^0-9a-fA-F.:]/g, '') || 'unknown';
+const ownerName = () => String(process.env.OWNER_USERNAME || OWNER_USERNAME || '').trim().toLowerCase();
 
+function clientIp(req) {
+  const h = (req && req.headers) || {};
+  const raw = String(h['x-forwarded-for'] || h['x-real-ip'] || 'unknown').split(',')[0].trim();
+  return raw.replace(/[^0-9a-fA-F.:]/g, '') || 'unknown';
+}
+
+function safeJsonParse(str, fallback = null) {
+  if (typeof str !== 'string' || !str) return fallback;
+  try {
+    const parsed = JSON.parse(str);
+    return parsed === null || parsed === undefined ? fallback : parsed;
+  } catch (e) {
+    return fallback;
+  }
+}
+
+function isDisallowedFormContentType(req) {
+  const ct = String((req && req.headers && req.headers['content-type']) || '').trim().toLowerCase();
+  return ct.startsWith('text/plain') || ct.startsWith('application/x-www-form-urlencoded') || ct.startsWith('multipart/form-data');
+}
+
+function parseBaseRev(raw) {
+  if (typeof raw === 'number') return Number.isInteger(raw) && raw >= 0 ? raw : null;
+  if (typeof raw === 'string' && /^\d+$/.test(raw.trim())) return Number(raw.trim());
+  return null;
+}
 
 function sbConfig() {
-  return { url: SUPABASE_URL, key: SUPABASE_SERVICE_KEY };
+  const ok = (v) => v && !String(v).startsWith('PASTE_');
+  const url = ok(SUPABASE_URL) ? SUPABASE_URL : (process.env.SUPABASE_URL || '');
+  const key = ok(SUPABASE_SERVICE_KEY) ? SUPABASE_SERVICE_KEY : (process.env.SUPABASE_SERVICE_ROLE_KEY || '');
+  return {
+    url: ok(url) ? url : '',
+    key: ok(key) ? key : '',
+  };
 }
 
 async function sb(method, path, body, extra) {
@@ -116,37 +148,40 @@ function sanitize(c) {
 
 async function readState() {
   const [raw, metaRaw] = await Promise.all([kvGet(KEY_CONTENT), kvGet(KEY_META)]);
-  let parsed = null;
-  try { parsed = raw ? JSON.parse(raw) : null; } catch (e) { parsed = null; }
-  let meta = null;
-  try { meta = metaRaw ? JSON.parse(metaRaw) : null; } catch (e) { meta = null; }
-  const content = parsed ? sanitize(parsed) : EMPTY;
-  const rev = meta && Number.isFinite(Number(meta.rev))
-    ? Number(meta.rev)
-    : (parsed && Number.isFinite(Number(parsed._rev)) ? Number(parsed._rev) : (raw ? 1 : 0));
-  const srev = (meta && meta.srev && typeof meta.srev === 'object') ? meta.srev : {};
+  const parsed = safeJsonParse(raw, null);
+  const meta = safeJsonParse(metaRaw, null);
+  const content = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? sanitize(parsed) : sanitize({});
+  const metaRev = meta && typeof meta === 'object' ? Number(meta.rev) : NaN;
+  const parsedRev = parsed && typeof parsed === 'object' ? Number(parsed._rev) : NaN;
+  const rev = Number.isInteger(metaRev) && metaRev >= 0
+    ? metaRev
+    : (Number.isInteger(parsedRev) && parsedRev >= 0 ? parsedRev : (raw ? 1 : 0));
+  const rawSrev = meta && meta.srev && typeof meta.srev === 'object' && !Array.isArray(meta.srev) ? meta.srev : {};
+  const srev = {};
+  for (const k of SECTIONS) {
+    if (Object.prototype.hasOwnProperty.call(rawSrev, k)) {
+      const v = Number(rawSrev[k]);
+      if (Number.isInteger(v) && v >= 0) srev[k] = v;
+    }
+  }
   return { content, rev, srev };
 }
 
 /* ---------- sessions: only creator accounts may save ---------- */
 async function creatorSession(token) {
   if (typeof token !== 'string' || token.length < 20 || token.length > 200) return null;
-  const raw = await kvGet('sess:' + createHash('sha256').update(token).digest('hex'));
-  if (!raw) return null;
-  try {
-    const s = JSON.parse(raw);
-    if (!s || s.r !== 'creator') return null;
-    // Session version check
-    const userRaw = await kvGet('user:' + s.u);
-    if (!userRaw) return null;
-    let user;
-    try { user = JSON.parse(userRaw); } catch (e) { return null; }
-    if ((s.ver || 1) !== (user.ver || 1)) return null;
-    if (user.role !== 'creator') return null;
-    const isOwner = !!OWNER_USERNAME && s.u === OWNER_USERNAME;
-    if (!isOwner && (!OWNER_USERNAME || user.creatorGrantedBy !== OWNER_USERNAME)) return null;
-    return s;
-  } catch (e) { return null; }
+  const raw = await kvGet('sess:' + sha(token));
+  const s = safeJsonParse(raw, null);
+  if (!s || typeof s !== 'object' || Array.isArray(s) || s.r !== 'creator') return null;
+  const userRaw = await kvGet('user:' + s.u);
+  const user = safeJsonParse(userRaw, null);
+  if (!user || typeof user !== 'object' || Array.isArray(user)) return null;
+  if ((s.ver || 1) !== (user.ver || 1)) return null;
+  if (user.role !== 'creator') return null;
+  const owner = ownerName();
+  const isOwner = !!owner && s.u === owner;
+  if (!isOwner && (!owner || user.creatorGrantedBy !== owner)) return null;
+  return s;
 }
 
 export default async function handler(req, res) {
@@ -166,6 +201,7 @@ export default async function handler(req, res) {
   }
 
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+  if (isDisallowedFormContentType(req)) return res.status(415).json({ error: 'Unsupported content type.' });
   if (!configured) return res.status(503).json({ code: 'no_storage', error: 'Storage is not connected yet.' });
 
   let body = req.body;
@@ -187,9 +223,8 @@ export default async function handler(req, res) {
       const note = str(body.note, 500);
       if (!note) return res.status(400).json({ error: 'Please write a short note.' });
       await kvSet(fbIpKey, fbCount + 1, 3600);
-      let queue = [];
-      try { queue = JSON.parse((await kvGet(KEY_FEEDBACK)) || '[]'); } catch (e) { queue = []; }
-      if (!Array.isArray(queue)) queue = [];
+      const queueParsed = safeJsonParse(await kvGet(KEY_FEEDBACK), []);
+      const queue = Array.isArray(queueParsed) ? queueParsed : [];
       const id = randomUUID();
       queue.unshift({ id, kind, refId, topic, note, created: new Date().toISOString() });
       await kvSet(KEY_FEEDBACK, JSON.stringify(queue.slice(0, 100)));
@@ -199,19 +234,18 @@ export default async function handler(req, res) {
     const token = body.token || (req.headers.authorization || '').replace(/^Bearer /, '');
     const session = await creatorSession(token);
     if (!session) return res.status(403).json({ code: 'not_creator', error: 'Owner-issued creator access is required.' });
-    const isOwner = !!OWNER_USERNAME && session.u === OWNER_USERNAME;
+    const owner = ownerName();
+    const isOwner = !!owner && session.u === owner;
     if (body.action === 'listFeedback') {
-      let items = [];
-      try { items = JSON.parse((await kvGet(KEY_FEEDBACK)) || '[]'); } catch (e) { items = []; }
-      if (!Array.isArray(items)) items = [];
+      const parsed = safeJsonParse(await kvGet(KEY_FEEDBACK), []);
+      const items = Array.isArray(parsed) ? parsed : [];
       return res.status(200).json({ ok: true, items: items.slice(0, 100) });
     }
     if (body.action === 'resolveFeedback') {
       const id = str(body.id, 80);
       if (!id) return res.status(400).json({ error: 'Feedback ID is required.' });
-      let items = [];
-      try { items = JSON.parse((await kvGet(KEY_FEEDBACK)) || '[]'); } catch (e) { items = []; }
-      if (!Array.isArray(items)) items = [];
+      const parsed = safeJsonParse(await kvGet(KEY_FEEDBACK), []);
+      const items = Array.isArray(parsed) ? parsed : [];
       const next = items.filter((it) => it && it.id !== id);
       if (next.length === items.length) return res.status(404).json({ error: 'Feedback item not found.' });
       await kvSet(KEY_FEEDBACK, JSON.stringify(next.slice(0, 100)));
@@ -219,71 +253,66 @@ export default async function handler(req, res) {
     }
     if (body.action === 'save') {
       const { content: oldContent, rev: curRev, srev: curSrev } = await readState();
-      const hasSections = !!(body.sections && typeof body.sections === 'object' && !Array.isArray(body.sections));
-      if (hasSections) {
-        const submitted = SECTIONS.filter((k) =>
-          Object.prototype.hasOwnProperty.call(body.sections, k) && !(k === 'contacts' && !isOwner)
-        );
-        const mergedRaw = Object.assign({}, oldContent);
-        submitted.forEach((k) => { mergedRaw[k] = body.sections[k]; });
-        const nextContent = sanitize(mergedRaw);
-        if (!isOwner) nextContent.contacts = oldContent.contacts;
-
-        const baseRev = Number(body.base);
-        if (Number.isFinite(baseRev) && baseRev < curRev) {
-          const conflicts = submitted.filter((k) =>
-            (Number(curSrev[k]) || 0) > baseRev && JSON.stringify(nextContent[k]) !== JSON.stringify(oldContent[k])
-          );
-          if (conflicts.length) {
-            return res.status(409).json({
-              code: 'conflict',
-              error: 'Another creator saved changes while you were editing.',
-              content: oldContent,
-              rev: curRev,
-              conflicts,
-            });
-          }
-        }
-
-        const newRev = curRev + 1;
-        const nextSrev = Object.assign({}, curSrev);
-        submitted.forEach((k) => {
-          if (JSON.stringify(nextContent[k]) !== JSON.stringify(oldContent[k])) {
-            nextSrev[k] = newRev;
-          }
-        });
-        await Promise.all([
-          kvSet(KEY_CONTENT, JSON.stringify(nextContent)),
-          kvSet(KEY_META, JSON.stringify({ rev: newRev, srev: nextSrev })),
-        ]);
-        return res.status(200).json({ ok: true, content: nextContent, rev: newRev, owner: isOwner });
+      const baseRev = parseBaseRev(body.base);
+      if (curRev > 0 && baseRev === null) {
+        return res.status(400).json({ code: 'invalid_base', error: 'Valid base revision is required.' });
+      }
+      if (body.base !== undefined && body.base !== null && body.base !== '' && baseRev === null) {
+        return res.status(400).json({ code: 'invalid_base', error: 'Invalid base revision.' });
       }
 
-      const content = sanitize(body.content);
-      if (!isOwner) content.contacts = oldContent.contacts;
-      const baseRev = Number(body.base);
-      if (body.base !== undefined && body.base !== null && body.base !== '' && Number.isFinite(baseRev) && curRev > baseRev) {
-        const conflicts = SECTIONS.filter((k) => JSON.stringify(content[k]) !== JSON.stringify(oldContent[k]));
+      const hasSections = !!(body.sections && typeof body.sections === 'object' && !Array.isArray(body.sections));
+      const touched = hasSections
+        ? SECTIONS.filter((k) => Object.prototype.hasOwnProperty.call(body.sections, k) && !(k === 'contacts' && !isOwner))
+        : SECTIONS.filter((k) => !(k === 'contacts' && !isOwner));
+
+      let nextContent;
+      if (hasSections) {
+        const mergedRaw = Object.assign({}, oldContent);
+        for (const k of touched) mergedRaw[k] = body.sections[k];
+        nextContent = sanitize(mergedRaw);
+      } else {
+        nextContent = sanitize(body.content);
+      }
+      if (!isOwner) nextContent.contacts = oldContent.contacts;
+
+      const effectiveBase = baseRev === null ? 0 : baseRev;
+      if (effectiveBase > curRev) {
         return res.status(409).json({
           code: 'conflict',
           error: 'Another creator saved changes while you were editing.',
           content: oldContent,
           rev: curRev,
-          conflicts,
+          conflicts: touched,
         });
       }
-      const newRev = curRev + 1;
-      const nextSrev = Object.assign({}, curSrev);
-      SECTIONS.forEach((k) => {
-        if (JSON.stringify(content[k]) !== JSON.stringify(oldContent[k])) {
-          nextSrev[k] = newRev;
+      if (curRev > effectiveBase) {
+        const conflicts = touched.filter((k) => {
+          const secRev = Object.prototype.hasOwnProperty.call(curSrev, k) ? curSrev[k] : curRev;
+          const changed = JSON.stringify(nextContent[k]) !== JSON.stringify(oldContent[k]);
+          return hasSections ? (secRev > effectiveBase && changed) : changed;
+        });
+        if (conflicts.length) {
+          return res.status(409).json({
+            code: 'conflict',
+            error: 'Another creator saved changes while you were editing.',
+            content: oldContent,
+            rev: curRev,
+            conflicts,
+          });
         }
-      });
-      await Promise.all([
-        kvSet(KEY_CONTENT, JSON.stringify(content)),
-        kvSet(KEY_META, JSON.stringify({ rev: newRev, srev: nextSrev })),
-      ]);
-      return res.status(200).json({ ok: true, content, rev: newRev, owner: isOwner });
+      }
+
+      const newRev = curRev + 1;
+      const nextSrev = {};
+      for (const k of SECTIONS) {
+        const prevSecRev = Object.prototype.hasOwnProperty.call(curSrev, k) ? curSrev[k] : curRev;
+        const changed = touched.includes(k) && JSON.stringify(nextContent[k]) !== JSON.stringify(oldContent[k]);
+        nextSrev[k] = changed ? newRev : prevSecRev;
+      }
+      await kvSet(KEY_META, JSON.stringify({ rev: newRev, srev: nextSrev }));
+      await kvSet(KEY_CONTENT, JSON.stringify(nextContent));
+      return res.status(200).json({ ok: true, content: nextContent, rev: newRev, owner: isOwner });
     }
     return res.status(400).json({ error: 'Unknown action.' });
   } catch (e) {

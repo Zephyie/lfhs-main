@@ -1,5 +1,5 @@
-// LFHS Academic Hub - Offline Service Worker (Cache-first for app shell, network-only for APIs & PDF streams)
-const CACHE_NAME = 'lfhs-cache-v36';
+// LFHS Academic Hub - Offline Service Worker (Network-first for pages/code/data, SWR for static assets, network-only for APIs & PDFs)
+const CACHE_NAME = 'lfhs-cache-v37';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -18,6 +18,7 @@ const APP_SHELL = [
   '/pictures/campus.webp',
   '/pictures/campus-icon-192.webp',
   '/pictures/campus-icon-512.webp',
+  '/pictures/apple-touch-icon.png',
   '/pictures/favicon.svg',
   '/pictures/favicon-192.png',
   '/manifest.webmanifest'

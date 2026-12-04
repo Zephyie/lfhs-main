@@ -602,7 +602,8 @@ function renderNotes(){
   }
   var subjList=subjectsFor(cls,mode);
   var typeList=wantPdf?PDF_TYPE_KEYS:LINK_TYPE_KEYS;
-  if(type!=='all'&&typeList.indexOf(type)===-1)type='all';
+  if(subj!=='-'&&subjList.indexOf(subj)===-1){subj='-';state.subj='-';}
+  if(type!=='all'&&typeList.indexOf(type)===-1){type='all';state.type='all';}
   var bc=$('notesBreadcrumb');
   var subjName=subj==='-'?'All subjects':(SUBJ[subj]?SUBJ[subj].n:subj);
   var typeName=type==='all'?'All types':(TYPES[type]?TYPES[type].n:type);
@@ -741,10 +742,24 @@ function renderNotes(){
   }
 }
 
+var rfsLastFocused=null;
+function closeResourceFilterSheet(restoreFocus){
+  var sheet=$('resourceFilterSheet');
+  if(!sheet||sheet.hidden)return;
+  sheet.hidden=true;
+  document.body.classList.remove('sheet-open');
+  var lf=rfsLastFocused;rfsLastFocused=null;
+  if(restoreFocus&&lf&&lf.isConnected&&lf.focus){try{lf.focus()}catch(e){}}
+}
 function openResourceFilterSheet(cls, subj, type, subjList, typeList, activeSec){
   var sheet = $('resourceFilterSheet');
   if(!sheet) return;
+  if(sheet.hidden) rfsLastFocused = document.activeElement;
   var tempCls = cls, tempSubj = subj, tempType = type;
+  var initSubjs = subjectsFor(tempCls, state.sourceMode);
+  if(tempSubj !== '-' && initSubjs.indexOf(tempSubj) === -1) tempSubj = '-';
+  var initTypes = (state.sourceMode === 'pdfs') ? PDF_TYPE_KEYS : LINK_TYPE_KEYS;
+  if(tempType !== 'all' && initTypes.indexOf(tempType) === -1) tempType = 'all';
   var openSec = activeSec || 'subj';
   
   function getFilteredCount(c, s, t){
@@ -799,7 +814,14 @@ function openResourceFilterSheet(cls, subj, type, subjList, typeList, activeSec)
     sheet.querySelector('.rfs-types').innerHTML = typePills;
     
     sheet.querySelectorAll('[data-ms-cls]').forEach(function(b){
-      b.onclick = function(){ tempCls = b.dataset.msCls; renderSheetContent(); };
+      b.onclick = function(){
+        tempCls = b.dataset.msCls;
+        var allowedSubjs = subjectsFor(tempCls, state.sourceMode);
+        if(tempSubj !== '-' && allowedSubjs.indexOf(tempSubj) === -1) tempSubj = '-';
+        var allowedTypes = (state.sourceMode === 'pdfs') ? PDF_TYPE_KEYS : LINK_TYPE_KEYS;
+        if(tempType !== 'all' && allowedTypes.indexOf(tempType) === -1) tempType = 'all';
+        renderSheetContent();
+      };
     });
     sheet.querySelectorAll('[data-ms-subj]').forEach(function(b){
       b.onclick = function(){ tempSubj = b.dataset.msSubj; renderSheetContent(); };
@@ -820,28 +842,25 @@ function openResourceFilterSheet(cls, subj, type, subjList, typeList, activeSec)
   renderSheetContent();
   sheet.hidden = false;
   document.body.classList.add('sheet-open');
+  setTimeout(function(){ var closeBtn = sheet.querySelector('.rfs-close-btn'); if(closeBtn && closeBtn.focus) closeBtn.focus(); }, 0);
   
   sheet.querySelector('#applyResourceFiltersBtn').onclick = function(){
-    sheet.hidden = true;
-    document.body.classList.remove('sheet-open');
+    closeResourceFilterSheet(false);
     location.hash = nhash(tempCls, tempSubj, tempType);
   };
   sheet.querySelector('#resetResourceFiltersBtn').onclick = function(){
     tempSubj = '-';
     tempType = 'all';
     renderSheetContent();
-    sheet.hidden = true;
-    document.body.classList.remove('sheet-open');
+    closeResourceFilterSheet(false);
     location.hash = nhash(tempCls, '-', 'all');
   };
   sheet.querySelector('.rfs-close-btn').onclick = function(){
-    sheet.hidden = true;
-    document.body.classList.remove('sheet-open');
+    closeResourceFilterSheet(true);
   };
   sheet.onclick = function(e){
     if(e.target === sheet){
-      sheet.hidden = true;
-      document.body.classList.remove('sheet-open');
+      closeResourceFilterSheet(true);
     }
   };
 }
@@ -1236,9 +1255,21 @@ function route(){
   var rawHash=(location.hash||'#home').slice(1);
   if(rawHash.indexOf('search?')===0){
     var qm=/(?:^|&)q=([^&]+)/.exec(rawHash.slice(7));
-    var sq=qm?decodeURIComponent(qm[1].replace(/\+/g,' ')):'';
+    var sq='';
+    if(qm){try{sq=decodeURIComponent(qm[1].replace(/\+/g,' '))}catch(e){sq=qm[1].replace(/\+/g,' ')}}
+    state.tab='home';state.ready=true;
     document.querySelectorAll('.tab-content').forEach(function(s){s.classList.toggle('active',s.id==='tab-home')});
+    document.querySelectorAll('[data-tab]').forEach(function(a){if(a.dataset.tab==='home')a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+    document.querySelectorAll('[data-seg]').forEach(function(a){
+      if(a.dataset.seg==='papers')a.href=state.dashClass==='10'?'#papers':nhash(state.dashClass,'-','papers');
+      a.removeAttribute('aria-current');
+    });
+    document.title='Dashboard - LFHS Academic Hub';
+    closeMore();
+    if($('moreBtn'))$('moreBtn').classList.remove('on-tab');
+    renderDashboard();
     if(sq){$('searchInput').value=sq;onSearch()}
+    else clearSearch();
     window.scrollTo({top:0,left:0,behavior:'instant'});
     return;
   }
@@ -1261,8 +1292,13 @@ function route(){
   if(tab==='notes'){
     state.cls=CLASSES.indexOf(parts[1])!==-1?parts[1]:state.dashClass;
     if(CLASSES.indexOf(parts[1])!==-1&&state.dashClass!==parts[1]){state.dashClass=parts[1];store.set('lfhs.class',parts[1])}
-    state.subj=has(SUBJ,parts[2])?parts[2]:'-';
-    state.type=has(TYPES,parts[3])?parts[3]:'all';
+    var validSubjs=subjectsFor(state.cls,state.sourceMode);
+    var validTypes=state.sourceMode==='pdfs'?PDF_TYPE_KEYS:LINK_TYPE_KEYS;
+    state.subj=(has(SUBJ,parts[2])&&validSubjs.indexOf(parts[2])!==-1)?parts[2]:'-';
+    state.type=(has(TYPES,parts[3])&&validTypes.indexOf(parts[3])!==-1)?parts[3]:'all';
+    if((parts[2]&&parts[2]!=='-'&&state.subj==='-')||(parts[3]&&parts[3]!=='all'&&state.type==='all')){
+      if(window.history&&history.replaceState)history.replaceState(null,'',nhash(state.cls,state.subj,state.type));
+    }
   }
   clearSearch();
   document.querySelectorAll('.tab-content').forEach(function(s){s.classList.toggle('active',s.id==='tab-'+tab)});
@@ -1440,9 +1476,10 @@ document.addEventListener('click',function(e){
 });
 document.addEventListener('keydown',function(e){
   if(e.key==='Escape'){
-    var offOv=$('offlineProgressOverlay');if(offOv){if(offlineProgressTimer){clearInterval(offlineProgressTimer);offlineProgressTimer=null;}offOv.remove();return}
+    if($('offlineProgressOverlay')){closeOfflineProgress();return}
     if($('taskModal')&&$('taskModal').classList.contains('show')){closeTaskModal();return}
     if($('pdfModal')&&$('pdfModal').classList.contains('show')){closePdfModal();return}
+    if($('resourceFilterSheet')&&!$('resourceFilterSheet').hidden){closeResourceFilterSheet(true);return}
     closeMore();hideRecentSearches();if($('searchInput').value)clearSearch();
   }
   if((e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey)||((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k')){

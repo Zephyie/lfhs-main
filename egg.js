@@ -15,7 +15,7 @@
   var WASD = ['w', 'w', 's', 's', 'a', 'd', 'a', 'd', 'Enter'];
   var GAMES = {
     runner: { title: 'Hall Runner', src: CFG.src, icon: 'book', sandbox: false },
-    vanguard: { title: 'VANGUARD', src: CFG.shooterSrc, icon: 'gun', sandbox: true }   // sandboxed: no access to the hub origin or its storage
+    vanguard: { title: 'VANGUARD', src: CFG.shooterSrc, icon: 'gun', sandbox: false }
   };
   var ICONS = {
     book: '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 14c-6-4-15-5-24-3v36c9-2 18-1 24 3 6-4 15-5 24-3V11c-9-2-18-1-24 3z" fill="#fef3c7" stroke="#b45309" stroke-width="2.4" stroke-linejoin="round"/><path d="M32 14v36" stroke="#b45309" stroke-width="2.4"/><path d="M13 20c5-1 10 0 15 2M13 27c5-1 10 0 15 2M13 34c5-1 10 0 15 2M51 20c-5-1-10 0-15 2M51 27c-5-1-10 0-15 2M51 34c-5-1-10 0-15 2" fill="none" stroke="#d97706" stroke-width="1.8" stroke-linecap="round" opacity=".75"/></svg>',
@@ -60,8 +60,8 @@
     var g = GAMES[id];
     var o = document.createElement('div'); o.className = 'lfhs-egg-ov'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-label', g.title);
     o.innerHTML = '<div class="lfhs-egg-load"><div><div class="lfhs-egg-ring"></div>LOADING</div></div>';
-    var f = document.createElement('iframe'); f.title = g.title; f.setAttribute('allow', 'fullscreen; autoplay; gamepad'); f.setAttribute('allowfullscreen', '');
-    if (g.sandbox) f.setAttribute('sandbox', 'allow-scripts allow-pointer-lock');
+    var f = document.createElement('iframe'); f.title = g.title; f.setAttribute('allow', 'fullscreen; autoplay; gamepad; clipboard-write'); f.setAttribute('allowfullscreen', '');
+    if (g.sandbox) f.setAttribute('sandbox', 'allow-scripts allow-pointer-lock allow-same-origin');
     f.addEventListener('load', function () {
       if (f.src.indexOf('about:blank') === 0) return;
       var p = probe();

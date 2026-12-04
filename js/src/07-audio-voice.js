@@ -97,7 +97,8 @@ function initVoiceInput(){
       rec.lang = lang.value || 'en-IN';
       rec.start();
       setListening(true);
-      var language=rec.lang==='ml-IN'?'Malayalam':'English (India)';
+      var VOICE_LANG_LABELS={'en-IN':'English (India)','ml-IN':'Malayalam','hi-IN':'Hindi'};
+      var language=VOICE_LANG_LABELS[rec.lang]||'English (India)';
       toast('Listening in '+language+'. Your browser may process voice online; you can type instead.');
     } catch(e){ setListening(false); console.warn('[Voice]', e); toast('Could not start voice input. Please type your question.'); }
   });
@@ -124,6 +125,20 @@ function initVoiceInput(){
 function initReadAloud(){
   var chatMsgs = $('chatMessages');
   if(!chatMsgs) return;
+  var activeReadBtn = null;
+  function resetReadBtn(b){
+    if(!b) return;
+    b.innerHTML = '<i class="fa-solid fa-volume-high"></i>';
+    b.setAttribute('aria-label', 'Read answer aloud');
+    b.title = 'Read aloud';
+  }
+  function extractBubbleText(bubble){
+    var clone = bubble.cloneNode(true);
+    clone.querySelectorAll('.ai-badge, .ai-src, .ai-acts, [data-read-aloud], .speech-bubble-btn').forEach(function(el){
+      el.remove();
+    });
+    return (clone.textContent || '').replace(/\s+/g, ' ').trim();
+  }
   chatMsgs.addEventListener('click', function(e){
     var btn = e.target.closest('[data-read-aloud]');
     if(!btn) return;
@@ -131,19 +146,29 @@ function initReadAloud(){
       toast('Text-to-speech is not supported in this browser.');
       return;
     }
-    if(window.speechSynthesis.speaking){
+    var wasSame = (activeReadBtn === btn) && window.speechSynthesis.speaking;
+    if(window.speechSynthesis.speaking || activeReadBtn){
       window.speechSynthesis.cancel();
-      btn.innerHTML = '<i class="fa-solid fa-volume-high"></i>';
-      return;
+      if(activeReadBtn) resetReadBtn(activeReadBtn);
+      activeReadBtn = null;
+      if(wasSame) return;
     }
     var bubble = btn.closest('.chat-bubble');
     if(!bubble) return;
-    var text = bubble.innerText.replace(/Read aloud|Copy/g, '').trim();
+    var text = extractBubbleText(bubble);
     if(!text) return;
     var utt = new SpeechSynthesisUtterance(text);
     utt.rate = 0.95;
-    utt.onend = function(){ btn.innerHTML = '<i class="fa-solid fa-volume-high"></i>'; };
+    activeReadBtn = btn;
+    var clearIfCurrent = function(){
+      resetReadBtn(btn);
+      if(activeReadBtn === btn) activeReadBtn = null;
+    };
+    utt.onend = clearIfCurrent;
+    utt.onerror = clearIfCurrent;
     btn.innerHTML = '<i class="fa-solid fa-stop"></i>';
+    btn.setAttribute('aria-label', 'Stop reading aloud');
+    btn.title = 'Stop reading';
     window.speechSynthesis.speak(utt);
   });
 }

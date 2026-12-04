@@ -75,8 +75,6 @@ function initNotesSubNav(){
 
 var FORMULA_FILTERS = { cls: 'all', subj: 'all', search: '' };
 function renderFormulasView(container){
-  var currentClass = state.dashClass || '10';
-  if(FORMULA_FILTERS.cls === null) FORMULA_FILTERS.cls = currentClass;
   var q = (FORMULA_FILTERS.search || '').toLowerCase().trim();
   var list = FORMULAS.filter(function(f){
     var matchCls = FORMULA_FILTERS.cls === 'all' || f.cls === FORMULA_FILTERS.cls;
@@ -122,15 +120,17 @@ function renderFormulasView(container){
     + '</div>'
     + '</div>';
 
+  var hasFormulaFilters = !!(FORMULA_FILTERS.search || FORMULA_FILTERS.cls !== 'all' || FORMULA_FILTERS.subj !== 'all');
   out += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.65rem;font-size:.82rem;color:var(--text-muted);">'
-    + '<span>Showing <strong>' + list.length + '</strong> verified formulas &amp; laws</span>'
-    + (FORMULA_FILTERS.search || FORMULA_FILTERS.cls !== 'all' || FORMULA_FILTERS.subj !== 'all' ? '<button class="btn btn-ghost btn-sm" id="resetFormulaFiltersBtn" type="button" style="padding:.2rem .5rem;font-size:.78rem;">Reset filters</button>' : '')
+    + '<span>Showing <strong id="formulaMatchCount">' + list.length + '</strong> verified formulas &amp; laws</span>'
+    + '<button class="btn btn-ghost btn-sm" id="resetFormulaFiltersBtn" type="button" style="padding:.2rem .5rem;font-size:.78rem;"' + (hasFormulaFilters ? '' : ' hidden') + '>Reset filters</button>'
     + '</div>';
 
   out += '<div class="formula-grid">';
   if(!list.length){
     out += '<div style="grid-column:1/-1;padding:2rem;text-align:center;background:var(--card-bg);border:1px solid var(--border);border-radius:var(--r-lg);"><i class="fa-solid fa-magnifying-glass" style="font-size:1.5rem;color:var(--text-muted);margin-bottom:.5rem;"></i><p class="section-note">No formulas matching your search or filters.</p></div>';
   } else {
+    out += '<div id="formulaSearchEmpty" hidden style="grid-column:1/-1;padding:2rem;text-align:center;background:var(--card-bg);border:1px solid var(--border);border-radius:var(--r-lg);"><i class="fa-solid fa-magnifying-glass" style="font-size:1.5rem;color:var(--text-muted);margin-bottom:.5rem;"></i><p class="section-note">No formulas matching your search or filters.</p></div>';
     list.forEach(function(f, idx){
       var subjIcon = f.subj === 'physics' ? 'fa-bolt' : (f.subj === 'chemistry' ? 'fa-flask-vial' : (f.subj === 'maths' ? 'fa-square-root-variable' : 'fa-dna'));
       out += '<div class="formula-card" style="display:flex;flex-direction:column;justify-content:space-between;border:1px solid var(--border);border-radius:var(--r-lg);padding:1.1rem;background:var(--card-bg);">'
@@ -190,11 +190,17 @@ function renderFormulasView(container){
       var cards = container.querySelectorAll('.formula-card');
       var matchedCount = 0;
       cards.forEach(function(card){
-        var text = card.innerText.toLowerCase();
+        var text = (card.textContent || '').toLowerCase();
         var match = !term || text.indexOf(term) !== -1;
         card.style.display = match ? 'flex' : 'none';
         if(match) matchedCount++;
       });
+      var countEl = container.querySelector('#formulaMatchCount');
+      if(countEl) countEl.textContent = String(matchedCount);
+      var emptyEl = container.querySelector('#formulaSearchEmpty');
+      if(emptyEl) emptyEl.hidden = matchedCount > 0;
+      var resetEl = container.querySelector('#resetFormulaFiltersBtn');
+      if(resetEl) resetEl.hidden = !(FORMULA_FILTERS.search || FORMULA_FILTERS.cls !== 'all' || FORMULA_FILTERS.subj !== 'all');
     });
   }
   var resetBtn = container.querySelector('#resetFormulaFiltersBtn');
@@ -225,7 +231,6 @@ function renderFormulasView(container){
 
 var GLOSSARY_FILTERS = { cls: 'all', subj: 'all', search: '' };
 function renderGlossaryView(container){
-  var currentClass = state.dashClass || '10';
   var q = (GLOSSARY_FILTERS.search || '').toLowerCase().trim();
   var list = GLOSSARY.filter(function(g){
     var matchCls = GLOSSARY_FILTERS.cls === 'all' || g.cls === GLOSSARY_FILTERS.cls || g.cls === '8-10';
@@ -273,15 +278,17 @@ function renderGlossaryView(container){
     + '</div>'
     + '</div>';
 
+  var hasGlossFilters = !!(GLOSSARY_FILTERS.search || GLOSSARY_FILTERS.cls !== 'all' || GLOSSARY_FILTERS.subj !== 'all');
   out += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.65rem;font-size:.82rem;color:var(--text-muted);">'
-    + '<span>Showing <strong>' + list.length + '</strong> academic terminology entries</span>'
-    + (GLOSSARY_FILTERS.search || GLOSSARY_FILTERS.cls !== 'all' || GLOSSARY_FILTERS.subj !== 'all' ? '<button class="btn btn-ghost btn-sm" id="resetGlossaryFiltersBtn" type="button" style="padding:.2rem .5rem;font-size:.78rem;">Reset filters</button>' : '')
+    + '<span>Showing <strong id="glossaryMatchCount">' + list.length + '</strong> academic terminology entries</span>'
+    + '<button class="btn btn-ghost btn-sm" id="resetGlossaryFiltersBtn" type="button" style="padding:.2rem .5rem;font-size:.78rem;"' + (hasGlossFilters ? '' : ' hidden') + '>Reset filters</button>'
     + '</div>';
 
   out += '<div class="glossary-grid" id="glossaryGrid" style="display:grid;grid-template-columns:repeat(auto-fill, minmax(290px, 1fr));gap:.85rem;">';
   if(!list.length){
     out += '<div style="grid-column:1/-1;padding:2rem;text-align:center;background:var(--card-bg);border:1px solid var(--border);border-radius:var(--r-lg);"><i class="fa-solid fa-magnifying-glass" style="font-size:1.5rem;color:var(--text-muted);margin-bottom:.5rem;"></i><p class="section-note">No terms matching your search or filters.</p></div>';
   } else {
+    out += '<div id="glossarySearchEmpty" hidden style="grid-column:1/-1;padding:2rem;text-align:center;background:var(--card-bg);border:1px solid var(--border);border-radius:var(--r-lg);"><i class="fa-solid fa-magnifying-glass" style="font-size:1.5rem;color:var(--text-muted);margin-bottom:.5rem;"></i><p class="section-note">No terms matching your search or filters.</p></div>';
     list.forEach(function(g){
       out += '<div class="glossary-card" style="background:var(--card-bg);border:1px solid var(--border);border-radius:var(--r-md);padding:1rem;display:flex;flex-direction:column;justify-content:space-between;">'
         + '<div>'
@@ -322,11 +329,19 @@ function renderGlossaryView(container){
       GLOSSARY_FILTERS.search = searchInput.value;
       var term = searchInput.value.toLowerCase().trim();
       var cards = container.querySelectorAll('.glossary-card');
+      var matchedCount = 0;
       cards.forEach(function(card){
-        var text = card.innerText.toLowerCase();
+        var text = (card.textContent || '').toLowerCase();
         var match = !term || text.indexOf(term) !== -1;
         card.style.display = match ? 'flex' : 'none';
+        if(match) matchedCount++;
       });
+      var countEl = container.querySelector('#glossaryMatchCount');
+      if(countEl) countEl.textContent = String(matchedCount);
+      var emptyEl = container.querySelector('#glossarySearchEmpty');
+      if(emptyEl) emptyEl.hidden = matchedCount > 0;
+      var resetEl = container.querySelector('#resetGlossaryFiltersBtn');
+      if(resetEl) resetEl.hidden = !(GLOSSARY_FILTERS.search || GLOSSARY_FILTERS.cls !== 'all' || GLOSSARY_FILTERS.subj !== 'all');
     });
   }
   var resetBtn = container.querySelector('#resetGlossaryFiltersBtn');
@@ -340,8 +355,6 @@ function renderGlossaryView(container){
 var VICTERS_FILTERS = { cls: 'all' };
 var VICTERS_EXPANDED = false;
 function renderVictersView(container){
-  var currentClass = state.dashClass || '10';
-  if(VICTERS_FILTERS.cls === null) VICTERS_FILTERS.cls = currentClass;
   var allPlaylists = VICTERS_DATA.playlists || [];
   var filtered = allPlaylists.filter(function(v){
     return VICTERS_FILTERS.cls === 'all' || v.cls === VICTERS_FILTERS.cls;
