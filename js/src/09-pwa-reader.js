@@ -415,7 +415,7 @@ function pdfLayoutPages(){
     }
     pdfRenderPage(Math.max(0,initialPage-1));
     if(PDFR.page>1)pdfJumpToPage(PDFR.page);
-  });
+  }).catch(function(){/* the document was closed while its first page was loading */});
 }
 
 function pdfFetchBytes(url,expectedBytes,ctl,onProgress){
@@ -547,52 +547,6 @@ function findPairedAnswerKey(r){
   return cands.length===1?cands[0]:null;
 }
 
-var EXAM_SIM={paperId:null,mins:90,rem:5400,running:false,timer:null,omr:[]};
-function fmtSimTime(s){var h=Math.floor(s/3600),m=Math.floor((s%3600)/60),sec=s%60;return (h?h+':':'')+String(m).padStart(2,'0')+':'+String(sec).padStart(2,'0')}
-function renderExamSimBar(){
-  var bar=$('examSimBar');if(!bar)return;
-  var r=EXAM_SIM.paperId?BYID[EXAM_SIM.paperId]:null;
-  if(!r){bar.hidden=true;bar.innerHTML='';return}
-  bar.hidden=false;
-  var pair=findPairedAnswerKey(r);
-  bar.innerHTML='<div class="exam-sim-top">'
-    +'<div><strong style="display:block;font-size:.92rem;color:var(--text-heading)"><i class="fa-solid fa-stopwatch" aria-hidden="true"></i> Exam Simulator: '+esc(r.title)+'</strong>'
-    +'<span style="font-size:.76rem;color:var(--text-muted)">Tap numbers below to mark Answered (green) or Flagged (amber)</span></div>'
-    +'<div style="display:flex;align-items:center;gap:.45rem;flex-wrap:wrap">'
-    +'<span class="exam-sim-timer" id="examSimClock">'+fmtSimTime(EXAM_SIM.rem)+'</span>'
-    +'<button type="button" class="btn btn-outline btn-sm" data-sim-act="dur" data-idx="45">45m</button>'
-    +'<button type="button" class="btn btn-outline btn-sm" data-sim-act="dur" data-idx="90">90m</button>'
-    +'<button type="button" class="btn btn-outline btn-sm" data-sim-act="dur" data-idx="150">150m</button>'
-    +'<button type="button" class="btn btn-primary btn-sm" data-sim-act="toggle">'+(EXAM_SIM.running?'Pause':'Resume')+'</button>'
-    +'<button type="button" class="btn btn-outline btn-sm" data-open-pdf="'+esc(r.id)+'">Open Paper</button>'
-    +(pair?'<button type="button" class="btn btn-outline btn-sm" data-open-pdf="'+esc(pair.id)+'">Check Key</button>':'')
-    +'<button type="button" class="btn btn-ghost btn-sm" data-sim-act="close" aria-label="Close exam simulator"><i class="fa-solid fa-xmark"></i></button>'
-    +'</div></div>'
-    +'<div class="exam-sim-omr">'+EXAM_SIM.omr.map(function(st,i){
-      return '<button type="button" class="exam-omr-pill" data-sim-act="omr" data-idx="'+i+'" data-st="'+st+'" title="Q'+(i+1)+': '+st+'">'+(i+1)+'</button>';
-    }).join('')+'</div>';
-}
-function startExamSim(id){
-  var r=BYID[id];if(!r)return;
-  if(state.tab!=='papers')location.hash='#papers';
-  EXAM_SIM.paperId=id;EXAM_SIM.mins=90;EXAM_SIM.rem=90*60;EXAM_SIM.running=true;
-  EXAM_SIM.omr=[];for(var i=0;i<20;i++)EXAM_SIM.omr.push('unseen');
-  clearInterval(EXAM_SIM.timer);
-  EXAM_SIM.timer=setInterval(function(){
-    if(!EXAM_SIM.running)return;
-    if(EXAM_SIM.rem>0){EXAM_SIM.rem--;var clk=$('examSimClock');if(clk)clk.textContent=fmtSimTime(EXAM_SIM.rem);}
-    else{EXAM_SIM.running=false;clearInterval(EXAM_SIM.timer);playFocusChime();toast('Exam time complete! Check the answer key.');renderExamSimBar();}
-  },1000);
-  renderExamSimBar();
-  var bar=$('examSimBar');if(bar&&bar.scrollIntoView)bar.scrollIntoView({behavior:'smooth',block:'nearest'});
-}
-function handleExamSimAction(act,idx){
-  if(act==='close'){clearInterval(EXAM_SIM.timer);EXAM_SIM.paperId=null;EXAM_SIM.running=false;renderExamSimBar();return}
-  if(act==='toggle'){EXAM_SIM.running=!EXAM_SIM.running;renderExamSimBar();return}
-  if(act==='dur'){var m=Number(idx)||90;EXAM_SIM.mins=m;EXAM_SIM.rem=m*60;renderExamSimBar();return}
-  if(act==='omr'){var i=Number(idx);if(!isNaN(i)&&EXAM_SIM.omr[i]!==undefined){var c=EXAM_SIM.omr[i];EXAM_SIM.omr[i]=c==='unseen'?'answered':c==='answered'?'flagged':'unseen';renderExamSimBar();}}
-}
-
 function openPdfViewer(id,page){
   var r=BYID[id];
   if(!r){toast('PDF resource not found.');return}
@@ -623,6 +577,7 @@ function openPdfViewer(id,page){
   var engBtn=$('pdfModalEngine');if(engBtn)engBtn.hidden=!canNativePdf();
   modal.classList.add('show');
   modal.setAttribute('aria-hidden','false');
+  mxReaderSync();
   document.body.classList.add('modal-open');
   pdfLoadActive();
   setTimeout(function(){var c=$('pdfModalClose');if(c&&c.focus)c.focus()},0);
@@ -641,6 +596,7 @@ function closePdfModal(){
   if(!$('taskModal')||!$('taskModal').classList.contains('show'))document.body.classList.remove('modal-open');
   if(PDFR.lastFocused&&PDFR.lastFocused.focus)PDFR.lastFocused.focus();
   PDFR.id=null;
+  mxSync();
 }
 
 function initPdfReader(){

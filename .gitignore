@@ -29,3 +29,4 @@ build-log.txt
 pdfs/
 acquired/
 acquire-log.txt
+.env*

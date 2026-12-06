@@ -30,7 +30,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Install poppler (PDF text extraction)
         run: sudo apt-get update && sudo apt-get install -y poppler-utils tesseract-ocr tesseract-ocr-mal tesseract-ocr-hin
@@ -50,16 +50,20 @@ jobs:
           FLAGS="$SCOPE"
           if [ "$FORCE" = "true" ]; then FLAGS="$FLAGS --force"; fi
           echo "Running: node scripts/ingest.mjs $FLAGS"
+          set -o pipefail
           node scripts/ingest.mjs $FLAGS | tee build-log.txt
 
       - name: Check the result
         run: node scripts/verify.mjs --library-only
 
+      - name: Refresh mock exam rules (time and score read from each paper's cover page)
+        run: node scripts/extract-exam-rules.mjs
+
       - name: Commit library
         run: |
           git config user.name "lfhs-library-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add api/_kb
+          git add api/_kb data/exam-rules.json
           if git diff --cached --quiet; then
             echo "No changes to commit."
           else

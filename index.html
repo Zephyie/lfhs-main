@@ -48,6 +48,7 @@
 <link rel="stylesheet" href="/styles/components.css">
 <script src="/lib/store.js"></script>
 <script src="/lib/a11y.js"></script>
+<script src="/lib/mockexam.js"></script>
 <style>
 /* Authoritative CSS tokens live in /styles/tokens.css */
 *{box-sizing:border-box;margin:0;padding:0;font-family:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif}
@@ -334,6 +335,18 @@ body{padding-bottom:calc(66px + var(--safe-bottom))}
 .sheet a:hover,.sheet button:hover{background:var(--surface-2)}
 .sheet i{width:18px;text-align:center;color:var(--primary);font-size:.9rem}
 .sheet .sheet-sep{height:1px;background:var(--border);margin:.3rem .5rem}
+/* More sheet: grouped icon tiles in a bottom sheet over a dimmed page (it used to be one scrolling list of 11 rows in a narrow popover) */
+body.sheet-open::after{content:"";position:fixed;inset:0;z-index:140;background:rgba(0,0,0,.38)}
+#moreSheet{left:10px;right:10px;width:auto;max-width:520px;margin-inline:auto;padding:.5rem .8rem .8rem;max-height:calc(100dvh - 74px - var(--safe-bottom) - 24px)}
+#moreSheet .sheet-handle{align-self:center;width:36px;height:4px;border-radius:2px;background:var(--border);margin:.1rem 0 .3rem}
+#moreSheet .sheet-label{margin:.45rem .15rem .35rem;font-size:.68rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted)}
+#moreSheet .sheet-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#moreSheet .sheet-grid a{position:relative;flex-direction:column;justify-content:center;gap:6px;width:auto;min-height:78px;padding:.6rem .3rem;border-radius:16px;background:var(--surface-2);text-align:center;font-size:.76rem;font-weight:600;line-height:1.2}
+#moreSheet .sheet-grid a i{width:auto;font-size:1.2rem}
+#moreSheet .sheet-grid a:active{transform:scale(.97)}
+#moreSheet .sheet-grid .nav-count{position:absolute;top:6px;right:8px;margin:0}
+#moreSheet .sheet-tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:.75rem;padding-top:.75rem;border-top:1px solid var(--border)}
+#moreSheet .sheet-tools button{justify-content:center;gap:8px;width:auto;min-height:44px;padding:0 .5rem;border:1px solid var(--border);border-radius:14px;font-size:.8rem;font-weight:600}
 }
 @media (max-width:640px){
 .header-inner{padding:.55rem 1rem;gap:.5rem}
@@ -2292,6 +2305,7 @@ body.ab-open .ab-exit{display:inline-flex}
         <span class="pill">SSLC / Class 10</span>
         <h2 class="page-title" style="margin-top:.4rem;">Question Bank</h2>
         <p class="page-sub" id="papersSub">Previous year papers, model exams and question banks, ready to read in-app or open via links.</p>
+        <div class="mock-entry"><button type="button" class="btn btn-primary btn-sm" data-mock-open><i class="fa-solid fa-stopwatch" aria-hidden="true"></i> Mock exam</button><button type="button" class="btn btn-outline btn-sm" data-mock-history><i class="fa-solid fa-chart-simple" aria-hidden="true"></i> My results</button></div>
       </div>
       <div class="src-mode-bar" role="region" aria-label="Question bank format">
         <div class="seg src-mode-seg" role="tablist" aria-label="Choose question bank format">
@@ -2343,7 +2357,6 @@ body.ab-open .ab-exit{display:inline-flex}
         </div>
       </div>
       <div class="chip-row scroll" id="paperJump" aria-label="Jump to section"></div>
-      <div id="examSimBar" class="exam-sim-bar" hidden></div>
       <div id="papersBody"></div>
     </section>
 
@@ -2686,19 +2699,35 @@ body.ab-open .ab-exit{display:inline-flex}
   <button id="moreBtn" type="button" aria-expanded="false" aria-controls="moreSheet" aria-label="More options"><i class="fa-solid fa-ellipsis" aria-hidden="true"></i>More</button>
 </nav>
 <div id="moreSheet" class="sheet" role="dialog" aria-modal="true" aria-label="More options" hidden>
-  <a href="#papers"><i class="fa-solid fa-file-lines" aria-hidden="true"></i> Question Papers</a>
-  <a href="#saved" style="position:relative"><i class="fa-solid fa-star" aria-hidden="true"></i> Saved resources<span id="sheetSavedCount" class="nav-count" style="margin-left:auto;" hidden></span></a>
-  <a href="#coding"><i class="fa-solid fa-laptop-code" aria-hidden="true"></i> PictoBlox &amp; ICT</a>
-  <a href="#careers"><i class="fa-solid fa-compass" aria-hidden="true"></i> Career &amp; Colleges</a>
-  <a href="#connect"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i> School socials</a>
-  <a href="#quiz"><i class="fa-solid fa-circle-question" aria-hidden="true"></i> Quiz me</a>
-  <a href="#universe"><i class="fa-solid fa-meteor" aria-hidden="true"></i> Antigravity Universe</a>
-  <a href="#about"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> About Us</a>
-  <a href="#creators" style="position:relative"><i class="fa-solid fa-users" aria-hidden="true"></i> Creators<span id="updBadge2" class="nav-count" style="margin-left:auto;" hidden></span></a>
-  <div class="sheet-sep"></div>
-  <button id="offlinePrepareMenu" type="button" data-offline-prepare aria-describedby="offlineActionStatus"><i class="fa-solid fa-cloud-arrow-down" aria-hidden="true"></i> <span data-offline-label>Prepare for offline</span></button>
-  
-  <button id="themeBtn2" type="button"><i class="fa-solid fa-moon" aria-hidden="true"></i> <span>Toggle theme</span></button>
+  <span class="sheet-handle" aria-hidden="true"></span>
+  <div class="sheet-group" role="group" aria-label="Study">
+    <div class="sheet-label">Study</div>
+    <div class="sheet-grid">
+      <a href="#papers"><i class="fa-solid fa-file-lines" aria-hidden="true"></i><span>Question Papers</span></a>
+      <a href="#saved"><i class="fa-solid fa-star" aria-hidden="true"></i><span>Saved resources</span><span id="sheetSavedCount" class="nav-count" hidden></span></a>
+      <a href="#quiz"><i class="fa-solid fa-circle-question" aria-hidden="true"></i><span>Quiz me</span></a>
+    </div>
+  </div>
+  <div class="sheet-group" role="group" aria-label="Explore">
+    <div class="sheet-label">Explore</div>
+    <div class="sheet-grid">
+      <a href="#coding"><i class="fa-solid fa-laptop-code" aria-hidden="true"></i><span>PictoBlox &amp; ICT</span></a>
+      <a href="#careers"><i class="fa-solid fa-compass" aria-hidden="true"></i><span>Career &amp; Colleges</span></a>
+      <a href="#universe"><i class="fa-solid fa-meteor" aria-hidden="true"></i><span>Antigravity Universe</span></a>
+    </div>
+  </div>
+  <div class="sheet-group" role="group" aria-label="School">
+    <div class="sheet-label">School</div>
+    <div class="sheet-grid">
+      <a href="#connect"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i><span>School socials</span></a>
+      <a href="#about"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><span>About Us</span></a>
+      <a href="#creators"><i class="fa-solid fa-users" aria-hidden="true"></i><span>Creators</span><span id="updBadge2" class="nav-count" hidden></span></a>
+    </div>
+  </div>
+  <div class="sheet-tools">
+    <button id="offlinePrepareMenu" type="button" data-offline-prepare aria-describedby="offlineActionStatus"><i class="fa-solid fa-cloud-arrow-down" aria-hidden="true"></i> <span data-offline-label>Prepare for offline</span></button>
+    <button id="themeBtn2" type="button"><i class="fa-solid fa-moon" aria-hidden="true"></i> <span>Toggle theme</span></button>
+  </div>
 </div>
 
 <button id="toTopBtn" class="to-top" type="button" aria-label="Back to top"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></button>
@@ -2729,6 +2758,13 @@ body.ab-open .ab-exit{display:inline-flex}
     </div>
   </div>
 </div>
+<div id="mockModal" class="modal-back mock-back" role="dialog" aria-modal="true" aria-labelledby="mockTitle">
+  <div class="modal mock-modal">
+    <h3 id="mockTitle">Mock exam</h3>
+    <div id="mockBody"></div>
+  </div>
+</div>
+<button id="mockPill" class="mock-fab" type="button" hidden aria-label="Mock exam in progress"></button>
 
 <div id="pdfModal" class="pdf-modal-back" role="dialog" aria-modal="true" aria-labelledby="pdfModalTitle" aria-hidden="true">
   <div class="pdf-modal">
@@ -2753,6 +2789,7 @@ body.ab-open .ab-exit{display:inline-flex}
         <button class="btn btn-primary btn-sm" type="button" id="pdfModalClose" aria-label="Close PDF reader"><i class="fa-solid fa-xmark" aria-hidden="true"></i> <span class="pdf-hide-sm">Close</span></button>
       </div>
     </div>
+    <div id="mockBar" class="mock-bar" hidden></div>
     <div class="pdf-tools" id="pdfTools">
       <div class="pdf-tools-grp">
         <button class="btn btn-ghost btn-sm" type="button" id="pdfPrevBtn" aria-label="Previous page"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>

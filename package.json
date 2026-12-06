@@ -12,6 +12,8 @@
     "verify": "node scripts/verify.mjs",
     "verify:lib": "node scripts/verify.mjs --library-only",
     "test": "node --test tests/*.test.mjs",
-    "ingest": "node scripts/ingest.mjs"
+    "ingest": "node scripts/ingest.mjs",
+    "build:rules": "node scripts/extract-exam-rules.mjs",
+    "check:rules": "node scripts/extract-exam-rules.mjs --check"
   }
 }

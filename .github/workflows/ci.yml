@@ -24,5 +24,9 @@ jobs:
           python3 -m pip install reportlab pillow
       - name: js/app.js is up to date with js/src
         run: node scripts/build-js.mjs --check
+      - name: Verify project integrity
+        run: node scripts/verify.mjs
+      - name: data/exam-rules.json matches the library
+        run: node scripts/extract-exam-rules.mjs --check
       - name: Tests
         run: node --test tests/*.test.mjs

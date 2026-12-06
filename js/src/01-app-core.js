@@ -387,9 +387,9 @@ function resourceCard(r0){
   out+='<p class="desc">'+esc(r.desc)+'</p>';
   out+='<div class="rc-foot">'+sourceBadge(r.src,r.isPdf);
   if(r.isPdf){
-    var isExamPaper=(r.types.indexOf('papers')!==-1||r.types.indexOf('model')!==-1||r.types.indexOf('previous')!==-1)&&r.types[0]!=='answers';
+    var isExamPaper=(r.types.indexOf('papers')!==-1||r.types.indexOf('model')!==-1||r.types.indexOf('previous')!==-1)&&r.types[0]!=='answers'&&!r.hasAnswerKey&&!/answer key/i.test(r.title||'');
     if(isExamPaper){
-      out+='<button class="btn btn-outline btn-sm" type="button" data-exam-sim="'+esc(r.id)+'" title="Start timed practice"><i class="fa-solid fa-stopwatch" aria-hidden="true"></i> Timed</button>';
+      out+='<button class="btn btn-outline btn-sm" type="button" data-exam-sim="'+esc(r.id)+'" title="Start a mock exam"><i class="fa-solid fa-stopwatch" aria-hidden="true"></i> Timed</button>';
     }
     out+='<button class="btn btn-primary btn-sm" type="button" data-open-pdf="'+esc(r.id)+'" data-rid="'+esc(r.id)+'">Open PDF <i class="fa-solid fa-book-open-reader" aria-hidden="true"></i></button>';
   }else{
@@ -1397,7 +1397,6 @@ document.addEventListener('click',function(e){
   if(e.target.closest('[data-report-submit]')){submitAnswerReport();return}
   if(e.target.closest('[data-print-study]')||e.target.closest('[data-print-page]')){window.print();return}
   var simBtn=e.target.closest('[data-exam-sim]');if(simBtn){startExamSim(simBtn.dataset.examSim);return}
-  var simAct=e.target.closest('[data-sim-act]');if(simAct){handleExamSimAction(simAct.dataset.simAct,simAct.dataset.idx);return}
   if(e.target.closest('[data-open-add-task]')){editingTaskId=null;openTaskModal();return}
   if(e.target.closest('[data-open-login]')){openAccount();return}
   var sdue=e.target.closest('[data-set-due]');
