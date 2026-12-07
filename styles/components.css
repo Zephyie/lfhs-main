@@ -338,7 +338,7 @@
 }
 
 /* Footer links: larger touch target (WCAG 2.2 target size) with zero layout change — padding is cancelled by the negative margin. */
-.footer-links a { padding-block: .3rem; margin-block: -.3rem; }
+.footer-links a { padding-block: .2rem; margin-block: -.2rem; }
 
 /* Contrast (WCAG AA): Career tag text, per theme. The tinted background is still set inline from the chart colour. */
 .tag.ctag-general    { color: #1d4ed8; }
@@ -428,3 +428,13 @@ textarea.mock-input { min-height: 64px; resize: vertical; }
 .mock-pill-s { font-size: .78rem; font-weight: 600; opacity: .92; }
 @media (min-width: 900px) { .mock-fab { right: 24px; bottom: 24px; } }
 
+
+/* ===== Creator panel tabs: one scrollable row, icon beside the label, words never broken ===== */
+.cr-tabs { flex: none; display: flex; gap: 4px; margin: .2rem 0 1rem; padding: 4px; overflow-x: auto; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-2); scrollbar-width: none; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }
+.cr-tabs::-webkit-scrollbar { display: none; }
+.cr-tabs a { flex: none; display: inline-flex; align-items: center; gap: .45rem; min-height: 40px; padding: 0 .95rem; border-radius: 999px; color: var(--text-muted); font-size: .84rem; font-weight: 600; white-space: nowrap; text-decoration: none; scroll-snap-align: center; transition: background-color .2s ease, color .2s ease, box-shadow .2s ease; }
+.cr-tabs a i { font-size: .9rem; }
+.cr-tabs a:hover { color: var(--text-heading); }
+.cr-tabs a[aria-current="true"] { background: var(--primary-fill); color: #fff; box-shadow: var(--shadow-xs); }
+
+.ed-acts { display: flex; flex: none; gap: .4rem; margin-left: auto; }

@@ -21,6 +21,11 @@ sleep and reload. `data/exam-rules.json` (time, total score and cool-off read fr
 `node scripts/extract-exam-rules.mjs`; the "Build AI library" workflow refreshes it, and CI fails if it is stale. A student's exams are
 kept in `localStorage` (`lfhs.mockActive` while one is running, `lfhs.mockExams` for results, which sync with the account).
 
+## Motion and polish
+`styles/motion.css` (loaded last) holds the motion layer: press feedback, card and sheet entrances, the bottom-nav pill and the header shadow;
+`js/src/08-motion.js` places the nav pill. Only transform and opacity are animated, nothing stays hidden if an animation is skipped, and
+everything is switched off under `prefers-reduced-motion`.
+
 ## Checks
     node --test tests/*.test.mjs       # unit tests (language/OCR tests need tesseract + reportlab/Pillow; CI installs them)
     node scripts/build-js.mjs --check  # bundle is up to date

@@ -1,0 +1,62 @@
+/* ===== LFHS motion layer: loaded after every other stylesheet so it can refine them =====
+   Rules of the road: only transform and opacity are animated (smooth on cheap phones), nothing stays hidden if an animation is skipped
+   (fill-mode is `backwards`, never `forwards`), and everything here is switched off for people who ask for reduced motion. */
+:root { --lf-fast: .16s; --lf-mid: .28s; --lf-slow: .45s; }
+
+@keyframes lf-fade   { from { opacity: 0; } to { opacity: 1; } }
+@keyframes lf-rise   { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes lf-pop-in { from { opacity: 0; transform: translateY(10px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes lf-sheet  { from { opacity: 0; transform: translateY(24px) scale(.985); } to { opacity: 1; transform: none; } }
+@keyframes lf-pop    { 0% { transform: scale(.7); } 55% { transform: scale(1.22); } 100% { transform: scale(1); } }
+
+/* ---- press feedback: every tappable thing gives a little under the finger ---- */
+.btn, .chip, .rc-act, .icon-btn, .nav-btn, .bottom-nav a, .bottom-nav button, .sheet a, .sheet button, .exam-omr-pill, .seg a, .seg button { transition: transform var(--lf-fast) var(--ease), background-color .2s ease, color .2s ease, border-color .2s ease, box-shadow .2s ease; }
+.btn:active, .chip:active, .rc-act:active, .icon-btn:active, .exam-omr-pill:active, .sheet a:active, .sheet button:active { transform: scale(.96); }
+.bottom-nav a:active, .bottom-nav button:active { transform: scale(.92); }
+
+/* ---- switching tabs: the page fades in softly while its header, hero and tiles rise (see index.html) ---- */
+.motion-ready .tab-content.active, .motion-ready #tab-search { animation: lf-fade .3s ease backwards; }
+
+/* ---- cards: the first few in each list rise in one after another (long lists are not animated) ---- */
+.motion-ready .tab-content.active .rc:nth-child(-n+6), .motion-ready #searchResults .result:nth-child(-n+8), .motion-ready .ts-row:nth-child(-n+8) { animation: lf-rise var(--lf-slow) var(--ease-out) backwards; animation-delay: calc(var(--lf-i, 0) * 45ms); }
+.rc:nth-child(2), .result:nth-child(2), .ts-row:nth-child(2) { --lf-i: 1; }
+.rc:nth-child(3), .result:nth-child(3), .ts-row:nth-child(3) { --lf-i: 2; }
+.rc:nth-child(4), .result:nth-child(4), .ts-row:nth-child(4) { --lf-i: 3; }
+.rc:nth-child(5), .result:nth-child(5), .ts-row:nth-child(5) { --lf-i: 4; }
+.rc:nth-child(6), .result:nth-child(6), .ts-row:nth-child(6) { --lf-i: 5; }
+.result:nth-child(n+7), .ts-row:nth-child(n+7) { --lf-i: 6; }
+
+/* ---- save / done / flag: the icon pops when it switches on ---- */
+.rc-act.on i, .rc-act.on svg { animation: lf-pop .42s var(--ease-spring); }
+.exam-omr-pill[data-st="answered"], .exam-omr-pill[data-st="flagged"] { animation: lf-pop .3s var(--ease-spring); }
+
+/* ---- layers: dialogs, the More menu and the PDF reader open with a short, soft motion ---- */
+.modal-back.show { animation: lf-fade .22s ease both; }
+.modal-back.show .modal { animation: lf-sheet .36s var(--ease-out) both; }
+.sheet:not([hidden]) { animation: lf-pop-in var(--lf-mid) var(--ease-out) both; transform-origin: calc(100% - 28px) 100%; }
+.pdf-modal-back.show { animation: lf-fade .22s ease both; }
+.pdf-modal-back.show .pdf-modal { animation: lf-sheet .38s var(--ease-out) both; }
+.mock-fab:not([hidden]) { animation: lf-pop-in .4s var(--ease-spring) both; }
+.mock-stats > div { animation: lf-rise .4s var(--ease-out) backwards; }
+.mock-stats > div:nth-child(2) { animation-delay: 60ms; } .mock-stats > div:nth-child(3) { animation-delay: 120ms; } .mock-stats > div:nth-child(4) { animation-delay: 180ms; }
+.mock-hist.new { animation: lf-rise .5s var(--ease-out) backwards; }
+
+/* ---- header: lifts off the page once you scroll ---- */
+.site-header { transition: box-shadow var(--lf-mid) ease, border-color var(--lf-mid) ease; }
+.site-header.scrolled { box-shadow: 0 8px 28px rgba(15, 23, 42, .08); }
+[data-theme="dark"] .site-header.scrolled { box-shadow: 0 8px 28px rgba(0, 0, 0, .4); }
+
+/* ---- bottom navigation: a pill slides to the current item (placed by js/src/08-motion.js) ---- */
+.bottom-nav a, .bottom-nav button { position: relative; z-index: 1; }
+.bn-ind { position: absolute; left: 0; top: 0; z-index: 0; width: 0; height: 0; border-radius: var(--r-md); background: var(--primary-soft); opacity: 0; pointer-events: none; transition: transform .42s var(--ease-spring), width .42s var(--ease-spring), height .2s ease, opacity .2s ease; will-change: transform; }
+.bn-ind.no-anim { transition: none; }
+.bottom-nav.has-ind [aria-current="page"], .bottom-nav.has-ind [aria-expanded="true"] { background: transparent; }
+.bottom-nav [aria-current="page"] i, .bottom-nav [aria-expanded="true"] i { animation: lf-pop .42s var(--ease-spring); }
+
+/* ---- reduced motion: nothing moves, everything is simply there ---- */
+@media (prefers-reduced-motion: reduce) {
+  .motion-ready .tab-content.active, .motion-ready #tab-search, .motion-ready .tab-content.active .rc, .motion-ready #searchResults .result, .motion-ready .ts-row, .rc-act.on i, .exam-omr-pill, .modal-back.show, .modal-back.show .modal, .sheet:not([hidden]), .pdf-modal-back.show, .pdf-modal-back.show .pdf-modal,
+  .mock-fab:not([hidden]), .mock-stats > div, .mock-hist.new, .bottom-nav [aria-current="page"] i, .bottom-nav [aria-expanded="true"] i { animation: none !important; }
+  .bn-ind, .btn, .chip, .rc-act, .site-header { transition: none !important; }
+  .btn:active, .chip:active, .rc-act:active, .bottom-nav a:active, .bottom-nav button:active { transform: none; }
+}

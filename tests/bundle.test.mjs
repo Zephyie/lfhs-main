@@ -29,10 +29,13 @@ test('service worker precaches the scripts index.html loads', () => {
 test('PDF reader waits for native iframe unload before loading the next engine', () => {
   const reader = read('js/src/09-pwa-reader.js');
   assert.match(reader, /function pdfUnloadFrame\(frame\)/);
-  assert.match(reader, /graceTimer=setTimeout\(finish,120\)/);
-  assert.match(reader, /timeoutTimer=setTimeout\(finish,1500\)/);
+  assert.match(reader, /graceTimer=setTimeout\(finish,180\)/);
+  assert.match(reader, /timeoutTimer=setTimeout\(finish,4000\)/);
   assert.match(reader, /pdfCleanupDoc\(\)\.then\(function\(\)/);
   assert.match(reader, /canvas\.width=0;\s*canvas\.height=0;/);
+  assert.match(reader, /Promise\.resolve\(oldDoc\.destroy\(\)\)/);
+  assert.match(reader, /task\.promise\)pending\.push\(Promise\.resolve\(task\.promise\)/);
+  assert.match(reader, /box\.classList\.remove\('has-split'\)/);
 });
 
 test('every source file parses (syntax check of the bundle)', () => {

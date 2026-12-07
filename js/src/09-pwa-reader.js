@@ -223,10 +223,12 @@ function pdfUnloadFrame(frame){
     }
     function onLoad(){
       if(graceTimer)return;
-      graceTimer=setTimeout(finish,120);
+      /* Give the browser a short turn after the blank document commits so its
+         built-in PDF plugin has a chance to release the previous document. */
+      graceTimer=setTimeout(finish,180);
     }
     frame.addEventListener('load',onLoad);
-    timeoutTimer=setTimeout(finish,1500);
+    timeoutTimer=setTimeout(finish,4000);
     try{frame.src='about:blank'}catch(e){finish()}
   });
 }
@@ -237,11 +239,24 @@ function pdfCleanupDoc(){
   if(PDFR.io){PDFR.io.disconnect();PDFR.io=null}
   PDFR.jumpUntil=0;
   if(PDFR.scrollRaf){cancelAnimationFrame(PDFR.scrollRaf);PDFR.scrollRaf=0}
+
+  /* Stop PDF.js work and wait for its cancellation to settle before opening
+     another document. destroy() is asynchronous and must be awaited too;
+     otherwise the old worker can overlap the next PDF's worker/rendering. */
+  var pending=[];
   Object.keys(PDFR.renderTasks).forEach(function(k){
-    try{PDFR.renderTasks[k].cancel()}catch(e){}
+    var task=PDFR.renderTasks[k];
+    try{task.cancel()}catch(e){}
+    if(task&&task.promise)pending.push(Promise.resolve(task.promise).catch(function(){}));
   });
   PDFR.renderTasks={};
-  if(PDFR.doc){try{PDFR.doc.destroy()}catch(e){}PDFR.doc=null}
+  var oldDoc=PDFR.doc;
+  PDFR.doc=null;
+  if(oldDoc){
+    try{pending.push(Promise.resolve(oldDoc.destroy()).catch(function(){}))}
+    catch(e){}
+  }
+
   PDFR.wraps=[];
   var st=$('pdfStage');
   if(st){
@@ -253,8 +268,15 @@ function pdfCleanupDoc(){
   }
   var fr=$('pdfFrame');
   var split=$('pdfSplitFrame');
-  if(fr)fr.hidden=true;
-  return Promise.all([pdfUnloadFrame(fr),pdfUnloadFrame(split)]);
+  if(fr){fr.hidden=true;fr.onload=null}
+  if(split){split.hidden=true;split.onload=null}
+  var modal=$('pdfModal'),box=modal&&modal.querySelector('.pdf-modal');
+  if(box)box.classList.remove('has-split');
+  var splitOpen=$('pdfSplitOpen');
+  if(splitOpen)splitOpen.href='#';
+
+  pending.push(pdfUnloadFrame(fr),pdfUnloadFrame(split));
+  return Promise.all(pending);
 }
 
 function pdfSyncHeaderButtons(r){

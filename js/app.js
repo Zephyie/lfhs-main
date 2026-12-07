@@ -2219,9 +2219,10 @@ function panelFeatured(){
   var sel=f.map(function(id,i){
     var r=BYID[canon(id)]||BYID[id];
     return '<div class="ed-line"><div class="notice-main"><span class="notice-title">'+(r?featLabel(r):esc(id)+' <span class="ed-expired">not found</span>')+'</span></div>'
+      +'<div class="ed-acts">'
       +'<button class="btn btn-ghost btn-sm" type="button" data-cr="fup" data-i="'+i+'" aria-label="Move up"'+(i===0?' disabled':'')+'><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></button>'
       +'<button class="btn btn-ghost btn-sm" type="button" data-cr="fdown" data-i="'+i+'" aria-label="Move down"'+(i===f.length-1?' disabled':'')+'><i class="fa-solid fa-arrow-down" aria-hidden="true"></i></button>'
-      +'<button class="btn btn-ghost btn-sm" type="button" data-cr="fdel" data-i="'+i+'" aria-label="Remove"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></div>';
+      +'<button class="btn btn-ghost btn-sm" type="button" data-cr="fdel" data-i="'+i+'" aria-label="Remove"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></div></div>';
   }).join('');
   return '<h3>Featured resources</h3><p class="section-note">Shown on the dashboard under "Featured by LFHS" (up to 12, in this order).</p>'+(sel||'<p class="section-note">Nothing featured yet.</p>')
     +'<div style="margin-top:.7rem"><label for="crFeatSearch">Add a resource</label><input id="crFeatSearch" autocomplete="off" placeholder="Search, e.g. physics notes" style="width:100%;min-height:42px;padding:.4rem .7rem;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--bg);color:var(--text-heading);font-size:16px"></div><div id="crFeatResults"></div>';
@@ -2256,11 +2257,12 @@ function creatorEditorView(keepStatus){
   if(!CS.loaded||CS.stale||!CS.draft){toast('Content is still loading. Try again in a moment.');csTries=0;loadContent();return}
   var allowed=CR_TABS.slice();if(isOwnerCreator())allowed=allowed.concat([['contacts','Contacts','fa-address-book'],['members','Members','fa-users']]);
   if(allowed.every(function(t){return t[0]!==CS.panel}))CS.panel='notices';
-  var tabs='<div class="seg" role="tablist" aria-label="Creator tools" style="flex-wrap:wrap">'+allowed.map(function(t){return '<a href="#" role="tab" data-cr="panel" data-p="'+t[0]+'"'+(t[0]===CS.panel?' aria-current="true"':'')+'><i class="fa-solid '+t[2]+'" aria-hidden="true"></i> '+t[1]+'</a>'}).join('')+'</div>';
+  var tabs='<div class="cr-tabs" role="tablist" aria-label="Creator tools">'+allowed.map(function(t){return '<a href="#" role="tab" data-cr="panel" data-p="'+t[0]+'"'+(t[0]===CS.panel?' aria-current="true"':'')+'><i class="fa-solid '+t[2]+'" aria-hidden="true"></i><span>'+t[1]+'</span></a>'}).join('')+'</div>';
   var body=CS.panel==='countdown'?panelCountdown():CS.panel==='featured'?panelFeatured():CS.panel==='updates'?panelUpdates():CS.panel==='feedback'?panelFeedback():CS.panel==='contacts'&&isOwnerCreator()?panelContacts():CS.panel==='members'&&isOwnerCreator()?panelMembers():panelNotices();
   var foot='<div class="cr-foot"><span id="crStatus" class="cr-status" role="status"></span><div class="modal-actions" style="margin:0"><button class="btn btn-ghost" type="button" data-cr="close">Close</button><button class="btn btn-ghost" type="button" data-cr="discard">Discard</button><button class="btn btn-primary" type="button" data-cr="save"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Save changes</button></div></div>';
   var head='<div class="cr-head"><div class="acc-ico"><i class="fa-solid fa-sliders" aria-hidden="true"></i></div><div><h3>Creator panel</h3><p class="section-note">Signed in as '+esc(AC.username||'')+'. Changes go live when you save.</p></div></div>';
   showCreator(head+tabs+body+foot);
+  try{var on=document.querySelector('.cr-tabs a[aria-current="true"]');if(on&&on.scrollIntoView)on.scrollIntoView({inline:'center',block:'nearest'})}catch(e){}
   if(!keepStatus)setStatus(CS.dirty?'Unsaved changes':'All changes saved',CS.dirty?'warn':'');
 }
 var edRenderTimer=null;
@@ -4389,6 +4391,29 @@ window.addEventListener('pageshow',function(){if(mxRunning())mxTick()});
   }
   mxSync();
 })();
+/* ===== Motion helpers (styles/motion.css does the animating) =====
+   The bottom navigation gets a pill that slides to the current item. It follows aria-current / aria-expanded, so it needs no hooks in
+   the routing code, and it simply stays hidden where the bar itself is hidden (desktop). */
+(function(){
+  var nav=document.querySelector('.bottom-nav');if(!nav)return;
+  var ind=document.createElement('span');ind.className='bn-ind no-anim';ind.setAttribute('aria-hidden','true');nav.insertBefore(ind,nav.firstChild);
+  var raf=0,placed=false;
+  function place(){
+    raf=0;
+    var cur=nav.querySelector('[aria-expanded="true"]')||nav.querySelector('[aria-current="page"]');
+    var nr=nav.getBoundingClientRect(),r=cur?cur.getBoundingClientRect():null;
+    if(!r||!nr.width||!r.width){ind.style.opacity='0';return}
+    ind.style.width=r.width+'px';ind.style.height=r.height+'px';
+    ind.style.transform='translate('+(r.left-nr.left-nav.clientLeft)+'px,'+(r.top-nr.top-nav.clientTop)+'px)';
+    ind.style.opacity='1';nav.classList.add('has-ind');
+    if(!placed){placed=true;requestAnimationFrame(function(){requestAnimationFrame(function(){ind.classList.remove('no-anim')})})}
+  }
+  function queue(){if(!raf)raf=requestAnimationFrame(place)}
+  new MutationObserver(queue).observe(nav,{attributes:true,subtree:true,attributeFilter:['aria-current','aria-expanded','class','hidden']});
+  window.addEventListener('resize',queue);window.addEventListener('orientationchange',queue);
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(queue);
+  queue();
+})();
 /* ===== Search inside textbooks =====
    Shown at the top of the search results. Calls /api/textsearch, which finds passages in the textbook library (no AI used), and
    opens the PDF reader at the page that matched. Everything here is declared before the start-up calls in 09-pwa-reader.js run. */
@@ -4674,10 +4699,12 @@ function pdfUnloadFrame(frame){
     }
     function onLoad(){
       if(graceTimer)return;
-      graceTimer=setTimeout(finish,120);
+      /* Give the browser a short turn after the blank document commits so its
+         built-in PDF plugin has a chance to release the previous document. */
+      graceTimer=setTimeout(finish,180);
     }
     frame.addEventListener('load',onLoad);
-    timeoutTimer=setTimeout(finish,1500);
+    timeoutTimer=setTimeout(finish,4000);
     try{frame.src='about:blank'}catch(e){finish()}
   });
 }
@@ -4688,11 +4715,24 @@ function pdfCleanupDoc(){
   if(PDFR.io){PDFR.io.disconnect();PDFR.io=null}
   PDFR.jumpUntil=0;
   if(PDFR.scrollRaf){cancelAnimationFrame(PDFR.scrollRaf);PDFR.scrollRaf=0}
+
+  /* Stop PDF.js work and wait for its cancellation to settle before opening
+     another document. destroy() is asynchronous and must be awaited too;
+     otherwise the old worker can overlap the next PDF's worker/rendering. */
+  var pending=[];
   Object.keys(PDFR.renderTasks).forEach(function(k){
-    try{PDFR.renderTasks[k].cancel()}catch(e){}
+    var task=PDFR.renderTasks[k];
+    try{task.cancel()}catch(e){}
+    if(task&&task.promise)pending.push(Promise.resolve(task.promise).catch(function(){}));
   });
   PDFR.renderTasks={};
-  if(PDFR.doc){try{PDFR.doc.destroy()}catch(e){}PDFR.doc=null}
+  var oldDoc=PDFR.doc;
+  PDFR.doc=null;
+  if(oldDoc){
+    try{pending.push(Promise.resolve(oldDoc.destroy()).catch(function(){}))}
+    catch(e){}
+  }
+
   PDFR.wraps=[];
   var st=$('pdfStage');
   if(st){
@@ -4704,8 +4744,15 @@ function pdfCleanupDoc(){
   }
   var fr=$('pdfFrame');
   var split=$('pdfSplitFrame');
-  if(fr)fr.hidden=true;
-  return Promise.all([pdfUnloadFrame(fr),pdfUnloadFrame(split)]);
+  if(fr){fr.hidden=true;fr.onload=null}
+  if(split){split.hidden=true;split.onload=null}
+  var modal=$('pdfModal'),box=modal&&modal.querySelector('.pdf-modal');
+  if(box)box.classList.remove('has-split');
+  var splitOpen=$('pdfSplitOpen');
+  if(splitOpen)splitOpen.href='#';
+
+  pending.push(pdfUnloadFrame(fr),pdfUnloadFrame(split));
+  return Promise.all(pending);
 }
 
 function pdfSyncHeaderButtons(r){

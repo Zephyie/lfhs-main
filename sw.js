@@ -1,5 +1,5 @@
 // LFHS Academic Hub - Offline Service Worker (Network-first for pages/code/data, SWR for static assets, network-only for APIs & PDFs)
-const CACHE_NAME = 'lfhs-cache-v38';
+const CACHE_NAME = 'lfhs-cache-v40';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -8,6 +8,7 @@ const APP_SHELL = [
   '/404.html',
   '/styles/tokens.css',
   '/styles/components.css',
+  '/styles/motion.css',
   '/lib/store.js',
   '/lib/a11y.js',
   '/lib/mockexam.js',

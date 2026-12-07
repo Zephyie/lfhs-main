@@ -277,9 +277,10 @@ function panelFeatured(){
   var sel=f.map(function(id,i){
     var r=BYID[canon(id)]||BYID[id];
     return '<div class="ed-line"><div class="notice-main"><span class="notice-title">'+(r?featLabel(r):esc(id)+' <span class="ed-expired">not found</span>')+'</span></div>'
+      +'<div class="ed-acts">'
       +'<button class="btn btn-ghost btn-sm" type="button" data-cr="fup" data-i="'+i+'" aria-label="Move up"'+(i===0?' disabled':'')+'><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></button>'
       +'<button class="btn btn-ghost btn-sm" type="button" data-cr="fdown" data-i="'+i+'" aria-label="Move down"'+(i===f.length-1?' disabled':'')+'><i class="fa-solid fa-arrow-down" aria-hidden="true"></i></button>'
-      +'<button class="btn btn-ghost btn-sm" type="button" data-cr="fdel" data-i="'+i+'" aria-label="Remove"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></div>';
+      +'<button class="btn btn-ghost btn-sm" type="button" data-cr="fdel" data-i="'+i+'" aria-label="Remove"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></div></div>';
   }).join('');
   return '<h3>Featured resources</h3><p class="section-note">Shown on the dashboard under "Featured by LFHS" (up to 12, in this order).</p>'+(sel||'<p class="section-note">Nothing featured yet.</p>')
     +'<div style="margin-top:.7rem"><label for="crFeatSearch">Add a resource</label><input id="crFeatSearch" autocomplete="off" placeholder="Search, e.g. physics notes" style="width:100%;min-height:42px;padding:.4rem .7rem;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--bg);color:var(--text-heading);font-size:16px"></div><div id="crFeatResults"></div>';
@@ -314,11 +315,12 @@ function creatorEditorView(keepStatus){
   if(!CS.loaded||CS.stale||!CS.draft){toast('Content is still loading. Try again in a moment.');csTries=0;loadContent();return}
   var allowed=CR_TABS.slice();if(isOwnerCreator())allowed=allowed.concat([['contacts','Contacts','fa-address-book'],['members','Members','fa-users']]);
   if(allowed.every(function(t){return t[0]!==CS.panel}))CS.panel='notices';
-  var tabs='<div class="seg" role="tablist" aria-label="Creator tools" style="flex-wrap:wrap">'+allowed.map(function(t){return '<a href="#" role="tab" data-cr="panel" data-p="'+t[0]+'"'+(t[0]===CS.panel?' aria-current="true"':'')+'><i class="fa-solid '+t[2]+'" aria-hidden="true"></i> '+t[1]+'</a>'}).join('')+'</div>';
+  var tabs='<div class="cr-tabs" role="tablist" aria-label="Creator tools">'+allowed.map(function(t){return '<a href="#" role="tab" data-cr="panel" data-p="'+t[0]+'"'+(t[0]===CS.panel?' aria-current="true"':'')+'><i class="fa-solid '+t[2]+'" aria-hidden="true"></i><span>'+t[1]+'</span></a>'}).join('')+'</div>';
   var body=CS.panel==='countdown'?panelCountdown():CS.panel==='featured'?panelFeatured():CS.panel==='updates'?panelUpdates():CS.panel==='feedback'?panelFeedback():CS.panel==='contacts'&&isOwnerCreator()?panelContacts():CS.panel==='members'&&isOwnerCreator()?panelMembers():panelNotices();
   var foot='<div class="cr-foot"><span id="crStatus" class="cr-status" role="status"></span><div class="modal-actions" style="margin:0"><button class="btn btn-ghost" type="button" data-cr="close">Close</button><button class="btn btn-ghost" type="button" data-cr="discard">Discard</button><button class="btn btn-primary" type="button" data-cr="save"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Save changes</button></div></div>';
   var head='<div class="cr-head"><div class="acc-ico"><i class="fa-solid fa-sliders" aria-hidden="true"></i></div><div><h3>Creator panel</h3><p class="section-note">Signed in as '+esc(AC.username||'')+'. Changes go live when you save.</p></div></div>';
   showCreator(head+tabs+body+foot);
+  try{var on=document.querySelector('.cr-tabs a[aria-current="true"]');if(on&&on.scrollIntoView)on.scrollIntoView({inline:'center',block:'nearest'})}catch(e){}
   if(!keepStatus)setStatus(CS.dirty?'Unsaved changes':'All changes saved',CS.dirty?'warn':'');
 }
 var edRenderTimer=null;
