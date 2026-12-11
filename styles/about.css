@@ -1,0 +1,56 @@
+/* About Us tab: story, vines, video, Agentic Chaos (logic in js/src/10-about-story.js) */
+#abxVines{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;opacity:0;transition:opacity .7s;mix-blend-mode:screen}
+html[data-theme=light] #abxVines{mix-blend-mode:normal}
+#abxVines.on{opacity:1}
+.abx{position:relative;z-index:2;max-width:860px;margin:0 auto;padding-bottom:3rem;display:grid;gap:1.1rem}
+.abx-r{opacity:0;transform:translateY(24px);transition:opacity .8s ease,transform .8s ease}
+.abx-r.in{opacity:1;transform:none}
+.abx-hero{padding:2rem 0 .6rem}
+.abx-k{letter-spacing:.22em;text-transform:uppercase;font-size:.72rem;color:#5fb6f5;margin:0 0 .6rem;font-weight:700}
+.abx-h{font-size:clamp(2rem,6.4vw,3.5rem);line-height:1.06;margin:0 0 1rem}
+.abx-h span{background:linear-gradient(90deg,#6fcfff,#a08cff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.abx-lead{max-width:56ch;line-height:1.7;opacity:.88;margin:0}
+.abx-card{position:relative;padding:1.15rem 1.3rem 1.2rem 4.1rem;border:1px solid rgba(110,190,255,.24);border-radius:18px;background:rgba(120,160,255,.07);backdrop-filter:blur(6px)}
+.abx-card b{position:absolute;left:1.25rem;top:1rem;font-size:1.7rem;color:#5fb6f5;font-variant-numeric:tabular-nums}
+.abx-card h3{margin:0 0 .35rem;font-size:1.12rem}
+.abx-card p{margin:0;line-height:1.65;opacity:.86}
+.abx-video{margin:.6rem 0;position:relative;border-radius:20px;overflow:hidden;border:1px solid rgba(110,190,255,.34);box-shadow:0 0 44px rgba(80,160,255,.2);background:#040710}
+.abx-video video{display:block;width:100%;aspect-ratio:16/9;background:#040710}
+.abx-play{position:absolute;inset:0;display:grid;place-items:center;border:0;background:linear-gradient(transparent 55%,rgba(4,7,16,.7));cursor:pointer;color:#fff;font:700 .95rem inherit}
+.abx-play[hidden]{display:none}
+.abx-play i{width:74px;height:74px;border-radius:50%;display:grid;place-items:center;background:rgba(90,180,255,.25);border:2px solid #8fd4ff;box-shadow:0 0 30px rgba(90,180,255,.6);animation:abxPulse 2.2s ease-in-out infinite;font-style:normal;font-size:1.7rem}
+.abx-cap{font-size:.85rem;opacity:.7;text-align:center;margin:.5rem 0 0}
+.abx-cz{text-align:center;padding:2.4rem 0 .8rem}
+.abx-cz p.abx-w{max-width:46ch;margin:0 auto 1.6rem;line-height:1.6;opacity:.82}
+.abx-bw{position:relative;display:inline-block;margin:14px 0}
+.abx-btn{position:relative;z-index:1;padding:1.05rem 2.5rem;border-radius:999px;border:2px solid #8f0a22;background:radial-gradient(circle at 50% 25%,#52071a,#16020a);color:#ffd9de;font:800 1.05rem inherit;letter-spacing:.16em;text-transform:uppercase;cursor:pointer;text-shadow:0 0 12px #ff2a4d;transition:box-shadow .3s,transform .2s}
+.abx-btn:hover:not(:disabled){box-shadow:0 0 34px rgba(255,30,70,.65);transform:scale(1.03)}
+.abx-btn:disabled{cursor:not-allowed}
+.abx-thorns,.abx-roots{position:absolute;left:-22px;top:-22px;pointer-events:none;overflow:visible;z-index:2}
+.abx-thorns{filter:drop-shadow(0 0 5px rgba(255,30,70,.75));animation:abxPulse 2.4s ease-in-out infinite}
+.abx-thorns path:not(.th){fill:none;stroke:#d4163a;stroke-width:2.2;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;animation:abxDraw 1.8s ease forwards}
+.abx-thorns .th{fill:#a30d29;opacity:0;animation:abxFade .5s 1.3s forwards}
+.abx-ignite .abx-btn{animation:abxShake .6s}
+.abx-ignite .abx-thorns{filter:drop-shadow(0 0 16px #ff6a3a) brightness(1.7)}
+.abx-roots .rt{fill:none;stroke:#5a3d22;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1}
+.abx-roots .rl{fill:none;stroke:#8a6a40;stroke-width:1;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;opacity:.7}
+.abx-roots .veil{fill:#1c120a;opacity:0;transition:opacity 1.4s .6s}
+.abx-bw.rooted .rt,.abx-bw.rooted .rl{animation:abxDraw 1.2s ease forwards}
+.abx-bw.rooted .veil{opacity:.92}
+.abx-bw.unroot .abx-roots{opacity:0;transition:opacity .9s}
+.abx-cd{min-height:1.4em;font-size:.85rem;opacity:.75;margin:.4rem 0 0}
+.abx-end{text-align:center;font-size:.85rem;opacity:.6;padding-top:1.2rem}
+.abx-ov{position:fixed;inset:0;z-index:3000;visibility:hidden;pointer-events:none;background:transparent}
+.abx-ov.on{visibility:visible;pointer-events:auto}
+.abx-rough,.abx-clip,.abx-ring{position:absolute;inset:0}
+.abx-clip{clip-path:circle(0 at 50% 50%)}
+.abx-clip iframe{width:100%;height:100%;border:0;pointer-events:none;background:#040710}
+.abx-ring{pointer-events:none}
+.abx-flash{position:fixed;width:20px;height:20px;margin:-10px;border-radius:50%;background:radial-gradient(circle,#fff,rgba(130,205,255,.8) 40%,transparent 70%);opacity:0;z-index:3001;pointer-events:none}
+.abx-flash.go{animation:abxFl 1s ease-out}
+@keyframes abxDraw{to{stroke-dashoffset:0}}
+@keyframes abxFade{to{opacity:1}}
+@keyframes abxPulse{50%{opacity:.72;transform:scale(1.04)}}
+@keyframes abxShake{20%{transform:translate(-3px,1px)}40%{transform:translate(3px,-2px)}60%{transform:translate(-2px,2px)}80%{transform:translate(2px,-1px)}}
+@keyframes abxFl{0%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(90)}}
+@media(prefers-reduced-motion:reduce){.abx-r{transition:none;opacity:1;transform:none}.abx-thorns,.abx-play i{animation:none}.abx-thorns path:not(.th){animation:none;stroke-dashoffset:0}.abx-thorns .th{animation:none;opacity:1}}

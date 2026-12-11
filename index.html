@@ -2078,6 +2078,7 @@ body.ab-open .ab-exit{display:inline-flex}
 @media(max-width:520px){.upd-date{margin-left:0;flex-basis:100%}}
 </style>
 <link rel="stylesheet" href="/styles/motion.css">
+<link rel="stylesheet" href="/styles/about.css">
 </head>
 <body>
 <div id="offlineBanner" class="offline-banner" role="status"><i class="fa-solid fa-wifi" aria-hidden="true"></i> You are offline. Cached pages and the local planner are available; online resources and account/AI features need internet.</div>
@@ -2631,15 +2632,28 @@ body.ab-open .ab-exit{display:inline-flex}
     </section>
 
     <section id="tab-about" class="tab-content" aria-label="About Us">
-      <div class="section-header" style="display:flex;justify-content:space-between;align-items:flex-end;gap:.8rem;flex-wrap:wrap;margin-bottom:var(--sp-3)">
-        <div><h2 class="page-title">About Us</h2><p class="section-note">The story behind the Academic Hub, as a live build. Move your cursor to guide the agents.</p></div>
-        <button class="btn btn-outline btn-sm" type="button" id="abFullBtn"><i class="fa-solid fa-expand" aria-hidden="true"></i> Full screen</button>
+      <div class="abx">
+        <header class="abx-hero abx-r">
+          <p class="abx-k">About us · The story</p>
+          <h2 class="page-title abx-h">Built in a classroom.<br><span>Grown like a vine.</span></h2>
+          <p class="abx-lead">LFHS Academic Hub began at Little Flower High School, Panaikulam, with one stubborn wish: stop hunting for notes, start learning. It has been growing, one small root at a time, ever since.</p>
+        </header>
+        <article class="abx-card abx-r"><b>01</b><h3>The scavenger hunt</h3><p>Notes lived in chat groups. Papers hid in six different folders. The answer key was always one link away, and never the right one.</p></article>
+        <article class="abx-card abx-r"><b>02</b><h3>One tap away</h3><p>So the Hub gathers notes, textbooks, question papers and answer keys for Classes 8 to 10 (Kerala syllabus), sorted by class and subject, in one calm place.</p></article>
+        <article class="abx-card abx-r"><b>03</b><h3>Tools that grow with you</h3><p>A study planner and focus timer. Quizzes, flashcards and timed mock exams. An AI Study Assistant that shows the textbook pages it used, in English and Malayalam.</p></article>
+        <article class="abx-card abx-r"><b>04</b><h3>Open to every learner</h3><p>Created by students of LFHS (school code 25105). Students from every school are welcome here.</p></article>
+        <figure class="abx-video abx-r">
+          <video controls playsinline preload="none" poster="/media/lfhs-ad-poster.jpg" aria-label="LFHS Academic Hub, 30 second story"><source src="/media/lfhs-ad-720.mp4" type="video/mp4"></video>
+          <button type="button" class="abx-play" id="abxPlay" aria-label="Play the 30 second story"><i>&#9654;</i></button>
+        </figure>
+        <p class="abx-cap abx-r">The 30-second story. Turn the sound on.</p>
+        <section class="abx-cz abx-r" aria-label="Agentic Chaos">
+          <p class="abx-w">Every page here was once built by a swarm of tiny agents. Want to watch them do it again? Fair warning: the page will not go quietly.</p>
+          <div class="abx-bw" id="abxBw"><button type="button" class="abx-btn" id="abxChaos">Agentic Chaos</button><svg class="abx-thorns" id="abxThorns" aria-hidden="true"></svg><svg class="abx-roots" id="abxRoots" aria-hidden="true"></svg></div>
+          <p class="abx-cd" id="abxCd" aria-live="polite"></p>
+        </section>
+        <p class="abx-end abx-r">Made at LFHS, Panaikulam. Made for curious minds.</p>
       </div>
-      <div class="ab-wrap">
-        <div id="aboutSkel" class="skel ab-skel" aria-hidden="true"></div>
-        <iframe id="aboutFrame" class="ab-frame" title="About LFHS Academic Hub" data-src="/about.html" allow="autoplay; fullscreen" loading="lazy"></iframe>
-      </div>
-      <button class="ab-exit" type="button" id="abExit"><i class="fa-solid fa-xmark" aria-hidden="true"></i> Exit full screen</button>
     </section>
 
     <section id="tab-creators" class="tab-content" aria-label="Creators">

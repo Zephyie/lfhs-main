@@ -186,28 +186,11 @@ function panelUpdates(){
   }
   ['pointerdown','touchend','click','keydown'].forEach(function(ev){document.addEventListener(ev,prime,{capture:true,passive:true})});
 })();
-var AB={full:false,vis:true,io:null};
-function aboutPushActive(){
-  var f=$('aboutFrame');if(!f||!f.contentWindow||!f.getAttribute('src'))return;
-  try{f.contentWindow.postMessage({type:'ab-active',on:state.tab==='about'&&AB.vis&&!document.hidden},'*')}catch(e){}
-}
-function setAboutFull(on){
-  var f=$('aboutFrame'),b=$('abFullBtn');if(!f)return;
-  AB.full=!!on;f.classList.toggle('ab-full',AB.full);document.body.classList.toggle('ab-open',AB.full);
-  if(b)b.innerHTML=AB.full?'<i class="fa-solid fa-compress" aria-hidden="true"></i> Exit full screen':'<i class="fa-solid fa-expand" aria-hidden="true"></i> Full screen';
-  if(AB.full){try{f.focus()}catch(e){}}
-}
-function initAbout(){
-  var f=$('aboutFrame');if(!f||f.getAttribute('src'))return;
-  f.addEventListener('load',function(){f.classList.add('ready');var s=$('aboutSkel');if(s)s.hidden=true;aboutPushActive()},{once:true});
-  f.src=f.dataset.src;
-  if('IntersectionObserver' in window){AB.io=new IntersectionObserver(function(en){AB.vis=en[0].isIntersecting;aboutPushActive()},{threshold:.15});AB.io.observe(f)}
-}
-window.addEventListener('message',function(e){var f=$('aboutFrame');if(f&&e.source===f.contentWindow&&e.data&&e.data.type==='ab-ready')aboutPushActive()});
-document.addEventListener('visibilitychange',aboutPushActive);
-$('abFullBtn').addEventListener('click',function(){setAboutFull(!AB.full)});
-$('abExit').addEventListener('click',function(){setAboutFull(false)});
-document.addEventListener('keydown',function(e){if(e.key==='Escape'&&AB.full)setAboutFull(false)});
+/* About Us tab logic lives in 10-about-story.js */
+var AB={full:false};
+function aboutPushActive(){abxTab(state.tab==='about')}
+function setAboutFull(){}
+function initAbout(){abxTab(true)}
 $('updMore').addEventListener('click',function(){CS.updAll=!CS.updAll;renderUpdates();if(!CS.updAll){var bd=$('updBoard');if(bd&&bd.scrollIntoView)bd.scrollIntoView({block:'nearest'})}});
 $('updList').addEventListener('click',function(e){if(e.target.closest('[data-upd-toggle]')){CS.updAll=true;renderUpdates()}});
 $('updManage').addEventListener('click',function(){CS.panel='updates';creatorEditorView()});

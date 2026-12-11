@@ -12,6 +12,7 @@
   } catch (_e) {}
   const root = document.documentElement;
   if (embedded) root.classList.add('is-embedded');
+  try { if (/[?&]chaos=1/.test(location.search)) root.classList.add('chaos'); } catch (_e) {}
 
   function readHubTheme() {
     let th = '';
@@ -2720,6 +2721,9 @@ html.light [data-build-node].build-wireframe .gradient {
   -webkit-text-stroke: 1.5px rgba(0, 113, 227, 0.78) !important;
   text-shadow: none !important;
 }
+html.chaos{overflow:hidden!important;scrollbar-width:none}
+html.chaos body{touch-action:none}
+html.chaos .agentic-hud-bar,html.chaos header.nav,html.chaos .audio-activate-pill,html.chaos .reel-speed-toast,html.chaos .skip-link{display:none!important}
 </style>
 </head>
 <body>
@@ -3843,6 +3847,8 @@ html.light [data-build-node].build-wireframe .gradient {
   let elapsedMs = 0;
   let playing = true;
   let speedMultiplier = 1;
+  const CHAOS = document.documentElement.classList.contains('chaos');
+  let doneSent = false;
 
   function spawnLockEffects(rect, color) {
     const cx = rect.left + rect.width * 0.5;
@@ -4137,6 +4143,7 @@ html.light [data-build-node].build-wireframe .gradient {
   // Double-Shift & Keyboard Shortcuts
   let lastShiftTs = 0;
   window.addEventListener('keydown', e => {
+    if (CHAOS) return;
     if (e.key === 'Shift') {
       const now = performance.now();
       if (now - lastShiftTs < 340) {
@@ -4253,6 +4260,7 @@ html.light [data-build-node].build-wireframe .gradient {
     if (window.parent === window || e.source !== window.parent) return;
     const d = e.data || {};
     if (d.type === 'ab-active') setPageActive(!!d.on);
+    if (d.type === 'ab-start') { elapsedMs = 0; playing = true; lastFrameTs = performance.now(); schedule(); }
   });
   document.addEventListener('visibilitychange', () => setPageActive(!document.hidden));
 
@@ -4500,6 +4508,10 @@ html.light [data-build-node].build-wireframe .gradient {
     }
 
     const buildFinished = elapsedMs >= TOTAL_DURATION_MS;
+    if (CHAOS && buildFinished && !doneSent) {
+      doneSent = true;
+      setTimeout(() => { try { window.parent.postMessage({ type: 'ab-done' }, '*'); } catch (_e) {} }, 1500);
+    }
     if (buildFinished && !returnedToTop && !userScrolled) {
       returnedToTop = true;
       setTimeout(() => {
@@ -4653,6 +4665,7 @@ html.light [data-build-node].build-wireframe .gradient {
 
   /* ---- start ---- */
   resetToBlankCanvas();
+  if (CHAOS) { playing = false; speedMultiplier = 1; }
   if (reduceMotion) {
     completeAllImmediately();
   } else {
