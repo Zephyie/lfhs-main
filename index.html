@@ -813,8 +813,8 @@ html.theme-anim #themeBtn i,html.theme-anim #themeBtn2 i{transform:rotate(180deg
 .cm-copy h2{font-size:clamp(1.5rem,2.6vw,2.1rem);font-weight:700;letter-spacing:-.035em;line-height:1.1;margin:.5rem 0 .75rem}
 .cm-copy p{color:var(--text-muted);line-height:1.6;margin:0 0 1.1rem}
 @media (max-width:720px){.cm-campus{grid-template-columns:1fr}}
-.uv-frame{display:block;width:100%;height:calc(100vh - 230px);min-height:520px;border:1px solid var(--border);border-radius:var(--r-lg);background:#000}
-@media (max-width:720px){.uv-frame{height:72vh;min-height:460px}}
+.uv-frame{display:block;width:100%;height:var(--uv-h,calc(100dvh - 130px));min-height:420px;border:1px solid var(--border);border-radius:var(--r-lg);background:#02030a}
+@media (max-width:720px){.uv-frame{border-radius:var(--r-md,14px)}}
 
 /* ---- v19b: hero eyebrow, stats strip, clickable school photo, scroll reveal ---- */
 .hs-eyebrow{display:flex;width:fit-content;align-items:center;gap:8px;margin-bottom:.8rem;padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:var(--card-bg);font-size:.78rem;font-weight:600;color:var(--text-muted)}
@@ -2490,14 +2490,8 @@ body.ab-open .ab-exit{display:inline-flex}
     </section>
 
     <section id="tab-universe" class="tab-content" aria-label="Antigravity Universe">
-      <div class="section-header uv-head">
-        <div>
-          <h2 class="page-title">Antigravity Universe</h2>
-          <p class="page-sub">An interactive astrophysics simulation, built right into the hub. Drag back and release to launch objects.</p>
-        </div>
-        <button class="btn btn-ghost btn-sm" id="uvFullBtn" type="button" aria-label="Full screen" title="Full screen"><i class="fa-solid fa-expand" aria-hidden="true"></i> <span>Full screen</span></button>
-      </div>
-      <iframe id="universeFrame" class="uv-frame" title="Antigravity Universe simulation" data-src="/antigravity.html" loading="lazy" allow="fullscreen" allowfullscreen></iframe>
+      <h2 class="visually-hidden" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Antigravity Universe</h2>
+      <iframe id="universeFrame" class="uv-frame" title="Antigravity Universe simulation" data-src="/antigravity.html" loading="lazy" allow="fullscreen; autoplay" allowfullscreen></iframe>
     </section>
 
     <section id="tab-coding" class="tab-content" aria-label="PictoBlox and ICT">

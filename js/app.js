@@ -3130,8 +3130,18 @@ function initQuiz(){
 }
 
 /* ---- v19: Antigravity Universe tab (loads the simulation only when opened) ---- */
-function initUniverse(){var f=$('universeFrame');if(f&&!f.getAttribute('src'))f.src=f.dataset.src}
 var UV={css:false};
+function initUniverse(){var f=$('universeFrame');if(f&&!f.getAttribute('src'))f.src=f.dataset.src;uvFit();requestAnimationFrame(uvFit)}
+/* The simulation fills the whole tab: measure what is left of the viewport below the frame's top edge */
+function uvFit(){
+  var f=$('universeFrame');if(!f||UV.css||state.tab!=='universe')return;
+  var bn=document.querySelector('.bottom-nav'),res=12;
+  if(bn&&getComputedStyle(bn).display!=='none')res+=bn.offsetHeight;
+  var h=Math.round(window.innerHeight-f.getBoundingClientRect().top-res);
+  f.style.setProperty('--uv-h',Math.max(420,h)+'px');
+}
+window.addEventListener('resize',function(){uvFit()});
+window.addEventListener('orientationchange',function(){setTimeout(uvFit,250)});
 function uvFrame(){return $('universeFrame')}
 function uvIsFull(){var f=uvFrame();return !!f&&(fsEl()===f||f.classList.contains('uv-full'))}
 function uvPushActive(){
@@ -3142,6 +3152,7 @@ function uvSync(){
   var f=uvFrame(),on=uvIsFull(),b=$('uvFullBtn');
   if(b){b.innerHTML='<i class="fa-solid '+(on?'fa-compress':'fa-expand')+'" aria-hidden="true"></i> <span>'+(on?'Exit full screen':'Full screen')+'</span>';b.setAttribute('aria-label',on?'Exit full screen':'Full screen')}
   document.body.classList.toggle('uv-open',UV.css);
+  if(!on)setTimeout(uvFit,60);
   try{if(f&&f.contentWindow)f.contentWindow.postMessage({type:'uv-fs-state',on:on},'*')}catch(e){}
 }
 function setUniverseFull(on){

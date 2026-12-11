@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>🌌 Antigravity Universe — High-Precision Astrophysical Simulation Engine</title>
+<title>Antigravity Universe — High-Precision Astrophysical Simulation Engine</title>
 <meta name="description" content="Explore orbital mechanics, black holes, accretion disks, and N-body gravity in the interactive Antigravity Universe astrophysical simulation engine.">
 <link rel="canonical" href="https://lfhs-site.vercel.app/antigravity.html">
 <meta property="og:title" content="Antigravity Universe — Astrophysical Simulation Engine">
@@ -43,11 +43,13 @@
     --font-mono: 'JetBrains Mono', monospace;
   }
 
+
   * {
     margin: 0;
     padding: 0;
     box-sizing: border-box;
   }
+
 
   body {
     background-color: var(--bg-dark);
@@ -60,6 +62,7 @@
     -webkit-user-select: none;
   }
 
+
   /* Dual High-DPI Canvases */
   #bg-canvas, #sim-canvas {
     position: absolute;
@@ -69,9 +72,13 @@
     height: 100%;
     display: block;
   }
+
   #bg-canvas { z-index: 0; }
+
   #sim-canvas { z-index: 1; cursor: crosshair; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+
   #sim-canvas.panning { cursor: grabbing !important; }
+
 
   /* Glassmorphism Surface Base */
   .glass-panel {
@@ -86,292 +93,21 @@
     pointer-events: auto;
     transition: border-color 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1);
   }
+
   .glass-panel:hover {
     border-color: var(--panel-hover);
     box-shadow: 0 20px 52px rgba(0, 0, 0, 0.75), 0 0 20px rgba(139, 92, 246, 0.18);
   }
 
-  /* ══════════════════════════════════════════════
-     INTRO HERO LANDING PAGE OVERLAY
-     ══════════════════════════════════════════════ */
-  #hero-overlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100vw;
-    height: 100vh;
-    z-index: 1000;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-start;
-    align-items: center;
-    background: radial-gradient(ellipse at 50% 0%, rgba(41, 65, 128, .36) 0%, rgba(8, 12, 30, .72) 38%, rgba(2, 3, 8, .94) 76%), linear-gradient(180deg, rgba(3,5,15,.36), #020308 100%);
-    padding: clamp(68px, 7.5vh, 84px) clamp(16px, 4vw, 32px) 72px;
-    box-sizing: border-box;
-    overscroll-behavior: contain;
-    overflow-y: auto;
-    overflow-x: hidden;
-    transition: opacity 0.75s cubic-bezier(0.16, 1, 0.3, 1), transform 0.75s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.75s;
-  }
   #hero-overlay::-webkit-scrollbar {
     width: 6px;
   }
+
   #hero-overlay::-webkit-scrollbar-thumb {
     background: rgba(168, 85, 247, 0.3);
     border-radius: 3px;
   }
-  #hero-overlay.hidden {
-    opacity: 0;
-    transform: scale(1.05);
-    pointer-events: none;
-    visibility: hidden;
-  }
 
-  /* Cosmic Aurora Ambient Glow */
-  .hero-ambient-glow {
-    position: absolute;
-    top: -20%;
-    left: 20%;
-    width: 60vw;
-    height: 60vw;
-    border-radius: 50%;
-    background: radial-gradient(circle, rgba(139, 92, 246, 0.22) 0%, rgba(59, 130, 246, 0.1) 40%, transparent 70%);
-    filter: blur(90px);
-    pointer-events: none;
-    animation: pulseNebula 12s ease-in-out infinite alternate;
-  }
-  .hero-ambient-glow-2 {
-    position: absolute;
-    bottom: -15%;
-    right: 15%;
-    width: 50vw;
-    height: 50vw;
-    border-radius: 50%;
-    background: radial-gradient(circle, rgba(6, 182, 212, 0.16) 0%, rgba(168, 85, 247, 0.12) 40%, transparent 70%);
-    filter: blur(100px);
-    pointer-events: none;
-    animation: pulseNebula 10s ease-in-out infinite alternate-reverse;
-  }
-  @keyframes pulseNebula {
-    0% { transform: scale(1) translate(0, 0); opacity: 0.7; }
-    50% { transform: scale(1.15) translate(3%, 4%); opacity: 0.95; }
-    100% { transform: scale(0.95) translate(-3%, -2%); opacity: 0.65; }
-  }
-
-  .hero-container {
-    position: relative;
-    z-index: 2;
-    max-width: 1120px;
-    width: 100%;
-    text-align: center;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    margin: 0 auto;
-  }
-
-  /* Smooth Staggered Entrance Animations */
-  @keyframes heroReveal {
-    0% {
-      opacity: 0;
-      transform: translateY(32px) scale(0.97);
-      filter: blur(10px);
-    }
-    100% {
-      opacity: 1;
-      transform: translateY(0) scale(1);
-      filter: blur(0px);
-    }
-  }
-
-  .hero-pill-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 7px 20px;
-    border-radius: 30px;
-    background: rgba(139, 92, 246, 0.15);
-    border: 1px solid rgba(168, 85, 247, 0.4);
-    box-shadow: 0 0 24px rgba(139, 92, 246, 0.25);
-    font-size: 11.5px;
-    font-weight: 700;
-    color: #c084fc;
-    letter-spacing: 0.6px;
-    margin-bottom: 24px;
-    backdrop-filter: blur(14px);
-    animation: heroReveal 0.85s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both;
-  }
-
-  .hero-title {
-    font-family: var(--font-heading);
-    font-size: clamp(38px, 6.3vw, 82px);
-    font-weight: 800;
-    line-height: 1.12;
-    max-width: 950px;
-    letter-spacing: -0.03em;
-    margin-bottom: 24px;
-    color: #f8fafc;
-    text-shadow: 0 10px 40px rgba(139, 92, 246, 0.3);
-    animation: heroReveal 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.22s both;
-  }
-
-  /* Mystical Physics Story Prose */
-  .hero-story-flow {
-    width: min(100%, 850px);
-    margin: 0 auto 34px;
-    text-align: center;
-    position: relative;
-  }
-  .hero-story-flow::before {
-    content: ''; display: block; width: 1px; height: 52px; margin: 0 auto 24px;
-    background: linear-gradient(transparent, rgba(147,197,253,.8), transparent);
-    animation: signalLine 2.8s ease-in-out infinite;
-  }
-  @keyframes signalLine { 0%,100% { opacity:.35; transform:scaleY(.65) } 50% { opacity:1; transform:scaleY(1.15) } }
-  .hero-story-flow .hero-section-subtitle {
-    justify-content: center; margin: 28px 0 12px; color: #d8c4ff;
-    font-size: clamp(17px, 2vw, 21px); letter-spacing: -.025em;
-    animation: storyTextIn .9s cubic-bezier(.2,.75,.2,1) both;
-  }
-  .hero-story-flow .hero-cosmos-story {
-    margin: 0 auto 17px; max-width: 72ch; font-size: clamp(14px, 1.25vw, 16px);
-    line-height: 1.9; color: rgba(226,232,240,.76); text-wrap: pretty;
-    animation: storyTextIn 1s cubic-bezier(.2,.75,.2,1) both;
-  }
-  .hero-story-flow .hero-cosmos-story:nth-of-type(2) { animation-delay: .12s }
-  .hero-story-flow .hero-cosmos-story:nth-of-type(3) { animation-delay: .22s }
-  .hero-story-flow .hero-cosmos-story:nth-of-type(4) { animation-delay: .32s }
-  .hero-story-flow .hero-cosmos-story strong { color:#fff; font-weight:700 }
-  @keyframes storyTextIn { from { opacity:0; transform:translateY(20px); filter:blur(5px) } to { opacity:1; transform:translateY(0); filter:blur(0) } }
-  .hero-title .title-line { display:block; overflow:hidden; padding-bottom:.08em }
-  .hero-title .title-line span {
-    display:inline-block;
-    max-width:100%;
-    background: linear-gradient(135deg, #ffffff 15%, #cbd5e1 45%, #c084fc 80%, #60a5fa 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-    animation:titleLift 1.15s cubic-bezier(.16,1,.3,1) both;
-  }
-  .hero-title .title-line:nth-child(2) span { animation-delay:.16s }
-  @keyframes titleLift { from { opacity:0; transform:translateY(40%) } to { opacity:1; transform:translateY(0) } }
-  .hero-scroll-cue { display:flex; align-items:center; gap:10px; color:rgba(203,213,225,.5); font-size:10px; letter-spacing:.24em; text-transform:uppercase; margin:4px 0 26px; }
-  .hero-scroll-cue::before,.hero-scroll-cue::after { content:''; width:32px; height:1px; background:linear-gradient(90deg,transparent,rgba(148,163,184,.55)); }
-  .hero-scroll-cue::after { transform:scaleX(-1) }
-
-  .hero-section-subtitle {
-    font-family: var(--font-heading);
-    font-size: 17px;
-    font-weight: 700;
-    color: #c084fc;
-    margin-bottom: 12px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    letter-spacing: -0.01em;
-  }
-
-  .hero-cosmos-story {
-    font-size: clamp(14px, 1.35vw, 16px);
-    color: #cbd5e1;
-    line-height: 1.85;
-    max-width: 78ch;
-    font-weight: 400;
-    margin-bottom: 20px;
-  }
-  .hero-cosmos-story:last-child {
-    margin-bottom: 0;
-  }
-  .hero-cosmos-story strong {
-    color: #fff;
-    font-weight: 600;
-  }
-
-  /* Hero CTA Actions */
-  .hero-cta-group {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin-bottom: 42px;
-    animation: heroReveal 1.0s cubic-bezier(0.16, 1, 0.3, 1) 0.5s both;
-  }
-
-  .btn-enter-sim {
-    display: inline-flex;
-    align-items: center;
-    gap: 12px;
-    padding: 17px 46px;
-    font-size: 16px;
-    font-family: var(--font-heading);
-    font-weight: 700;
-    color: #ffffff;
-    border-radius: 18px;
-    background: linear-gradient(135deg, #7c3aed 0%, #3b82f6 50%, #06b6d4 100%);
-    border: 1px solid rgba(255, 255, 255, 0.4);
-    box-shadow: 0 14px 40px rgba(124, 58, 237, 0.5), 0 0 28px rgba(59, 130, 246, 0.35);
-    cursor: pointer;
-    transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-    position: relative;
-    overflow: hidden;
-  }
-  .btn-enter-sim::before {
-    content: '';
-    position: absolute;
-    top: 0; left: -100%;
-    width: 100%; height: 100%;
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
-    transition: left 0.65s ease;
-  }
-  .btn-enter-sim:hover {
-    transform: translateY(-3px) scale(1.03);
-    box-shadow: 0 20px 52px rgba(124, 58, 237, 0.7), 0 0 40px rgba(6, 182, 212, 0.5);
-    border-color: rgba(255, 255, 255, 0.7);
-  }
-  .btn-enter-sim:hover::before {
-    left: 100%;
-  }
-
-  /* Hero Feature Cards Grid */
-  .hero-features-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
-    gap: 16px;
-    width: 100%;
-    animation: heroReveal 1.05s cubic-bezier(0.16, 1, 0.3, 1) 0.62s both;
-  }
-  .hero-feature-card {
-    background: linear-gradient(145deg, rgba(255,255,255,.045), rgba(255,255,255,.012));
-    border: 1px solid rgba(255, 255, 255, 0.075);
-    border-radius: 18px;
-    padding: 22px 20px;
-    text-align: left;
-    backdrop-filter: blur(16px);
-    transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-  }
-  .hero-feature-card:hover {
-    background: rgba(139, 92, 246, 0.09);
-    border-color: rgba(168, 85, 247, 0.35);
-    transform: translateY(-4px);
-    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
-  }
-  .hero-feature-icon {
-    font-size: 24px;
-    margin-bottom: 12px;
-    display: inline-block;
-  }
-  .hero-feature-title {
-    font-family: var(--font-heading);
-    font-size: 14.5px;
-    font-weight: 700;
-    color: #f1f5f9;
-    margin-bottom: 6px;
-    letter-spacing: -0.01em;
-  }
-  .hero-feature-desc {
-    font-size: 12px;
-    color: var(--text-muted);
-    line-height: 1.55;
-  }
 
   /* ══════════════════════════════════════════════
      SIMULATOR HUD & CONTROL PANELS
@@ -382,12 +118,14 @@
     width: 305px;
     padding: 18px 22px;
   }
+
   .hud-brand {
     display: flex;
     align-items: center;
     gap: 12px;
     margin-bottom: 16px;
   }
+
   .brand-icon {
     width: 44px;
     height: 44px;
@@ -400,6 +138,7 @@
     font-size: 22px;
     flex-shrink: 0;
   }
+
   .brand-meta h1,
   .brand-meta h2 {
     font-family: var(--font-heading);
@@ -409,6 +148,7 @@
     color: #fff;
     line-height: 1.2;
   }
+
   .brand-meta span {
     font-size: 10px;
     color: var(--text-muted);
@@ -416,17 +156,20 @@
     letter-spacing: 0.8px;
     text-transform: uppercase;
   }
+
   .metrics-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 8px;
   }
+
   .metric-card {
     background: rgba(255, 255, 255, 0.028);
     border: 1px solid rgba(255, 255, 255, 0.05);
     border-radius: 11px;
     padding: 8px 12px;
   }
+
   .metric-title {
     font-size: 9.5px;
     color: var(--text-muted);
@@ -434,6 +177,7 @@
     text-transform: uppercase;
     letter-spacing: 0.6px;
   }
+
   .metric-value {
     font-family: var(--font-mono);
     font-size: 16.5px;
@@ -444,11 +188,13 @@
     align-items: baseline;
     gap: 2px;
   }
+
   .metric-value small {
     font-size: 10.5px;
     color: var(--text-muted);
     font-weight: 400;
   }
+
 
   #inspector-panel {
     top: 232px;
@@ -458,10 +204,12 @@
     display: none;
     animation: slideIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
   }
+
   @keyframes slideIn {
     from { opacity: 0; transform: translateY(-8px); }
     to { opacity: 1; transform: translateY(0); }
   }
+
   .inspector-header {
     display: flex;
     align-items: center;
@@ -470,6 +218,7 @@
     padding-bottom: 10px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   }
+
   .inspector-title {
     display: flex;
     align-items: center;
@@ -479,6 +228,7 @@
     font-weight: 700;
     color: #fff;
   }
+
   .inspector-tag {
     font-size: 9.5px;
     padding: 2.5px 8px;
@@ -489,6 +239,7 @@
     text-transform: uppercase;
     font-weight: 700;
   }
+
   .mass-editor {
     margin: 0 0 12px;
     padding: 11px 12px 10px;
@@ -496,36 +247,48 @@
     border-radius: 12px;
     background: linear-gradient(135deg, rgba(14, 165, 233, .09), rgba(99, 102, 241, .06));
   }
+
   .mass-editor-head, .mass-editor-foot { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+
   .mass-editor-head { font-size:11px; color:var(--text-main); font-weight:700; margin-bottom:7px; }
+
   #body-mass-unit { color:var(--accent-cyan); font-family:var(--font-mono); }
+
   #body-mass-number { width:100px; min-width:0; padding:6px 7px; border:1px solid rgba(255,255,255,.13); border-radius:7px; background:rgba(2,6,23,.72); color:#fff; font:11px var(--font-mono); }
+
   #body-mass-note { color:var(--text-muted); font-size:9px; text-align:right; }
+
   .mass-editor .custom-slider { width:100%; margin:0 0 8px; }
+
   .inspector-table {
     display: flex;
     flex-direction: column;
     gap: 6.5px;
   }
+
   .inspect-row {
     display: flex;
     justify-content: space-between;
     font-size: 11.5px;
   }
+
   .inspect-key {
     color: var(--text-muted);
   }
+
   .inspect-val {
     font-family: var(--font-mono);
     color: var(--text-main);
     font-weight: 500;
   }
+
   .inspector-actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 8px;
     margin-top: 14px;
   }
+
   .insp-btn {
     padding: 7px 10px;
     font-size: 11.5px;
@@ -542,20 +305,24 @@
     justify-content: center;
     gap: 5px;
   }
+
   .insp-btn:hover {
     background: rgba(255, 255, 255, 0.1);
     color: #fff;
   }
+
   .insp-btn.active {
     background: rgba(139, 92, 246, 0.28);
     border-color: rgba(168, 85, 247, 0.55);
     color: #c084fc;
   }
+
   .insp-btn.danger:hover {
     background: rgba(244, 63, 94, 0.16);
     border-color: rgba(244, 63, 94, 0.45);
     color: var(--accent-rose);
   }
+
 
   #control-panel {
     top: 20px;
@@ -566,13 +333,16 @@
     overflow-y: auto;
     overflow-x: hidden;
   }
+
   #control-panel::-webkit-scrollbar {
     width: 4px;
   }
+
   #control-panel::-webkit-scrollbar-thumb {
     background: rgba(255, 255, 255, 0.14);
     border-radius: 2px;
   }
+
   .section-label {
     font-family: var(--font-heading);
     font-size: 11px;
@@ -585,12 +355,15 @@
     align-items: center;
     justify-content: space-between;
   }
+
   .control-group {
     margin-bottom: 18px;
   }
+
   .control-group:last-child {
     margin-bottom: 0;
   }
+
 
   .slider-item {
     display: flex;
@@ -598,30 +371,36 @@
     gap: 5px;
     margin-bottom: 11px;
   }
+
   .slider-item:last-child {
     margin-bottom: 0;
   }
+
   .slider-meta {
     display: flex;
     justify-content: space-between;
     align-items: center;
     font-size: 11.5px;
   }
+
   .slider-meta .name {
     color: var(--text-main);
     font-weight: 500;
   }
+
   .slider-meta .val {
     font-family: var(--font-mono);
     color: var(--accent-cyan);
     font-weight: 600;
   }
+
   .slider-input-wrap {
     width: 100%;
     box-sizing: border-box;
     display: flex;
     align-items: center;
   }
+
   input[type="range"].custom-slider {
     -webkit-appearance: none;
     appearance: none;
@@ -636,9 +415,11 @@
     cursor: pointer;
     transition: background 0.2s;
   }
+
   input[type="range"].custom-slider:hover {
     background: rgba(255, 255, 255, 0.16);
   }
+
   input[type="range"].custom-slider::-webkit-slider-thumb {
     -webkit-appearance: none;
     appearance: none;
@@ -651,16 +432,19 @@
     border: 2.5px solid var(--accent-violet);
     transition: transform 0.15s ease, box-shadow 0.15s ease;
   }
+
   input[type="range"].custom-slider::-webkit-slider-thumb:hover {
     transform: scale(1.22);
     box-shadow: 0 0 20px rgba(168, 85, 247, 1);
   }
+
 
   .toggle-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 8px;
   }
+
   .toggle-chip {
     display: flex;
     align-items: center;
@@ -672,19 +456,23 @@
     cursor: pointer;
     transition: all 0.16s ease;
   }
+
   .toggle-chip:hover {
     background: rgba(255, 255, 255, 0.065);
     border-color: rgba(255, 255, 255, 0.13);
   }
+
   .toggle-chip.active {
     background: rgba(139, 92, 246, 0.14);
     border-color: rgba(168, 85, 247, 0.4);
   }
+
   .toggle-chip span {
     font-size: 11.2px;
     font-weight: 500;
     color: var(--text-main);
   }
+
   .toggle-switch {
     width: 25px;
     height: 14px;
@@ -693,9 +481,11 @@
     position: relative;
     transition: background 0.2s ease;
   }
+
   .toggle-chip.active .toggle-switch {
     background: var(--accent-violet);
   }
+
   .toggle-switch::after {
     content: '';
     position: absolute;
@@ -707,9 +497,11 @@
     border-radius: 50%;
     transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   }
+
   .toggle-chip.active .toggle-switch::after {
     transform: translateX(11px);
   }
+
 
   #toolbar-panel {
     bottom: 24px;
@@ -723,13 +515,16 @@
     overflow-x: auto;
     z-index: 10;
   }
+
   #toolbar-panel::-webkit-scrollbar {
     height: 4px;
   }
+
   #toolbar-panel::-webkit-scrollbar-thumb {
     background: rgba(255, 255, 255, 0.12);
     border-radius: 2px;
   }
+
   .tool-pill {
     display: inline-flex;
     align-items: center;
@@ -746,21 +541,25 @@
     white-space: nowrap;
     transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
   }
+
   .tool-pill:hover {
     background: rgba(255, 255, 255, 0.08);
     border-color: rgba(255, 255, 255, 0.18);
     color: #fff;
     transform: translateY(-1px);
   }
+
   .tool-pill.active {
     background: linear-gradient(135deg, rgba(139, 92, 246, 0.32), rgba(59, 130, 246, 0.25));
     border-color: rgba(168, 85, 247, 0.55);
     color: #fff;
     box-shadow: 0 0 24px rgba(139, 92, 246, 0.32);
   }
+
   .tool-pill .icon {
     font-size: 14px;
   }
+
   .toolbar-divider {
     width: 1px;
     height: 26px;
@@ -768,24 +567,29 @@
     margin: 0 3px;
     flex-shrink: 0;
   }
+
   .tool-pill.gold {
     background: rgba(245, 158, 11, 0.12);
     border-color: rgba(245, 158, 11, 0.35);
     color: #fbbf24;
   }
+
   .tool-pill.gold:hover {
     background: rgba(245, 158, 11, 0.24);
     border-color: rgba(245, 158, 11, 0.6);
     color: #fef08a;
   }
+
   .tool-pill.danger {
     color: #fda4af;
   }
+
   .tool-pill.danger:hover {
     background: rgba(244, 63, 94, 0.16);
     border-color: rgba(244, 63, 94, 0.45);
     color: var(--accent-rose);
   }
+
 
   #keybinds-wrapper {
     position: fixed;
@@ -793,6 +597,7 @@
     left: 20px;
     z-index: 20;
   }
+
   #keybinds-toggle-btn {
     display: inline-flex;
     align-items: center;
@@ -808,6 +613,7 @@
     border: 1px solid var(--panel-border);
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   }
+
   #keybinds-toggle-btn:hover,
   #keybinds-wrapper:hover #keybinds-toggle-btn,
   #keybinds-wrapper.open #keybinds-toggle-btn {
@@ -816,6 +622,7 @@
     border-color: rgba(168, 85, 247, 0.5);
     box-shadow: 0 0 18px rgba(139, 92, 246, 0.28);
   }
+
   #keybinds-popover {
     position: absolute;
     bottom: calc(100% + 10px);
@@ -828,12 +635,14 @@
     transform-origin: bottom left;
     transition: opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1), transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   }
+
   #keybinds-wrapper:hover #keybinds-popover,
   #keybinds-wrapper.open #keybinds-popover {
     opacity: 1;
     pointer-events: auto;
     transform: translateY(0) scale(1);
   }
+
   .popover-title {
     font-family: var(--font-heading);
     font-size: 11px;
@@ -845,11 +654,13 @@
     padding-bottom: 6px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   }
+
   .popover-grid {
     display: flex;
     flex-direction: column;
     gap: 7px;
   }
+
   .kbd-chip {
     display: flex;
     align-items: center;
@@ -857,6 +668,7 @@
     font-size: 11.5px;
     color: var(--text-muted);
   }
+
   kbd {
     display: inline-block;
     padding: 2.5px 7px;
@@ -868,11 +680,13 @@
     color: #fff;
   }
 
+
   .hud-actions {
     display: flex;
     gap: 6px;
     margin-top: 12px;
   }
+
   .hud-btn {
     flex: 1;
     padding: 6px 10px;
@@ -890,11 +704,13 @@
     justify-content: center;
     gap: 5px;
   }
+
   .hud-btn:hover {
     background: rgba(255, 255, 255, 0.08);
     border-color: rgba(168, 85, 247, 0.4);
     color: #fff;
   }
+
 
   #toast-notif {
     position: fixed;
@@ -915,42 +731,38 @@
     opacity: 0;
     transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
   }
+
   #toast-notif.visible {
     opacity: 1;
     transform: translate(-50%, 0);
   }
 
+
   @media (max-width: 900px) {
-    #hud-panel, #control-panel, #inspector-panel { width: 260px; }
+#hud-panel, #control-panel, #inspector-panel { width: 260px; }
+
     #toolbar-panel { max-width: calc(100vw - 40px); }
   }
 
+
   .glass-panel { transition: border-color .25s ease, box-shadow .25s ease, background .25s ease; }
+
   .glass-panel:hover { border-color: rgba(125, 211, 252, .24); box-shadow: 0 18px 60px rgba(0,0,0,.28), 0 0 28px rgba(56,189,248,.035); }
+
   .tool-pill, .insp-btn, .hud-btn, .toggle-chip { transition: transform .18s ease, background .22s ease, border-color .22s ease, box-shadow .22s ease; }
+
   .tool-pill:hover, .insp-btn:hover, .hud-btn:hover { transform: translateY(-1px); box-shadow: 0 7px 22px rgba(0,0,0,.2); }
+
   .tool-pill:active, .insp-btn:active, .hud-btn:active { transform: translateY(0) scale(.985); }
+
   .custom-slider { accent-color: #67e8f9; }
+
   #inspector-panel { backdrop-filter: blur(24px) saturate(145%); }
+
   @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
+*, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
   }
-  @media (max-width: 600px) {
-    #hero-overlay { padding: 68px 18px 36px; }
-    .hero-pill-badge { font-size: 9px; letter-spacing: .3px; padding: 7px 12px; margin-bottom: 22px; }
-    .hero-title { font-size: clamp(34px, 10vw, 50px); line-height: 1.06; margin-bottom: 18px; }
-    .hero-story-flow { margin-bottom: 22px; }
-    .hero-story-flow::before { height: 30px; margin-bottom: 16px; }
-    .hero-story-flow .hero-section-subtitle { margin-top: 22px; font-size: 16px; }
-    .hero-story-flow .hero-cosmos-story { font-size: 13.5px; line-height: 1.75; margin-bottom: 14px; }
-    .hero-cta-group { margin-bottom: 30px; }
-    .btn-enter-sim { padding: 15px 26px; border-radius: 14px; }
-    .hero-features-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
-    .hero-feature-card { padding: 15px 13px; }
-    .hero-feature-title { font-size: 12px; }
-    .hero-feature-desc { font-size: 11px; }
-    .hero-feature-icon { font-size: 21px; margin-bottom: 8px; }
-  }
+
 
   /* ---- Mobile-friendly layout ---- */
   /* Keep the panels out of the way while the intro is showing. */
@@ -961,44 +773,37 @@
   body:has(#hero-overlay:not(.hidden)) #keybinds-toggle-btn,
   body:has(#hero-overlay:not(.hidden)) .m-ctrl-btn { visibility: hidden !important; }
 
+
   .m-ctrl-btn { display: none; }
 
-  @media (max-width: 600px) {
-    #hero-overlay { background: #03050c !important; }
-    .hero-title {
-      background: none !important; -webkit-background-clip: initial !important; background-clip: initial !important;
-      -webkit-text-fill-color: #f8fafc !important; color: #f8fafc; text-shadow: none !important;
-      font-size: clamp(30px, 9vw, 40px) !important; line-height: 1.12 !important;
-      animation: none !important;
-    }
-    .hero-title .title-line { overflow: visible; padding-bottom: 0; }
-    .hero-title .title-line span {
-      background: none !important; -webkit-background-clip: initial !important; background-clip: initial !important;
-      -webkit-text-fill-color: #f8fafc !important; color: #f8fafc;
-      animation: none !important; transform: none !important; filter: none !important;
-    }
 
-    /* Simulation on phones: one bottom toolbar, controls on demand */
+  @media (max-width: 600px) {
+/* Simulation on phones: one bottom toolbar, controls on demand */
     #hud-panel, #keybinds-toggle-btn, #keybinds-popover { display: none !important; }
+
     #toolbar-panel {
       left: 10px !important; right: 10px !important; bottom: 10px !important;
       transform: none !important; max-width: none !important;
       padding: 6px 8px !important; gap: 6px !important;
       padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px)) !important;
     }
+
     #control-panel {
       display: none !important; top: auto !important; right: 8px !important; left: 8px !important;
       bottom: calc(74px + env(safe-area-inset-bottom, 0px)) !important; width: auto !important;
       max-height: calc(100dvh - 184px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) !important;
       border-radius: 18px !important; padding: 14px 16px !important; z-index: 900;
     }
+
     #control-panel.m-open { display: block !important; }
+
     #inspector-panel {
       top: auto !important; left: 8px !important; right: 8px !important;
       bottom: calc(126px + env(safe-area-inset-bottom, 0px)) !important;
       width: auto !important; max-height: 38vh !important; overflow-y: auto; border-radius: 18px !important;
       z-index: 900;
     }
+
     .m-ctrl-btn {
       display: inline-flex; position: fixed; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom, 0px));
       z-index: 950; align-items: center; gap: 7px; padding: 10px 16px; border-radius: 999px;
@@ -1006,8 +811,10 @@
       font: 600 13px var(--font-ui, system-ui, sans-serif); cursor: pointer;
       box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
     }
+
     .m-ctrl-btn.open { background: #7c3aed; border-color: #a78bfa; color: #fff; top: calc(58px + env(safe-area-inset-top, 0px)); bottom: auto; }
   }
+
 
   /* ---- Full screen button ---- */
   .fs-btn {
@@ -1018,46 +825,189 @@
     color: #e9e3ff; font: 600 13px var(--font-ui, system-ui, sans-serif); cursor: pointer;
     box-shadow: 0 8px 24px rgba(0, 0, 0, .4); transition: background .2s, transform .2s;
   }
+
   .fs-btn:hover { background: rgba(124, 58, 237, .55); }
+
   .fs-btn:active { transform: translateX(-50%) scale(.97); }
+
   .fs-btn svg { width: 15px; height: 15px; flex: none; }
+
   .fs-btn .fs-ico-exit { display: none; }
+
   .fs-btn.on .fs-ico-enter { display: none; }
+
   .fs-btn.on .fs-ico-exit { display: block; }
+
   body:has(#hero-overlay:not(.hidden)) #fs-btn:not(.on) { visibility: hidden; }
+
   body:has(#hero-overlay:not(.hidden)) #fs-btn.on { left: auto; right: 12px; transform: none; }
+
   #toast-notif { top: calc(66px + env(safe-area-inset-top, 0px)); max-width: calc(100vw - 32px); text-align: center; }
+
   body:has(#hero-overlay:not(.hidden)) #toast-notif { top: calc(14px + env(safe-area-inset-top, 0px)); }
+
 
   /* ---- Actions buttons + controls reference ---- */
   .action-grid { display: grid; grid-template-columns: 1fr; gap: 6px; }
+
   .act-btn {
     display: flex; align-items: center; gap: 9px; width: 100%; min-height: 34px; padding: 6px 11px;
     border-radius: 10px; background: rgba(255, 255, 255, 0.035); border: 1px solid rgba(255, 255, 255, 0.08);
     color: #e9e3ff; font: 600 12px var(--font-ui, system-ui, sans-serif); text-align: left; cursor: pointer;
     transition: background .16s ease, border-color .16s ease, transform .16s ease;
   }
+
   .act-btn:hover { background: rgba(255, 255, 255, 0.085); }
+
   .act-btn:active { transform: scale(.98); }
+
   .act-btn.on { background: rgba(124, 58, 237, .34); border-color: #a78bfa; }
+
   .act-ico { flex: none; width: 18px; text-align: center; font-size: 13px; }
+
   .act-txt { flex: 1; line-height: 1.2; }
+
   .act-btn kbd { margin-left: auto; flex: none; }
+
   .gesture-list { display: flex; flex-direction: column; gap: 7px; }
+
   .gest-touch { display: none; }
+
   @media (hover: none), (pointer: coarse) {
-    .act-btn kbd { display: none; }
+.act-btn kbd { display: none; }
+
     .gest-pc { display: none; }
+
     .gest-touch { display: flex; }
   }
+
   @media (min-width: 601px) {
-    #control-panel { max-height: calc(100vh - 150px); }
+#control-panel { max-height: calc(100vh - 150px); }
   }
+
   @media (max-width: 600px) {
-    .action-grid { grid-template-columns: 1fr 1fr; }
+.action-grid { grid-template-columns: 1fr 1fr; }
+
     .act-btn { min-height: 42px; }
+
     body:has(#control-panel.m-open) #inspector-panel { display: none !important; }
   }
+  /* ═══ Icons ═══ */
+  .ic { width: 1.15em; height: 1.15em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; vertical-align: -.2em; }
+  .brand-icon { font-size: 0; }
+  .brand-icon .ic { width: 24px; height: 24px; color: #fff; }
+  .hud-btn .ic, .insp-btn .ic { width: 14px; height: 14px; }
+  .hud-btn span, .insp-btn span, #btn-pause-toggle { display: inline-flex; align-items: center; gap: 6px; }
+  .tool-pill .icon { display: inline-flex; font-size: 0; }
+  .tool-pill .icon .ic { width: 16px; height: 16px; }
+  .tool-pill[data-type="star"] .icon { color: #fbbf24; }
+  .tool-pill[data-type="planet"] .icon { color: #60a5fa; }
+  .tool-pill[data-type="giant"] .icon { color: #fb923c; }
+  .tool-pill[data-type="blackhole"] .icon { color: #c4b5fd; }
+  .tool-pill[data-type="pulsar"] .icon { color: #22d3ee; }
+  .tool-pill[data-type="comet"] .icon { color: #bae6fd; }
+  .tool-pill.gold .icon { color: #fbbf24; }
+  .tool-pill.danger .icon { color: #fda4af; }
+  .act-ico { font-size: 0; display: inline-flex; justify-content: center; }
+  .act-ico .ic { width: 16px; height: 16px; }
+  #keybinds-toggle-btn .icon { display: inline-flex; font-size: 0; }
+  #keybinds-toggle-btn .icon .ic { width: 16px; height: 16px; }
+  .m-ctrl-btn .ic { width: 16px; height: 16px; }
+
+  /* ═══ Full screen button: small round icon ═══ */
+  .fs-btn { padding: 0; width: 40px; height: 40px; justify-content: center; gap: 0; border-color: rgba(255, 255, 255, .14); background: rgba(10, 12, 30, .7); color: #dbe4ff; }
+  .fs-btn:hover { background: rgba(99, 102, 241, .5); }
+  .fs-btn svg { width: 18px; height: 18px; }
+  .fs-btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  /* ═══ Start screen ═══ */
+  #hero-overlay {
+    position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center;
+    overflow-x: hidden; overflow-y: auto; color: #f8fafc;
+    background: radial-gradient(120% 90% at 50% 108%, #131c4d 0%, #070a1e 46%, #02030a 100%);
+    transition: opacity .7s ease, visibility 0s;
+  }
+  #hero-overlay.hidden { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .7s ease, visibility 0s .7s; }
+  #uh-stars { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .uh-glow { position: absolute; inset: -20%; pointer-events: none;
+    background: radial-gradient(38% 34% at 50% 40%, rgba(99, 102, 241, .3), transparent 70%), radial-gradient(28% 26% at 80% 74%, rgba(34, 211, 238, .14), transparent 70%), radial-gradient(26% 24% at 16% 80%, rgba(217, 70, 239, .1), transparent 70%);
+    animation: uhDrift 20s ease-in-out infinite alternate; }
+  @keyframes uhDrift { to { transform: translate3d(2%, -2%, 0) scale(1.06); } }
+  .uh-main { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 28px 22px; margin: auto; max-width: 660px; width: 100%;
+    transition: transform .9s cubic-bezier(.5, 0, .2, 1), opacity .6s ease; }
+  .uh-emblem { width: clamp(110px, 20vh, 230px); height: auto; margin-bottom: clamp(6px, 2vh, 20px); filter: drop-shadow(0 0 38px rgba(99, 102, 241, .5)); overflow: visible; }
+  .uh-ring { fill: none; stroke: rgba(148, 163, 184, .28); stroke-width: 1; }
+  .uh-eyebrow { font: 600 12px/1 var(--font-ui); letter-spacing: .26em; text-transform: uppercase; color: #7dd3fc; margin: 0 0 16px; }
+  .uh-title { font: 600 clamp(38px, min(8vw, 9vh), 78px)/1.02 var(--font-heading); letter-spacing: -.035em; color: #f8fafc; margin: 0 0 16px; }
+  .uh-title span { background: linear-gradient(100deg, #7dd3fc, #a78bfa 55%, #f0abfc); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .uh-sub { font-size: clamp(15px, 2.2vw, 19px); line-height: 1.55; color: #aab6cf; max-width: 28ch; margin: 0 0 clamp(24px, 5vh, 38px); }
+  .uh-in { opacity: 0; animation: uhIn .9s cubic-bezier(.2, .8, .2, 1) var(--d, 0s) forwards; }
+  @keyframes uhIn { from { opacity: 0; transform: translateY(14px); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+
+  @property --uha { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+  .uh-enter { position: relative; display: inline-flex; align-items: center; gap: 18px; height: 64px; padding: 0 10px 0 30px; border: 0; border-radius: 999px; cursor: pointer; color: #f8fafc;
+    font: 600 17px var(--font-ui); letter-spacing: .005em; -webkit-tap-highlight-color: transparent;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .11), rgba(255, 255, 255, .03));
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, .08) inset, 0 18px 50px -14px rgba(99, 102, 241, .65), 0 0 64px -12px rgba(34, 211, 238, .35);
+    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+    transition: transform .35s cubic-bezier(.2, .8, .2, 1), box-shadow .35s ease; }
+  .uh-enter::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none;
+    background: conic-gradient(from var(--uha), rgba(125, 211, 252, 0) 0%, rgba(125, 211, 252, .95) 18%, rgba(167, 139, 250, .95) 34%, rgba(240, 171, 252, 0) 52%, rgba(125, 211, 252, 0) 100%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+    animation: uhSpin 4.5s linear infinite; }
+  .uh-enter::after { content: ""; position: absolute; inset: -7px; border-radius: inherit; border: 1px solid rgba(125, 211, 252, .3); pointer-events: none; animation: uhHalo 2.8s ease-out infinite; }
+  @keyframes uhSpin { to { --uha: 360deg; } }
+  @keyframes uhHalo { 0% { transform: scale(.96); opacity: .8; } 100% { transform: scale(1.14, 1.5); opacity: 0; } }
+  .uh-enter-arrow { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(135deg, #e0f2fe, #c4b5fd); color: #0b1030;
+    box-shadow: 0 6px 20px rgba(125, 211, 252, .4); transition: transform .35s cubic-bezier(.2, .8, .2, 1); }
+  .uh-enter-arrow .ic { width: 20px; height: 20px; stroke-width: 2.2; }
+  .uh-enter:hover { transform: translateY(-2px) scale(1.03); box-shadow: 0 0 0 1px rgba(255, 255, 255, .14) inset, 0 24px 64px -12px rgba(99, 102, 241, .85), 0 0 80px -8px rgba(34, 211, 238, .5); }
+  .uh-enter:hover .uh-enter-arrow { transform: translateX(3px) scale(1.07); }
+  .uh-enter:active { transform: scale(.97); }
+  .uh-enter:focus-visible, .uh-link:focus-visible, .uh-x:focus-visible { outline: 2px solid #7dd3fc; outline-offset: 4px; }
+
+  .uh-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: clamp(18px, 4.5vh, 34px) 0 0; padding: 0; list-style: none; }
+  .uh-chips li { display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 999px; background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .08); color: #c7d2e8; font: 500 13px var(--font-ui); }
+  .uh-chips .ic { color: #7dd3fc; width: 16px; height: 16px; }
+  .uh-link { display: inline-flex; align-items: center; gap: 7px; margin-top: clamp(10px, 3vh, 22px); padding: 8px 12px; background: none; border: 0; border-radius: 10px; color: #8a97b3; font: 500 13px var(--font-ui); cursor: pointer; transition: color .2s; }
+  .uh-link:hover { color: #fff; }
+  .uh-link .ic { width: 15px; height: 15px; }
+
+  .uh-flash { position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: 0; background: radial-gradient(circle at 50% 50%, #fff 0%, rgba(186, 230, 253, .9) 22%, rgba(99, 102, 241, .5) 55%, transparent 80%); transition: opacity .35s ease; }
+  #hero-overlay.warping .uh-main { transform: scale(1.35); opacity: 0; }
+  #hero-overlay.flash .uh-flash { opacity: 1; }
+
+  .uh-sheet { position: absolute; inset: 0; z-index: 4; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(2, 3, 10, .62); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); animation: uhFade .25s ease; }
+  .uh-sheet[hidden] { display: none; }
+  @keyframes uhFade { from { opacity: 0; } }
+  .uh-card { width: 100%; max-width: 440px; max-height: 100%; overflow-y: auto; padding: 22px; border-radius: 24px; background: rgba(14, 18, 42, .94); border: 1px solid rgba(255, 255, 255, .1); box-shadow: 0 30px 80px rgba(0, 0, 0, .6); animation: uhPop .35s cubic-bezier(.2, .8, .2, 1); }
+  @keyframes uhPop { from { opacity: 0; transform: translateY(14px) scale(.97); } }
+  .uh-card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .uh-card-head h2 { font: 600 20px var(--font-heading); letter-spacing: -.01em; margin: 0; }
+  .uh-x { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .07); color: #dbe4ff; cursor: pointer; }
+  .uh-x:hover { background: rgba(255, 255, 255, .14); }
+  .uh-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+  .uh-steps li { display: flex; gap: 14px; align-items: flex-start; }
+  .uh-steps .ic { width: 22px; height: 22px; margin-top: 2px; color: #7dd3fc; }
+  .uh-steps b { display: block; font: 600 14.5px var(--font-ui); margin-bottom: 2px; }
+  .uh-steps span { display: block; font: 400 13.5px/1.5 var(--font-ui); color: #aab6cf; }
+  .uh-note { margin: 18px 0 0; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, .08); font: 400 12px/1.6 var(--font-ui); color: #8a97b3; }
+
+
+  .tool-pill { padding: 8px 12px; }
+  #toolbar-panel { gap: 5px; }
+  @media (min-width: 601px) and (max-width: 1439px) { .tool-pill.pre .lbl { display: none; } .tool-pill.pre { padding: 8px 11px; } }
+  @media (max-width: 600px) {
+    .uh-main { padding: 20px 18px; }
+    .uh-enter { height: 60px; font-size: 16px; padding-left: 26px; }
+    .uh-chips { margin-top: 26px; }
+  }
+  @media (max-height: 560px) { .uh-emblem { display: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    .uh-in { opacity: 1; animation: none; }
+    .uh-glow, .uh-enter::before, .uh-enter::after { animation: none; }
+  }
+
 </style>
 </head>
 <body>
@@ -1066,78 +1016,89 @@
 <canvas id="bg-canvas"></canvas>
 <canvas id="sim-canvas"></canvas>
 
-<!-- ══════════════════════════════════════════════
-     INTRO HERO LANDING PAGE OVERLAY
-     ══════════════════════════════════════════════ -->
-<div id="hero-overlay" role="dialog" aria-modal="true" aria-label="Antigravity Universe Mission Briefing">
-  <div class="hero-ambient-glow"></div>
-  <div class="hero-ambient-glow-2"></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<symbol id="i-logo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.4"/><ellipse cx="12" cy="12" rx="10.4" ry="4.1" transform="rotate(-28 12 12)"/><circle cx="19.1" cy="7.7" r="1.3" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/></symbol>
+<symbol id="i-planet" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M7.6 7.4c1.6 1.9 1.4 5.2-.6 7.6"/></symbol>
+<symbol id="i-giant" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5.4"/><ellipse cx="12" cy="12" rx="10.4" ry="3.5" transform="rotate(-20 12 12)"/></symbol>
+<symbol id="i-blackhole" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.3" fill="currentColor"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(-18 12 12)"/></symbol>
+<symbol id="i-pulsar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.4" fill="currentColor"/><path d="M12 1.8v6.2M12 16v6.2M6.6 7.3a7.6 7.6 0 0 0 0 9.4M17.4 7.3a7.6 7.6 0 0 1 0 9.4"/></symbol>
+<symbol id="i-comet" viewBox="0 0 24 24"><circle cx="16.5" cy="15.5" r="3.4"/><path d="M14 13L4 3.5M12.6 16.6L3.4 11.4M16 12.2L10.6 3.6"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4L7 7M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"/></symbol>
+<symbol id="i-binary" viewBox="0 0 24 24"><circle cx="8.6" cy="12" r="3.3"/><circle cx="16.6" cy="12" r="2"/><ellipse cx="12" cy="12" rx="10.2" ry="6.6"/></symbol>
+<symbol id="i-accretion" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><path d="M15.4 12A3.4 3.4 0 0 0 12 8.6M8.6 12a3.4 3.4 0 0 0 3.4 3.4M19 12a7 7 0 0 0-7-7M5 12a7 7 0 0 0 7 7"/></symbol>
+<symbol id="i-merger" viewBox="0 0 24 24"><circle cx="9" cy="12" r="4.6"/><circle cx="15" cy="12" r="4.6"/></symbol>
+<symbol id="i-threebody" viewBox="0 0 24 24"><circle cx="12" cy="5.4" r="2.3"/><circle cx="5.4" cy="17" r="2.3"/><circle cx="18.6" cy="17" r="2.3"/><path d="M10.7 7.6L7 14.6M13.3 7.6L17 14.6M8.2 17h7.6" stroke-dasharray="2 2.6"/></symbol>
+<symbol id="i-bang" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5M4.9 4.9l3.2 3.2M15.9 15.9l3.2 3.2M19.1 4.9l-3.2 3.2M8.1 15.9l-3.2 3.2"/></symbol>
+<symbol id="i-clear" viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l.9 13h9.2l.9-13M10 11v5M14 11v5"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 5v14M15.5 5v14" stroke-width="2.6"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></symbol>
+<symbol id="i-reverse" viewBox="0 0 24 24"><path d="M8 20V5M8 5L4.6 8.4M8 5l3.4 3.4M16 4v15M16 19l-3.4-3.4M16 19l3.4-3.4"/></symbol>
+<symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.4"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><path d="M12 2.6v3.2M12 18.2v3.2M2.6 12h3.2M18.2 12h3.2"/></symbol>
+<symbol id="i-target-off" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.4"/><path d="M12 2.6v3.2M12 18.2v3.2M2.6 12h3.2M18.2 12h3.2M4.5 4.5l15 15"/></symbol>
+<symbol id="i-center" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-zoomin" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.6"/><path d="M20 20l-4.3-4.3M11 8v6M8 11h6"/></symbol>
+<symbol id="i-zoomout" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.6"/><path d="M20 20l-4.3-4.3M8 11h6"/></symbol>
+<symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2.5L4.8 13.4h6.3L10.3 21.5l8.4-11.2h-6.4z"/></symbol>
+<symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.6a7.6 7.6 0 0 1 0 10.8"/></symbol>
+<symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6.2C10.4 5 8 4.4 4.5 4.4v14c3.5 0 5.9.6 7.5 1.8 1.6-1.2 4-1.8 7.5-1.8v-14c-3.5 0-5.9.6-7.5 1.8zM12 6.2v14"/></symbol>
+<symbol id="i-keys" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.6"/><path d="M6.6 10h.01M10.2 10h.01M13.8 10h.01M17.4 10h.01M7.5 14h9"/></symbol>
+<symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+<symbol id="i-compress" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></symbol>
+<symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h8.5M17.5 7H20M4 17h2.5M11.5 17H20"/><circle cx="15" cy="7" r="2.4"/><circle cx="9" cy="17" r="2.4"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.4M12 7.6h.01"/></symbol>
+<symbol id="i-atom" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><ellipse cx="12" cy="12" rx="10" ry="4"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(120 12 12)"/></symbol>
+<symbol id="i-launch" viewBox="0 0 24 24"><circle cx="6.8" cy="17.2" r="2.6"/><path d="M8.7 15.3L19 5M19 5h-6M19 5v6"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></symbol>
+</defs></svg>
 
-  <div class="hero-container">
-    <div class="hero-pill-badge">
-      <span>⚡ Next-Generation Astrophysical N-Body Simulation Engine</span>
-    </div>
-
-    <h1 class="hero-title">
-      <span class="title-line"><span>A Universe In Motion.</span></span>
-      <span class="title-line"><span>Explore The Forces That Shape It.</span></span>
-    </h1>
-
-    <div class="hero-story-flow">
-      <h2 class="hero-section-subtitle"><span>🌌</span><span>Explore The Universe. Follow Your Curiosity.</span></h2>
-      <p class="hero-cosmos-story">
-        Every point of light in the night sky tells a story. Stars are born inside vast clouds of gas, planets gather from the material left behind, and galaxies evolve over billions of years. Gravity quietly shapes all of it: guiding worlds into orbit, drawing matter toward stars, and bending the paths of light around the most extreme objects in nature. The universe is not a static picture hanging above us. It is a living system in motion, full of collisions, elegant patterns, sudden transformations, and unanswered questions.
-      </p>
-      <p class="hero-cosmos-story">
-        <strong>Antigravity Universe</strong> is an interactive space laboratory built to make those ideas feel tangible. Instead of only reading about celestial mechanics, you can place objects into a simulated cosmos, change their properties, watch their paths evolve, and discover how a small change in speed or mass can transform an entire system. Start with a quiet planetary arrangement, experiment with multiple stars, or bring a black hole into the scene and observe the powerful pull of its gravity.
-      </p>
-      <h2 class="hero-section-subtitle"><span>🔭</span><span>Less Guessing. More Discovering.</span></h2>
-      <p class="hero-cosmos-story">
-        The controls are designed to let you experiment at your own pace. Adjust the strength of gravity and the passage of simulation time. Pause the system to inspect a moment, enable trails to follow a body's journey, and use the camera to explore a scene from a wider view or a closer perspective. Create planets, stars, comets, pulsars, and black holes, then compare how their different masses and starting velocities shape the result. There is no single correct way to explore: each experiment is an invitation to ask a better question.
-      </p>
-      <p class="hero-cosmos-story">
-        A simulation is a model, not a perfect substitute for the real universe. The engine uses simplified numerical mechanics and visual effects to make complex behaviour easier to explore; its dramatic colours and luminous disks are artistic representations, not scientific measurements. Use it to build intuition, test ideas, and see why stable orbits, close encounters, and gravitational capture depend on more than just where an object begins.
-      </p>
-      <h2 class="hero-section-subtitle"><span>🕳️</span><span>Inside The Gravity Well</span></h2>
-      <p class="hero-cosmos-story">
-        A black hole is not a cosmic cannon. Its gravity attracts matter; it does not randomly throw nearby objects outward. Matter with enough sideways motion may orbit for a long time, while matter that loses orbital energy can spiral inward. When an object crosses the simulation's capture boundary, it is consumed rather than bounced back into space. The bright accretion disk around a black hole represents heated material outside the dark event horizon, while any jets shown by the simulator are separate visual phenomena and are not the hole itself ejecting swallowed objects.
-      </p>
-      <p class="hero-cosmos-story">
-        Think of this observatory as a place to learn by doing. Set up a system, observe its motion, change one variable, and compare what happens next. Follow the trails. Try an unstable orbit. Build a system of your own. When you are ready, enter the simulation and begin exploring the forces that shape the cosmos. Your next discovery starts with one small experiment.
-      </p>
-    </div>
-    <div class="hero-scroll-cue">A living universe, ready to explore</div>
-
-    <!-- Primary Call To Action (Enter Simulation) -->
-    <div class="hero-cta-group">
-      <button class="btn-enter-sim" id="btn-hero-enter">
-        <span>Enter The Universe</span>
-        <span style="font-size:18px;">➔</span>
-      </button>
-    </div>
-
-    <!-- Core Engine Capabilities (All Headings Capitalized) -->
-    <div class="hero-features-grid">
-      <div class="hero-feature-card">
-        <div class="hero-feature-icon">⚛️</div>
-        <div class="hero-feature-title">Orbital Motion & Gravity</div>
-        <div class="hero-feature-desc">Change mass, gravity, and velocity to explore stable orbits, close encounters, and the delicate balance that keeps a planetary system together.</div>
-      </div>
-      <div class="hero-feature-card">
-        <div class="hero-feature-icon">🕳️</div>
-        <div class="hero-feature-title">Black Holes & Accretion</div>
-        <div class="hero-feature-desc">Watch matter orbit a dark event horizon, follow the luminous accretion disk, and see objects disappear when they cross the capture boundary.</div>
-      </div>
-      <div class="hero-feature-card">
-        <div class="hero-feature-icon">🌍</div>
-        <div class="hero-feature-title">Worlds With Character</div>
-        <div class="hero-feature-desc">Explore colourful planets, gas giants, comets, stars, rings, and atmospheric-inspired lighting across a living digital cosmos.</div>
-      </div>
-      <div class="hero-feature-card">
-        <div class="hero-feature-icon">🎯</div>
-        <div class="hero-feature-title">Build Your Own System</div>
-        <div class="hero-feature-desc">Place celestial bodies, adjust their starting motion, and experiment with how a small change can reshape the paths of an entire system.</div>
-      </div>
+<!-- Start screen -->
+<div id="hero-overlay" role="dialog" aria-modal="true" aria-labelledby="uh-title">
+  <canvas id="uh-stars" aria-hidden="true"></canvas>
+  <div class="uh-glow" aria-hidden="true"></div>
+  <main class="uh-main">
+    <svg class="uh-emblem" viewBox="0 0 240 240" aria-hidden="true">
+      <defs>
+        <radialGradient id="uhCore" cx="38%" cy="34%" r="72%"><stop offset="0" stop-color="#f0f9ff"/><stop offset=".5" stop-color="#7dd3fc"/><stop offset="1" stop-color="#4338ca"/></radialGradient>
+        <radialGradient id="uhHalo"><stop offset="0" stop-color="#7dd3fc" stop-opacity=".45"/><stop offset="1" stop-color="#7dd3fc" stop-opacity="0"/></radialGradient>
+        <path id="uhP1" d="M24 120a96 36 0 1 0 192 0a96 36 0 1 0-192 0"/>
+        <path id="uhP2" d="M46 120a74 28 0 1 0 148 0a74 28 0 1 0-148 0"/>
+        <path id="uhP3" d="M68 120a52 20 0 1 0 104 0a52 20 0 1 0-104 0"/>
+      </defs>
+      <circle cx="120" cy="120" r="58" fill="url(#uhHalo)"/>
+      <g transform="rotate(-22 120 120)"><use href="#uhP1" class="uh-ring"/><circle r="5.5" fill="#7dd3fc"><animateMotion dur="16s" repeatCount="indefinite"><mpath href="#uhP1"/></animateMotion></circle></g>
+      <g transform="rotate(34 120 120)"><use href="#uhP2" class="uh-ring"/><circle r="4.4" fill="#c4b5fd"><animateMotion dur="11s" repeatCount="indefinite"><mpath href="#uhP2"/></animateMotion></circle></g>
+      <g transform="rotate(100 120 120)"><use href="#uhP3" class="uh-ring"/><circle r="3.6" fill="#f0abfc"><animateMotion dur="7s" repeatCount="indefinite"><mpath href="#uhP3"/></animateMotion></circle></g>
+      <circle cx="120" cy="120" r="15" fill="url(#uhCore)"/>
+    </svg>
+    <p class="uh-eyebrow uh-in" style="--d:.05s">Interactive gravity lab</p>
+    <h1 class="uh-title uh-in" id="uh-title" style="--d:.15s">Antigravity <span>Universe</span></h1>
+    <p class="uh-sub uh-in" style="--d:.25s">Drag back, let go, and watch gravity write the orbit.</p>
+    <button type="button" class="uh-enter uh-in" id="btn-hero-enter" style="--d:.38s">
+      <span class="uh-enter-label">Enter the Universe</span>
+      <span class="uh-enter-arrow"><svg class="ic" aria-hidden="true"><use href="#i-arrow"/></svg></span>
+    </button>
+    <ul class="uh-chips uh-in" style="--d:.5s">
+      <li><svg class="ic" aria-hidden="true"><use href="#i-atom"/></svg>Orbits</li>
+      <li><svg class="ic" aria-hidden="true"><use href="#i-blackhole"/></svg>Black holes</li>
+      <li><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Build your own</li>
+    </ul>
+    <button type="button" class="uh-link uh-in" id="uh-how" style="--d:.6s"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg>How it works</button>
+  </main>
+  <div class="uh-flash" aria-hidden="true"></div>
+  <div class="uh-sheet" id="uh-sheet" hidden role="dialog" aria-modal="true" aria-labelledby="uh-sheet-t">
+    <div class="uh-card">
+      <div class="uh-card-head"><h2 id="uh-sheet-t">How it works</h2><button type="button" class="uh-x" id="uh-sheet-x" aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+      <ul class="uh-steps">
+        <li><svg class="ic" aria-hidden="true"><use href="#i-launch"/></svg><div><b>Launch</b><span>Pick a body, then drag back and release to slingshot it into orbit.</span></div></li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-atom"/></svg><div><b>Experiment</b><span>Tune gravity, time and mass. Pause to look closely, and switch on trails to follow each path.</span></div></li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-target"/></svg><div><b>Inspect</b><span>Tap a body to see its mass, speed and orbit. Double-tap to follow it.</span></div></li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-blackhole"/></svg><div><b>Go deeper</b><span>Try the presets: solar system, binary stars, black-hole accretion and the three-body problem.</span></div></li>
+      </ul>
+      <p class="uh-note">This is a simplified model, not the real universe. Gravity only attracts: a black hole does not fling matter outward. Matter with enough sideways speed can orbit for a long time, while matter that loses orbital energy can spiral in.</p>
     </div>
   </div>
 </div>
@@ -1150,7 +1111,7 @@
      ══════════════════════════════════════════════ -->
 <div id="hud-panel" class="glass-panel">
   <div class="hud-brand">
-    <div class="brand-icon">🌌</div>
+    <div class="brand-icon"><svg class="ic" aria-hidden="true"><use href="#i-logo"/></svg></div>
     <div class="brand-meta">
       <h2>Antigravity Universe</h2>
       <span>Astrophysical Engine</span>
@@ -1175,11 +1136,11 @@
     </div>
   </div>
   <div class="hud-actions">
-    <button class="hud-btn" id="btn-show-briefing" title="Open Hero Introduction & Mission Briefing">
-      <span>📖 Mission Briefing</span>
+    <button class="hud-btn" id="btn-show-briefing" title="Open the start screen">
+      <span><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg> How it works</span>
     </button>
     <button class="hud-btn" id="btn-toggle-sound" title="Toggle Synthesizer Sound Effects">
-      <span id="sound-icon">🔊 Sound: On</span>
+      <span id="sound-icon"><svg class="ic" aria-hidden="true"><use href="#i-sound"/></svg> Sound: On</span>
     </button>
   </div>
 </div>
@@ -1223,10 +1184,10 @@
   <p id="insp-orbit-note" style="font-size:.68rem;line-height:1.4;color:var(--text-muted);margin:6px 2px 0">Approximate two-body Keplerian values; additional bodies and gravitational softening can affect them.</p>
   <div class="inspector-actions">
     <button class="insp-btn" id="btn-follow-toggle">
-      <span>🎯 Follow Target</span>
+      <span><svg class="ic" aria-hidden="true"><use href="#i-target"/></svg> Follow Target</span>
     </button>
     <button class="insp-btn danger" id="btn-delete-body">
-      <span>✕ Vaporize</span>
+      <span><svg class="ic" aria-hidden="true"><use href="#i-bolt"/></svg> Vaporize</span>
     </button>
   </div>
 </div>
@@ -1235,7 +1196,7 @@
 <div id="control-panel" class="glass-panel">
   <div class="section-label">
     <span>Cosmological Physics Engine</span>
-    <button id="btn-pause-toggle" style="background:none;border:none;color:var(--accent-cyan);cursor:pointer;font-size:12px;font-weight:600;">⏸ Pause</button>
+    <button id="btn-pause-toggle" style="background:none;border:none;color:var(--accent-cyan);cursor:pointer;font-size:12px;font-weight:600;"><svg class="ic" aria-hidden="true"><use href="#i-pause"/></svg> Pause</button>
   </div>
 
   <div class="control-group">
@@ -1276,12 +1237,12 @@
 
   <div class="control-group">
     <div class="action-grid">
-      <button type="button" class="act-btn" id="act-pause"><span class="act-ico">⏸</span><span class="act-txt">Pause</span><kbd>Space</kbd></button>
-      <button type="button" class="act-btn" id="act-gravity"><span class="act-ico">⇅</span><span class="act-txt">Reverse Gravity</span><kbd>R</kbd></button>
-      <button type="button" class="act-btn" id="act-unfollow"><span class="act-ico">⌖</span><span class="act-txt">Release Target</span><kbd>Esc</kbd></button>
-      <button type="button" class="act-btn" id="act-center"><span class="act-ico">◎</span><span class="act-txt">Center View</span></button>
-      <button type="button" class="act-btn" id="act-zoomin"><span class="act-ico">＋</span><span class="act-txt">Zoom In</span></button>
-      <button type="button" class="act-btn" id="act-zoomout"><span class="act-ico">－</span><span class="act-txt">Zoom Out</span></button>
+      <button type="button" class="act-btn" id="act-pause"><span class="act-ico"><svg class="ic" aria-hidden="true"><use href="#i-pause"/></svg></span><span class="act-txt">Pause</span><kbd>Space</kbd></button>
+      <button type="button" class="act-btn" id="act-gravity"><span class="act-ico"><svg class="ic" aria-hidden="true"><use href="#i-reverse"/></svg></span><span class="act-txt">Reverse Gravity</span><kbd>R</kbd></button>
+      <button type="button" class="act-btn" id="act-unfollow"><span class="act-ico"><svg class="ic" aria-hidden="true"><use href="#i-target-off"/></svg></span><span class="act-txt">Release Target</span><kbd>Esc</kbd></button>
+      <button type="button" class="act-btn" id="act-center"><span class="act-ico"><svg class="ic" aria-hidden="true"><use href="#i-center"/></svg></span><span class="act-txt">Center View</span></button>
+      <button type="button" class="act-btn" id="act-zoomin"><span class="act-ico"><svg class="ic" aria-hidden="true"><use href="#i-zoomin"/></svg></span><span class="act-txt">Zoom In</span></button>
+      <button type="button" class="act-btn" id="act-zoomout"><span class="act-ico"><svg class="ic" aria-hidden="true"><use href="#i-zoomout"/></svg></span><span class="act-txt">Zoom Out</span></button>
     </div>
   </div>
 
@@ -1345,57 +1306,50 @@
 <!-- Bottom Center: Creation Deck & Scenarios -->
 <div id="toolbar-panel" class="glass-panel">
   <button class="tool-pill active" data-type="star">
-    <span class="icon">✦</span> Star
+    <span class="icon"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg></span> Star
   </button>
   <button class="tool-pill" data-type="planet">
-    <span class="icon">⬤</span> Planet
+    <span class="icon"><svg class="ic" aria-hidden="true"><use href="#i-planet"/></svg></span> Planet
   </button>
   <button class="tool-pill" data-type="giant">
-    <span class="icon">◉</span> Gas Giant
+    <span class="icon"><svg class="ic" aria-hidden="true"><use href="#i-giant"/></svg></span> Gas Giant
   </button>
   <button class="tool-pill" data-type="blackhole">
-    <span class="icon">⏺</span> Black Hole
+    <span class="icon"><svg class="ic" aria-hidden="true"><use href="#i-blackhole"/></svg></span> Black Hole
   </button>
   <button class="tool-pill" data-type="pulsar">
-    <span class="icon">✴</span> Pulsar
+    <span class="icon"><svg class="ic" aria-hidden="true"><use href="#i-pulsar"/></svg></span> Pulsar
   </button>
   <button class="tool-pill" data-type="comet">
-    <span class="icon">☄</span> Comet
+    <span class="icon"><svg class="ic" aria-hidden="true"><use href="#i-comet"/></svg></span> Comet
   </button>
 
   <div class="toolbar-divider"></div>
 
   <!-- Astronomical Scenarios -->
-  <button class="tool-pill gold" id="btn-solar-preset">
-    <span class="icon">☀</span> Solar System
-  </button>
-  <button class="tool-pill" id="btn-binary-preset">
-    <span class="icon">🌀</span> Binary Stars
-  </button>
-  <button class="tool-pill" id="btn-accretion-preset">
-    <span class="icon">🕳️</span> Singularity Accretion
-  </button>
-  <button class="tool-pill" id="btn-bh-merger-preset">
-    <span class="icon">🌀</span> Black Hole Merger
-  </button>
-  <button class="tool-pill" id="btn-threebody-preset">
-    <span class="icon">📐</span> Three-Body Chaos
-  </button>
-  <button class="tool-pill" id="btn-bigbang">
-    <span class="icon">💥</span> Big Bang
-  </button>
+  <button class="tool-pill pre gold" id="btn-solar-preset" title="Solar System" aria-label="Solar System">
+    <span class="icon"><svg class="ic" aria-hidden="true"><use href="#i-sun"/></svg></span><span class="lbl"> Solar System</span></button>
+  <button class="tool-pill pre" id="btn-binary-preset" title="Binary Stars" aria-label="Binary Stars">
+    <span class="icon"><svg class="ic" aria-hidden="true"><use href="#i-binary"/></svg></span><span class="lbl"> Binary Stars</span></button>
+  <button class="tool-pill pre" id="btn-accretion-preset" title="Accretion" aria-label="Accretion">
+    <span class="icon"><svg class="ic" aria-hidden="true"><use href="#i-accretion"/></svg></span><span class="lbl"> Accretion</span></button>
+  <button class="tool-pill pre" id="btn-bh-merger-preset" title="BH Merger" aria-label="BH Merger">
+    <span class="icon"><svg class="ic" aria-hidden="true"><use href="#i-merger"/></svg></span><span class="lbl"> BH Merger</span></button>
+  <button class="tool-pill pre" id="btn-threebody-preset" title="Three-Body" aria-label="Three-Body">
+    <span class="icon"><svg class="ic" aria-hidden="true"><use href="#i-threebody"/></svg></span><span class="lbl"> Three-Body</span></button>
+  <button class="tool-pill pre" id="btn-bigbang" title="Big Bang" aria-label="Big Bang">
+    <span class="icon"><svg class="ic" aria-hidden="true"><use href="#i-bang"/></svg></span><span class="lbl"> Big Bang</span></button>
 
   <div class="toolbar-divider"></div>
 
-  <button class="tool-pill danger" id="btn-clear-all">
-    <span class="icon">✕</span> Clear
-  </button>
+  <button class="tool-pill pre danger" id="btn-clear-all" title="Clear" aria-label="Clear">
+    <span class="icon"><svg class="ic" aria-hidden="true"><use href="#i-clear"/></svg></span><span class="lbl"> Clear</span></button>
 </div>
 
 <!-- Bottom Left: Interactive Control Assist Popover (Zero Overlap Guaranteed) -->
 <div id="keybinds-wrapper">
   <button id="keybinds-toggle-btn" class="glass-panel" title="View Controls & Shortcuts">
-    <span class="icon">⌨</span>
+    <span class="icon"><svg class="ic" aria-hidden="true"><use href="#i-keys"/></svg></span>
     <span>Control Assist</span>
   </button>
   <div id="keybinds-popover" class="glass-panel">
@@ -1414,8 +1368,73 @@
 </div>
 
 <script>
+/* Start screen: starfield, warp jump, magnetic button, "How it works" sheet */
+function icn(n) { return '<svg class="ic" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; }
+var UH = (function () {
+  var ov = document.getElementById('hero-overlay'), cv = document.getElementById('uh-stars');
+  if (!ov || !cv) return { start: function () {}, stop: function () {}, warp: function (cb) { cb(); } };
+  var cx = cv.getContext('2d'), W = 0, H = 0, stars = [], raf = 0, speed = .25, target = .25, mx = 0, my = 0, live = false;
+  var RM = !!(window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches);
+  var btn = document.getElementById('btn-hero-enter'), sheet = document.getElementById('uh-sheet');
+  function size() {
+    var d = Math.min(1.5, window.devicePixelRatio || 1);
+    W = ov.clientWidth || innerWidth; H = ov.clientHeight || innerHeight;
+    cv.width = W * d; cv.height = H * d; cx.setTransform(d, 0, 0, d, 0, 0);
+    var n = Math.round(Math.min(280, W * H / 4800)); stars = [];
+    for (var i = 0; i < n; i++) stars.push({ x: (Math.random() - .5) * 2, y: (Math.random() - .5) * 2, z: Math.random() * .98 + .02, t: i % 5 });
+  }
+  var TINT = ['200,225,255', '200,225,255', '167,139,250', '125,211,252', '240,171,252'];
+  function frame() {
+    raf = 0; if (!live) return;
+    speed += (target - speed) * .06;
+    var k = Math.min(W, H) * .55, cxx = W / 2 + mx * 18, cyy = H / 2 + my * 14, dz = speed * .004;
+    cx.clearRect(0, 0, W, H); cx.lineCap = 'round';
+    for (var i = 0; i < stars.length; i++) {
+      var s = stars[i], pz = s.z + dz;
+      s.z -= dz;
+      if (s.z < .02) { s.z = 1; s.x = (Math.random() - .5) * 2; s.y = (Math.random() - .5) * 2; pz = 1; }
+      var x2 = cxx + s.x / s.z * k, y2 = cyy + s.y / s.z * k, x1 = cxx + s.x / pz * k, y1 = cyy + s.y / pz * k;
+      cx.strokeStyle = 'rgba(' + TINT[s.t] + ',' + Math.min(1, (1 - s.z) * 1.5 + .08).toFixed(2) + ')';
+      cx.lineWidth = .6 + (1 - s.z) * 1.5;
+      cx.beginPath(); cx.moveTo(x1, y1); cx.lineTo(x2 + .01, y2); cx.stroke();
+    }
+    if (!RM || target > 1) raf = requestAnimationFrame(frame);
+  }
+  function start() { live = true; target = .25; size(); if (!raf) raf = requestAnimationFrame(frame); }
+  function stop() { live = false; if (raf) cancelAnimationFrame(raf); raf = 0; }
+  function warp(cb) {
+    if (RM) { cb(); return; }
+    target = 16; ov.classList.add('warping');
+    if (!raf && live) raf = requestAnimationFrame(frame);
+    setTimeout(function () { ov.classList.add('flash'); }, 520);
+    setTimeout(cb, 820);
+    setTimeout(function () { stop(); ov.classList.remove('warping', 'flash'); target = .25; }, 1700);
+  }
+  window.addEventListener('resize', function () { if (live) size(); });
+  ov.addEventListener('pointermove', function (e) {
+    if (e.pointerType === 'touch') return;
+    mx = (e.clientX / (W || 1) - .5) * 2; my = (e.clientY / (H || 1) - .5) * 2;
+    if (!btn) return;
+    var r = btn.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), d = Math.hypot(dx, dy);
+    if (d < 190) btn.style.translate = Math.max(-10, Math.min(10, dx * .12)) + 'px ' + Math.max(-8, Math.min(8, dy * .16)) + 'px';
+    else btn.style.translate = '';
+  });
+  ov.addEventListener('pointerleave', function () { if (btn) btn.style.translate = ''; });
+  function openSheet() { sheet.hidden = false; document.getElementById('uh-sheet-x').focus(); }
+  function closeSheet() { sheet.hidden = true; document.getElementById('uh-how').focus(); }
+  document.getElementById('uh-how').addEventListener('click', openSheet);
+  document.getElementById('uh-sheet-x').addEventListener('click', closeSheet);
+  sheet.addEventListener('click', function (e) { if (e.target === sheet) closeSheet(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !sheet.hidden) closeSheet(); });
+  if (RM) { var sv = ov.querySelector('.uh-emblem'); if (sv && sv.pauseAnimations) sv.pauseAnimations(); }
+  start();
+  return { start: start, stop: stop, warp: warp };
+})();
+</script>
+
+<script>
 /**
- * 🌌 ANTIGRAVITY UNIVERSE SIMULATOR — PROFESSIONAL EDITION
+ * ANTIGRAVITY UNIVERSE SIMULATOR — PROFESSIONAL EDITION
  * 4th-Order Symplectic N-Body Engine with High-DPI Procedural Shading & Retinal Clarity
  */
 (function() {
@@ -2032,7 +2051,7 @@
                 1.1 + Math.random() * 2.1,
                 k % 3 ? '#fbbf24' : '#93c5fd', 24 + Math.random() * 26);
             }
-            showToast(`🌀 Black holes merged · ${(newMass / 1000).toFixed(2)} M☉ remnant`);
+            showToast(`Black holes merged · ${(newMass / 1000).toFixed(2)} M☉ remnant`);
           } else if (oneBlackHole) {
             for (let k = 0; k < 10; k++) {
               const angle = Math.random() * Math.PI * 2;
@@ -2854,7 +2873,7 @@
     }
 
     const followBtn = document.getElementById('btn-follow-toggle');
-    followBtn.innerHTML = camera.followingId === b.id ? '<span>👁 Unfollow</span>' : '<span>🎯 Follow Target</span>';
+    followBtn.innerHTML = camera.followingId === b.id ? '<span>' + icn('target-off') + ' Unfollow</span>' : '<span>' + icn('target') + ' Follow Target</span>';
     followBtn.classList.toggle('active', camera.followingId === b.id);
 
     const [sx, sy] = camera.toScreen(b.x, b.y, screenW, screenH);
@@ -2992,7 +3011,7 @@
     camera.targetX = 0;
     camera.targetY = 0;
     camera.targetZoom = Math.min(screenW, screenH) / 1950;
-    showToast('☀ Solar System Initialized');
+    showToast('Solar System Initialized');
   }
 
   function loadBinaryScenario() {
@@ -3028,7 +3047,7 @@
     camera.targetX = 0;
     camera.targetY = 0;
     camera.targetZoom = Math.min(screenW, screenH) / 1400;
-    showToast('🌀 Binary Star System Created');
+    showToast('Binary Star System Created');
   }
 
   function loadBlackHoleMergerScenario() {
@@ -3037,7 +3056,7 @@
     selectedEntityId = null;
     camera.followingId = null;
     CONFIG.paused = false;
-    document.getElementById('btn-pause-toggle').textContent = '⏸ Pause';
+    syncActionButtons();
 
     // A deliberately eccentric, slowly decaying binary. The close approach is
     // designed to demonstrate a clean horizon merger without external debris.
@@ -3062,7 +3081,7 @@
     }
     camera.targetX = 0; camera.targetY = 0;
     camera.targetZoom = Math.min(screenW, screenH) / 980;
-    showToast('🌀 Binary black holes initialized · watch the merger');
+    showToast('Binary black holes initialized · watch the merger');
   }
 
   function loadAccretionScenario() {
@@ -3093,7 +3112,7 @@
     camera.targetX = 0;
     camera.targetY = 0;
     camera.targetZoom = Math.min(screenW, screenH) / 1600;
-    showToast('🕳️ Singularity Accretion System Loaded');
+    showToast('Singularity Accretion System Loaded');
   }
 
   function loadThreeBodyScenario() {
@@ -3113,7 +3132,7 @@
     camera.targetX = 0;
     camera.targetY = 0;
     camera.targetZoom = Math.min(screenW, screenH) / 1200;
-    showToast('📐 Chaotic Three-Body Problem Initialized');
+    showToast('Chaotic Three-Body Problem Initialized');
   }
 
   function triggerBigBang() {
@@ -3163,7 +3182,7 @@
     }
 
     audio.playMergeChirp();
-    showToast('💥 Cosmic Big Bang Triggered');
+    showToast('Cosmic Big Bang Triggered');
   }
 
   // ─── USER INTERACTION & INPUT CONTROLS ───
@@ -3201,7 +3220,7 @@
       camera.followingId = target.id;
       selectedEntityId = target.id;
       camera.targetZoom = Math.max(camera.zoom, 1.45);
-      showToast(`🎯 Tracking ${target.name || target.type}`);
+      showToast(`Tracking ${target.name || target.type}`);
     } else {
       camera.followingId = null;
     }
@@ -3361,7 +3380,7 @@
     bodies.push(newBody);
     selectedEntityId = null; // launching never opens the inspector; click an object for that
     audio.playSlingshotSound(Math.hypot(vx, vy));
-    showToast(`✦ Created ${CONFIG.activeType.toUpperCase()}`);
+    showToast(`Created ${CONFIG.activeType.toUpperCase()}`);
   }
 
   window.addEventListener('pointerup', (e) => finishPointer(e, false));
@@ -3388,12 +3407,11 @@
 
   // ─── ACTIONS (shared by the on-screen buttons and the keyboard) ───
   function syncActionButtons() {
-    const label = CONFIG.paused ? '▶ Resume' : '⏸ Pause';
     const pb = document.getElementById('btn-pause-toggle');
-    if (pb) pb.textContent = label;
+    if (pb) pb.innerHTML = icn(CONFIG.paused ? 'play' : 'pause') + ' ' + (CONFIG.paused ? 'Resume' : 'Pause');
     const ap = document.getElementById('act-pause');
     if (ap) {
-      ap.querySelector('.act-ico').textContent = CONFIG.paused ? '▶' : '⏸';
+      ap.querySelector('.act-ico').innerHTML = icn(CONFIG.paused ? 'play' : 'pause');
       ap.querySelector('.act-txt').textContent = CONFIG.paused ? 'Resume' : 'Pause';
       ap.classList.toggle('on', CONFIG.paused);
     }
@@ -3404,7 +3422,7 @@
   function togglePause(announce) {
     CONFIG.paused = !CONFIG.paused;
     syncActionButtons();
-    if (announce) showToast(CONFIG.paused ? '⏸ Simulation Paused' : '▶ Simulation Resumed');
+    if (announce) showToast(CONFIG.paused ? 'Simulation paused' : 'Simulation resumed');
   }
 
   function toggleReverseGravity() {
@@ -3413,7 +3431,7 @@
     if (slider) slider.value = Math.abs(CONFIG.gravityMultiplier) * 100;
     document.getElementById('val-gravity').textContent = `${CONFIG.gravityMultiplier.toFixed(2)}×`;
     syncActionButtons();
-    showToast(CONFIG.gravityMultiplier < 0 ? '⬆ Antigravity Active!' : '⬇ Normal Gravity Restored');
+    showToast(CONFIG.gravityMultiplier < 0 ? 'Antigravity on' : 'Normal gravity restored');
   }
 
   function releaseTarget(announce) {
@@ -3468,21 +3486,30 @@
     const showBriefingBtn = document.getElementById('btn-show-briefing');
     let lastFocusedBeforeHero = null;
 
+    let entering = false;
     function enterSimulation() {
+      if (entering) return;
+      entering = true;
       audio.init();
-      heroOverlay.classList.add('hidden');
-      heroOverlay.setAttribute('aria-hidden', 'true');
-      if (lastFocusedBeforeHero && typeof lastFocusedBeforeHero.focus === 'function') {
-        lastFocusedBeforeHero.focus();
-        lastFocusedBeforeHero = null;
-      }
-      showToast('🚀 Entered The Simulation');
+      // Full screen inside the click, so browsers allow it. The hub tab takes the same path as the icon button.
+      try { if (window.__uvFs && !window.__uvFs.isOn()) window.__uvFs.enter(); } catch (_) {}
+      UH.warp(() => {
+        heroOverlay.classList.add('hidden');
+        heroOverlay.setAttribute('aria-hidden', 'true');
+        if (lastFocusedBeforeHero && typeof lastFocusedBeforeHero.focus === 'function') {
+          lastFocusedBeforeHero.focus();
+          lastFocusedBeforeHero = null;
+        }
+        entering = false;
+        showToast('Drag back and release to launch');
+      });
     }
 
     if (enterSimBtn) enterSimBtn.addEventListener('click', enterSimulation);
     if (showBriefingBtn) {
       showBriefingBtn.addEventListener('click', () => {
         lastFocusedBeforeHero = document.activeElement;
+        UH.start();
         heroOverlay.classList.remove('hidden');
         heroOverlay.removeAttribute('aria-hidden');
         if (enterSimBtn) enterSimBtn.focus();
@@ -3495,8 +3522,8 @@
       soundBtn.addEventListener('click', () => {
         audio.init();
         const active = audio.toggle();
-        soundIcon.textContent = active ? '🔊 Sound: On' : '🔇 Sound: Off';
-        showToast(active ? '🔊 Sound Synthesizer Active' : '🔇 Audio Muted');
+        soundIcon.innerHTML = icn(active ? 'sound' : 'mute') + ' Sound: ' + (active ? 'On' : 'Off');
+        showToast(active ? 'Sound on' : 'Sound muted');
       });
     }
 
@@ -3729,7 +3756,7 @@
   }
 })();
 </script>
-<button id="m-ctrl-btn" class="m-ctrl-btn" type="button" aria-expanded="false" aria-controls="control-panel"><span>Controls</span></button>
+<button id="m-ctrl-btn" class="m-ctrl-btn" type="button" aria-expanded="false" aria-controls="control-panel"><svg class="ic" aria-hidden="true"><use href="#i-sliders"/></svg><span>Controls</span></button>
 <script>
 (function () {
   var b = document.getElementById('m-ctrl-btn'), c = document.getElementById('control-panel');
@@ -3778,6 +3805,7 @@
     } else if (embedded) { askParent(); }
   }
   btn.addEventListener('click', function () { if (fsOn) leave(); else enter(); });
+  window.__uvFs = { enter: enter, leave: leave, isOn: function () { return fsOn || !!nativeEl(); } };
   function onChange() { if (!embedded) paint(!!nativeEl()); }
   document.addEventListener('fullscreenchange', onChange);
   document.addEventListener('webkitfullscreenchange', onChange);
