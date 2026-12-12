@@ -228,67 +228,12 @@ function initQuiz(){
   renderQuizHistory();
 }
 
-/* ---- v19: Antigravity Universe tab (loads the simulation only when opened) ---- */
-var UV={css:false};
-function initUniverse(){var f=$('universeFrame');if(f&&!f.getAttribute('src'))f.src=f.dataset.src;uvFit();requestAnimationFrame(uvFit)}
-/* The simulation sits edge to edge between the header, the sidebar and the bottom nav (all stay visible).
-   It is fixed to those measured edges, so phone toolbars and page scroll cannot make it jump. */
-function uvFit(){
-  var f=$('universeFrame');if(!f)return;
-  var on=state.tab==='universe';
-  document.body.classList.toggle('uv-tab',on);
-  if(!on||UV.css)return;
-  var h=document.querySelector('.site-header'),sb=document.querySelector('.sidebar'),bn=document.querySelector('.bottom-nav');
-  var vh=(window.visualViewport&&window.visualViewport.height)||window.innerHeight;
-  var top=h?Math.max(0,Math.round(h.getBoundingClientRect().bottom)):0;
-  var left=0;if(sb&&getComputedStyle(sb).display!=='none')left=Math.max(0,Math.round(sb.getBoundingClientRect().right));
-  var bottom=0;if(bn&&getComputedStyle(bn).display!=='none')bottom=Math.max(0,Math.round(window.innerHeight-bn.getBoundingClientRect().top));
-  f.style.setProperty('--uv-t',top+'px');f.style.setProperty('--uv-l',left+'px');f.style.setProperty('--uv-b',bottom+'px');
-}
-window.addEventListener('resize',function(){uvFit()});
-window.addEventListener('orientationchange',function(){setTimeout(uvFit,250)});
-if(window.visualViewport)window.visualViewport.addEventListener('resize',function(){uvFit()});
-function uvFrame(){return $('universeFrame')}
-function uvIsFull(){var f=uvFrame();return !!f&&(fsEl()===f||f.classList.contains('uv-full'))}
-function uvPushActive(){
-  var f=uvFrame();
-  try{if(f&&f.contentWindow)f.contentWindow.postMessage({type:'uv-active',on:state.tab==='universe'},'*')}catch(e){}
-}
-function uvSync(){
-  var f=uvFrame(),on=uvIsFull(),b=$('uvFullBtn');
-  if(b){b.innerHTML='<i class="fa-solid '+(on?'fa-compress':'fa-expand')+'" aria-hidden="true"></i> <span>'+(on?'Exit full screen':'Full screen')+'</span>';b.setAttribute('aria-label',on?'Exit full screen':'Full screen')}
-  document.body.classList.toggle('uv-open',UV.css);
-  if(!on)setTimeout(uvFit,60);
-  try{if(f&&f.contentWindow)f.contentWindow.postMessage({type:'uv-fs-state',on:on},'*')}catch(e){}
-}
-function setUniverseFull(on){
-  var f=uvFrame();if(!f)return;
-  if(on){
-    initUniverse();
-    var cssFull=function(){UV.css=true;f.classList.add('uv-full');uvSync()};
-    var req=f.requestFullscreen||f.webkitRequestFullscreen;
-    if(req){
-      try{var r=req.call(f);if(r&&r.then)r.then(uvSync,cssFull);else uvSync()}catch(e){cssFull()}
-    }else cssFull();
-  }else{
-    if(fsEl()){var ex=document.exitFullscreen||document.webkitExitFullscreen;try{var r2=ex.call(document);if(r2&&r2.catch)r2.catch(function(){})}catch(e){}}
-    UV.css=false;f.classList.remove('uv-full');
-    uvSync();
-  }
-}
-document.addEventListener('click',function(e){if(e.target.closest('#uvFullBtn'))setUniverseFull(!uvIsFull())});
-window.addEventListener('message',function(e){
-  var f=uvFrame();if(!f||e.source!==f.contentWindow)return;
-  var d=e.data||{};
-  if(d.type==='uv-fs-toggle')setUniverseFull(!uvIsFull());
-  else if(d.type==='uv-ready'){uvSync();uvPushActive()}
-});
+/* ---- Antigravity Universe tab: story page and simulator overlay live in 11-universe-story.js ---- */
+function initUniverse(){uvsTab(true)}
 function onFullChange(){
   if(!fsEl()&&AI_API){AI_API=false;paintAiFull(false)}
-  uvSync();
 }
 document.addEventListener('fullscreenchange',onFullChange);
 document.addEventListener('webkitfullscreenchange',onFullChange);
-document.addEventListener('keydown',function(e){if(e.key==='Escape'&&UV.css)setUniverseFull(false)});
 
 

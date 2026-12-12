@@ -6,15 +6,13 @@ html[data-theme=light] #abxVines{mix-blend-mode:normal}
 .abx-r{opacity:0;transform:translateY(24px);transition:opacity .8s ease,transform .8s ease}
 .abx-r.in{opacity:1;transform:none}
 .abx-hero{padding:2rem 0 .6rem}
-.abx-k{letter-spacing:.22em;text-transform:uppercase;font-size:.72rem;color:#5fb6f5;margin:0 0 .6rem;font-weight:700}
-.abx-h{font-size:clamp(2rem,6.4vw,3.5rem);line-height:1.06;margin:0 0 1rem}
-.abx-h span{background:linear-gradient(90deg,#6fcfff,#a08cff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.abx-h{max-width:18em;margin:0 0 1rem}
 .abx-lead{max-width:56ch;line-height:1.7;opacity:.88;margin:0}
-.abx-card{position:relative;padding:1.15rem 1.3rem 1.2rem 4.1rem;border:1px solid rgba(110,190,255,.24);border-radius:18px;background:rgba(120,160,255,.07);backdrop-filter:blur(6px)}
-.abx-card b{position:absolute;left:1.25rem;top:1rem;font-size:1.7rem;color:#5fb6f5;font-variant-numeric:tabular-nums}
-.abx-card h3{margin:0 0 .35rem;font-size:1.12rem}
-.abx-card p{margin:0;line-height:1.65;opacity:.86}
-.abx-video{margin:.6rem 0;position:relative;border-radius:20px;overflow:hidden;border:1px solid rgba(110,190,255,.34);box-shadow:0 0 44px rgba(80,160,255,.2);background:#040710}
+.abx-card{display:grid;grid-template-columns:minmax(0,15rem) minmax(0,1fr);gap:.4rem 2rem;padding:1.25rem 0;border-top:1px solid var(--border)}
+.abx-card h3{margin:0;font-size:1rem;font-weight:650;letter-spacing:-.015em}
+.abx-card p{margin:0;line-height:1.65;color:var(--text-muted)}
+@media(max-width:640px){.abx-card{grid-template-columns:1fr}}
+.abx-video{margin:.6rem 0;position:relative;border-radius:20px;overflow:hidden;border:1px solid var(--border);background:#040710}
 .abx-video video{display:block;width:100%;aspect-ratio:16/9;background:#040710}
 .abx-play{position:absolute;inset:0;display:grid;place-items:center;border:0;background:linear-gradient(transparent 55%,rgba(4,7,16,.7));cursor:pointer;color:#fff;font:700 .95rem inherit}
 .abx-play[hidden]{display:none}

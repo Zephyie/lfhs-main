@@ -1287,8 +1287,6 @@ function route(){
   var tab=TABS.indexOf(parts[0])!==-1?parts[0]:'home';
   var changed=tab!==state.tab||!state.ready;
   state.tab=tab;state.ready=true;
-  if(tab!=='universe'&&typeof uvIsFull==='function'&&uvIsFull())setUniverseFull(false);
-  if(typeof uvPushActive==='function')uvPushActive();
   if(tab==='notes'){
     state.cls=CLASSES.indexOf(parts[1])!==-1?parts[1]:state.dashClass;
     if(CLASSES.indexOf(parts[1])!==-1&&state.dashClass!==parts[1]){state.dashClass=parts[1];store.set('lfhs.class',parts[1])}
@@ -1324,7 +1322,7 @@ function route(){
   else if(tab==='careers')renderCareers();
   else if(tab==='coding')renderCoding();
   if(tab!=='about'&&AB.full)setAboutFull(false);
-  if(tab!=='universe')document.body.classList.remove('uv-tab');
+  uvsTab(tab==='universe');
   aboutPushActive();
   window.scrollTo({top:0,left:0,behavior:'instant'});
 }

@@ -843,8 +843,7 @@ html.theme-anim #themeBtn i,html.theme-anim #themeBtn2 i{transform:rotate(180deg
 .uv-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px 16px;flex-wrap:wrap}
 .uv-frame.uv-full{position:fixed;inset:0;z-index:2000;width:100%;height:100%;height:100dvh;min-height:0;margin:0;border:0;border-radius:0}
 .uv-frame:fullscreen{border:0;border-radius:0;width:100%;height:100%}
-body.uv-open,body.uv-tab{overflow:hidden;overscroll-behavior:none}
-#tab-universe .uv-frame:not(.uv-full):not(:fullscreen){position:fixed;top:var(--uv-t,64px);left:var(--uv-l,0);width:calc(100% - var(--uv-l,0px));height:calc(100% - var(--uv-t,64px) - var(--uv-b,0px));min-height:0;margin:0;border:0;border-radius:0;z-index:40;background:#02030a}
+body.uv-open{overflow:hidden}
 
 /* ---- v20: Additional feature styles (Focus Timer, search kbd, mobile badges, task edit) ---- */
 .ring-pct, .progress-stat b, .cd-num, .nav-count, .qz-score, .focus-time { font-variant-numeric: tabular-nums; }
@@ -2080,6 +2079,7 @@ body.ab-open .ab-exit{display:inline-flex}
 </style>
 <link rel="stylesheet" href="/styles/motion.css">
 <link rel="stylesheet" href="/styles/about.css">
+<link rel="stylesheet" href="/styles/universe.css">
 <link rel="stylesheet" href="/styles/refresh.css">
 </head>
 <body>
@@ -2492,8 +2492,50 @@ body.ab-open .ab-exit{display:inline-flex}
     </section>
 
     <section id="tab-universe" class="tab-content" aria-label="Antigravity Universe">
-      <h2 class="visually-hidden" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Antigravity Universe</h2>
-      <iframe id="universeFrame" class="uv-frame" title="Antigravity Universe simulation" data-src="/antigravity.html" loading="lazy" allow="fullscreen; autoplay" allowfullscreen></iframe>
+      <div class="uvs">
+        <header class="uvs-head uvs-r">
+          <div>
+            <h2 class="page-title">Antigravity Universe</h2>
+            <p class="uvs-lead">A gravity simulator built on Newton's law. Launch planets, stars and black holes, change the rules, and watch what the mathematics does to them. Five short ideas first, then the simulator.</p>
+          </div>
+          <figure class="uvs-fig"><canvas data-fig="solar" role="img" aria-label="Four planets orbiting a star, inner planets moving faster"></canvas></figure>
+        </header>
+        <article class="uvs-row uvs-r">
+          <div class="uvs-txt"><h3>Pull falls off with the square of distance</h3><p>Newton's law of gravitation says two masses attract with a force that grows with their masses and shrinks with the square of the distance between them. Move twice as far away and the pull is a quarter as strong. Three times as far, a ninth.</p><p class="uvs-try"><b>Try it:</b> change the Gravitational Constant slider and watch orbits tighten or loosen.</p></div>
+          <figure class="uvs-fig"><canvas data-fig="inverse" role="img" aria-label="Two bodies: the arrow shows the pull on the smaller one as the distance changes."></canvas><figcaption>Two bodies: the arrow shows the pull on the smaller one as the distance changes.</figcaption></figure>
+        </article>
+        <article class="uvs-row uvs-r">
+          <div class="uvs-txt"><h3>An orbit is a fall that keeps missing</h3><p>Fire a cannonball sideways from a high mountain and faster shots land farther away. At about 7.9 km/s near Earth's surface the ground curves away as fast as the ball falls, so it never lands. The International Space Station moves at roughly 7.7 km/s and circles Earth about once every 90 minutes.</p><p class="uvs-try"><b>Try it:</b> launch a planet with a short drag, then with a long one, and compare the paths.</p></div>
+          <figure class="uvs-fig"><canvas data-fig="orbit" role="img" aria-label="Three launches from the same height: too slow, just right, and faster."></canvas><figcaption>Three launches from the same height: too slow, just right, and faster.</figcaption></figure>
+        </article>
+        <article class="uvs-row uvs-r">
+          <div class="uvs-txt"><h3>A close pass can add speed</h3><p>A spacecraft that flies past a moving planet can leave faster than it arrived, borrowing a little of the planet's orbital motion. Voyager 2 used flybys of Jupiter, Saturn and Uranus to reach Neptune in about 12 years instead of about 30.</p><p class="uvs-try"><b>Try it:</b> launch a comet past a gas giant and watch its path bend.</p></div>
+          <figure class="uvs-fig"><canvas data-fig="sling" role="img" aria-label="A spacecraft passing a moving planet, seen from the Sun. Units are arbitrary."></canvas><figcaption>A spacecraft passing a moving planet, seen from the Sun. Units are arbitrary.</figcaption></figure>
+        </article>
+        <article class="uvs-row uvs-r">
+          <div class="uvs-txt"><h3>A black hole pulls like any other mass, until you get close</h3><p>From far away, a black hole's gravity is the same as that of a star with the same mass. If the Sun became a black hole, the planets would keep their orbits. The difference is the event horizon: inside it, escaping would take a speed greater than the speed of light. For one solar mass, that boundary is only about 3 km from the centre.</p><p class="uvs-try"><b>Try it:</b> load the Accretion preset and watch material speed up as it falls inward.</p></div>
+          <figure class="uvs-fig"><canvas data-fig="hole" role="img" aria-label="Gas orbiting a black hole. The inner gas moves fastest."></canvas><figcaption>Gas orbiting a black hole. The inner gas moves fastest.</figcaption></figure>
+        </article>
+        <article class="uvs-row uvs-r">
+          <div class="uvs-txt"><h3>Three bodies are already too many for a formula</h3><p>Two bodies move in tidy ellipses that Newton solved exactly. Add a third and there is no general closed-form solution. For most starting positions the motion is chaotic, so a tiny change grows into a very different path. The practical answer is to simulate, which is what this program does.</p><p class="uvs-try"><b>Try it:</b> load the Three-Body preset, restart it, and compare the two runs.</p></div>
+          <figure class="uvs-fig"><canvas data-fig="three" role="img" aria-label="The same three stars twice, with one star in run B nudged by 0.001."></canvas><figcaption>The same three stars twice, with one star in run B nudged by 0.001.</figcaption></figure>
+        </article>
+        <section class="uvs-how uvs-r" aria-label="Inside the simulator">
+          <h3>Inside the simulator</h3>
+          <dl>
+            <dt>Launch</dt><dd>Pick a body type, then drag back and release. A longer drag means a faster launch.</dd>
+            <dt>Presets</dt><dd>Solar System, Binary Stars, Accretion, BH Merger, Three-Body and Big Bang start ready-made scenes.</dd>
+            <dt><kbd>Space</kbd></dt><dd>Pause or resume.</dd>
+            <dt><kbd>R</kbd></dt><dd>Reverse gravity.</dd>
+            <dt><kbd>Esc</kbd></dt><dd>Stop following the selected body.</dd>
+          </dl>
+        </section>
+        <section class="uvs-go uvs-r" aria-label="Open the simulator">
+          <p class="uvs-note">This is a simplified model for building intuition, not a tool for planning real missions.</p>
+          <button type="button" class="uvs-btn" id="uvsEnter">Enter the Simulation <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+          <p class="uvs-hint">Opens full screen. Press Esc or the close button to come back.</p>
+        </section>
+      </div>
     </section>
 
     <section id="tab-coding" class="tab-content" aria-label="PictoBlox and ICT">
@@ -2630,24 +2672,26 @@ body.ab-open .ab-exit{display:inline-flex}
     <section id="tab-about" class="tab-content" aria-label="About Us">
       <div class="abx">
         <header class="abx-hero abx-r">
-          <p class="abx-k">About us · The story</p>
-          <h2 class="page-title abx-h">Built in a classroom.<br><span>Grown like a vine.</span></h2>
-          <p class="abx-lead">LFHS Academic Hub began at Little Flower High School, Panaikulam, with one stubborn wish: stop hunting for notes, start learning. It has been growing, one small root at a time, ever since.</p>
+          <h2 class="page-title abx-h">Built by students of Little Flower High School</h2>
+          <p class="abx-lead">LFHS Academic Hub started at Little Flower High School, Panaikulam, because finding the right notes was harder than reading them. It brings the study material for Classes 8 to 10 into one place.</p>
         </header>
-        <article class="abx-card abx-r"><b>01</b><h3>The scavenger hunt</h3><p>Notes lived in chat groups. Papers hid in six different folders. The answer key was always one link away, and never the right one.</p></article>
-        <article class="abx-card abx-r"><b>02</b><h3>One tap away</h3><p>So the Hub gathers notes, textbooks, question papers and answer keys for Classes 8 to 10 (Kerala syllabus), sorted by class and subject, in one calm place.</p></article>
-        <article class="abx-card abx-r"><b>03</b><h3>Tools that grow with you</h3><p>A study planner and focus timer. Quizzes, flashcards and timed mock exams. An AI Study Assistant that shows the textbook pages it used, in English and Malayalam.</p></article>
-        <article class="abx-card abx-r"><b>04</b><h3>Open to every learner</h3><p>Created by students of LFHS (school code 25105). Students from every school are welcome here.</p></article>
+        <article class="abx-card abx-r"><h3>The problem</h3><p>Notes lived in chat groups, question papers sat in six different folders, and the answer key was always one link away, but never the right one.</p></article>
+        <article class="abx-card abx-r"><h3>What the Hub holds</h3><p>Notes, textbooks, question papers and answer keys for Classes 8 to 10 of the Kerala syllabus, sorted by class and subject.</p></article>
+        <article class="abx-card abx-r"><h3>What you can do with it</h3><p>Plan your study and run a focus timer, practise with quizzes, flashcards and timed mock exams, and ask an AI Study Assistant that shows the textbook pages it used, in English and Malayalam.</p></article>
+        <article class="abx-card abx-r"><h3>Who it is for</h3><p>It was created by students of LFHS (school code 25105), and students from every school are welcome to use it.</p></article>
         <figure class="abx-video abx-r">
-          <video controls playsinline preload="none" poster="/media/lfhs-ad-poster.jpg" aria-label="LFHS Academic Hub, 30 second story"><source src="/media/lfhs-ad-720.mp4" type="video/mp4"></video>
-          <button type="button" class="abx-play" id="abxPlay" aria-label="Play the 30 second story"><i>&#9654;</i></button>
+          <video controls playsinline preload="none" poster="/media/lfhs-ad-poster.jpg" aria-label="LFHS Academic Hub, 30 second overview"><source src="/media/lfhs-ad-720.mp4" type="video/mp4"></video>
+          <button type="button" class="abx-play" id="abxPlay" aria-label="Play the 30 second overview"><i>&#9654;</i></button>
         </figure>
-        <p class="abx-cap abx-r">The 30-second story. Turn the sound on.</p>
+        <p class="abx-cap abx-r">A 30-second overview. Sound on.</p>
         <section class="abx-cz abx-r" aria-label="Agentic Chaos">
-          <p class="abx-w">Every page here was once built by a swarm of tiny agents. Want to watch them do it again? Fair warning: the page will not go quietly.</p>
+          <p class="abx-w">The Hub's pages were laid out step by step by a team of AI agents. Press the button to watch that build run again. The page will change while it plays.</p>
           <div class="abx-bw" id="abxBw"><button type="button" class="abx-btn" id="abxChaos">Agentic Chaos</button><svg class="abx-thorns" id="abxThorns" aria-hidden="true"></svg><svg class="abx-roots" id="abxRoots" aria-hidden="true"></svg></div>
           <p class="abx-cd" id="abxCd" aria-live="polite"></p>
         </section>
+        <p class="abx-end abx-r">Little Flower High School, Panaikulam.</p>
+      </div>
+    </section>
         <p class="abx-end abx-r">Made at LFHS, Panaikulam. Made for curious minds.</p>
       </div>
     </section>

@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<script>if(/[?&]direct=1/.test(location.search))document.documentElement.classList.add('direct')</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Antigravity Universe — High-Precision Astrophysical Simulation Engine</title>
 <meta name="description" content="Explore orbital mechanics, black holes, accretion disks, and N-body gravity in the interactive Antigravity Universe astrophysical simulation engine.">
@@ -1008,6 +1009,8 @@
     .uh-glow, .uh-enter::before, .uh-enter::after { animation: none; }
   }
 
+  /* Opened from the hub's story page: no start screen, no extra chrome. The hub provides exit and full screen. */
+  html.direct #hero-overlay, html.direct #fs-btn, html.direct #btn-show-briefing { display: none !important; }
 </style>
 </head>
 <body>
@@ -3816,6 +3819,13 @@ var UH = (function () {
   });
   if (embedded) { try { window.parent.postMessage({ type: 'uv-ready' }, '*'); } catch (e) {} }
 })();
+</script>
+<script>
+if (document.documentElement.classList.contains('direct')) {
+  var h0 = document.getElementById('hero-overlay');
+  h0.classList.add('hidden'); h0.setAttribute('aria-hidden', 'true');
+  try { UH.stop(); } catch (e) {}
+}
 </script>
 </body>
 </html>
