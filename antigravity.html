@@ -3748,7 +3748,7 @@ var UH = (function () {
   if (window.parent === window) {
     const backBtn = document.createElement('a');
     backBtn.href = '/#universe';
-    backBtn.textContent = '← Academic Hub';
+    backBtn.innerHTML = '<svg class="ic" style="transform:scaleX(-1);margin-right:6px" aria-hidden="true"><use href="#i-arrow"/></svg>Academic Hub';
     backBtn.style.cssText = 'position:fixed;top:12px;left:12px;z-index:9999;background:rgba(0,0,0,0.55);color:#fff;border:1px solid rgba(255,255,255,0.18);border-radius:999px;padding:6px 14px;font-size:.8rem;font-weight:600;text-decoration:none;backdrop-filter:blur(8px);transition:background .15s';
     backBtn.addEventListener('mouseenter', () => { backBtn.style.background = 'rgba(0,0,0,0.8)'; });
     backBtn.addEventListener('mouseleave', () => { backBtn.style.background = 'rgba(0,0,0,0.55)'; });

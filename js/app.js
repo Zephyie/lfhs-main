@@ -1008,7 +1008,7 @@ function renderSaved(){
   var all=savedList().map(function(id){return BYID[id]}).filter(Boolean);
   if(!all.length){
     $('savedFilters').innerHTML='';
-    $('savedGrid').innerHTML='<div class="empty" style="grid-column:1/-1;"><i class="fa-regular fa-star"></i><p>Nothing saved yet.</p><p style="margin-top:.7rem;"><a class="btn btn-outline" href="'+nhash(state.dashClass,'-','all')+'">Browse resources</a></p></div>';
+    $('savedGrid').innerHTML='<div class="sv-empty" style="grid-column:1/-1;"><span class="sv-ic"><i class="fa-regular fa-star"></i></span><strong>Nothing saved yet.</strong><span>Tap the star on any resource and it will wait for you here.</span><a class="btn btn-outline" style="margin-top:.4rem" href="'+nhash(state.dashClass,'-','all')+'">Browse resources</a></div>';
     return;
   }
   var subjKeys={};all.forEach(function(r){subjKeys[r.subj||'_all']=true});
@@ -1325,6 +1325,7 @@ function route(){
   else if(tab==='careers')renderCareers();
   else if(tab==='coding')renderCoding();
   if(tab!=='about'&&AB.full)setAboutFull(false);
+  if(tab!=='universe')document.body.classList.remove('uv-tab');
   aboutPushActive();
   window.scrollTo({top:0,left:0,behavior:'instant'});
 }
@@ -1559,7 +1560,7 @@ function updateFocusDisplay(){
     startBtn.classList.toggle('btn-ghost',FOCUS.running);
   }
   if(FOCUS.running){
-    document.title='⏱ '+formatFocusTime(secRem)+' — LFHS Academic Hub';
+    document.title=formatFocusTime(secRem)+' · Focus · LFHS Academic Hub';
   }
 }
 
@@ -1595,7 +1596,7 @@ function focusTick(){
         return;
       }
     }
-    toast('Focus session complete! Take a well-earned break ✓');
+    toast('Focus session complete! Take a well-earned break');
     return;
   }
   updateFocusDisplay();
@@ -3132,16 +3133,23 @@ function initQuiz(){
 /* ---- v19: Antigravity Universe tab (loads the simulation only when opened) ---- */
 var UV={css:false};
 function initUniverse(){var f=$('universeFrame');if(f&&!f.getAttribute('src'))f.src=f.dataset.src;uvFit();requestAnimationFrame(uvFit)}
-/* The simulation fills the whole tab: measure what is left of the viewport below the frame's top edge */
+/* The simulation sits edge to edge between the header, the sidebar and the bottom nav (all stay visible).
+   It is fixed to those measured edges, so phone toolbars and page scroll cannot make it jump. */
 function uvFit(){
-  var f=$('universeFrame');if(!f||UV.css||state.tab!=='universe')return;
-  var bn=document.querySelector('.bottom-nav'),res=12;
-  if(bn&&getComputedStyle(bn).display!=='none')res+=bn.offsetHeight;
-  var h=Math.round(window.innerHeight-f.getBoundingClientRect().top-res);
-  f.style.setProperty('--uv-h',Math.max(420,h)+'px');
+  var f=$('universeFrame');if(!f)return;
+  var on=state.tab==='universe';
+  document.body.classList.toggle('uv-tab',on);
+  if(!on||UV.css)return;
+  var h=document.querySelector('.site-header'),sb=document.querySelector('.sidebar'),bn=document.querySelector('.bottom-nav');
+  var vh=(window.visualViewport&&window.visualViewport.height)||window.innerHeight;
+  var top=h?Math.max(0,Math.round(h.getBoundingClientRect().bottom)):0;
+  var left=0;if(sb&&getComputedStyle(sb).display!=='none')left=Math.max(0,Math.round(sb.getBoundingClientRect().right));
+  var bottom=0;if(bn&&getComputedStyle(bn).display!=='none')bottom=Math.max(0,Math.round(window.innerHeight-bn.getBoundingClientRect().top));
+  f.style.setProperty('--uv-t',top+'px');f.style.setProperty('--uv-l',left+'px');f.style.setProperty('--uv-b',bottom+'px');
 }
 window.addEventListener('resize',function(){uvFit()});
 window.addEventListener('orientationchange',function(){setTimeout(uvFit,250)});
+if(window.visualViewport)window.visualViewport.addEventListener('resize',function(){uvFit()});
 function uvFrame(){return $('universeFrame')}
 function uvIsFull(){var f=uvFrame();return !!f&&(fsEl()===f||f.classList.contains('uv-full'))}
 function uvPushActive(){
@@ -3817,7 +3825,7 @@ function renderFlashcardUI(){
     + '<div class="flashcard-container" data-fc-flip="1" role="button" tabindex="0" aria-pressed="' + String(FC.flipped) + '" aria-label="Flashcard. Tap or press Space or Enter to flip">'
     + '<div class="flashcard' + (FC.flipped ? ' flipped' : '') + '" id="fcCard">'
     + '<div class="flashcard-face flashcard-front">'
-    + '<div class="flashcard-kicker"><span>' + esc(c.subj.toUpperCase()) + '</span><span>Tap to flip ↻</span></div>'
+    + '<div class="flashcard-kicker"><span>' + esc(c.subj.toUpperCase()) + '</span><span>Tap to flip <i class="fa-solid fa-rotate" aria-hidden="true"></i></span></div>'
     + (c.gen ? '<span class="gen-tag" title="Not taken from your textbooks">general answer*</span>' : '')
     + '<div class="flashcard-body">' + esc(c.q) + '</div>'
     + '<div class="flashcard-hint"><i class="fa-regular fa-hand-pointer"></i> Tap card or press Space or Enter to reveal the answer</div>'

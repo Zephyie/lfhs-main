@@ -231,16 +231,23 @@ function initQuiz(){
 /* ---- v19: Antigravity Universe tab (loads the simulation only when opened) ---- */
 var UV={css:false};
 function initUniverse(){var f=$('universeFrame');if(f&&!f.getAttribute('src'))f.src=f.dataset.src;uvFit();requestAnimationFrame(uvFit)}
-/* The simulation fills the whole tab: measure what is left of the viewport below the frame's top edge */
+/* The simulation sits edge to edge between the header, the sidebar and the bottom nav (all stay visible).
+   It is fixed to those measured edges, so phone toolbars and page scroll cannot make it jump. */
 function uvFit(){
-  var f=$('universeFrame');if(!f||UV.css||state.tab!=='universe')return;
-  var bn=document.querySelector('.bottom-nav'),res=12;
-  if(bn&&getComputedStyle(bn).display!=='none')res+=bn.offsetHeight;
-  var h=Math.round(window.innerHeight-f.getBoundingClientRect().top-res);
-  f.style.setProperty('--uv-h',Math.max(420,h)+'px');
+  var f=$('universeFrame');if(!f)return;
+  var on=state.tab==='universe';
+  document.body.classList.toggle('uv-tab',on);
+  if(!on||UV.css)return;
+  var h=document.querySelector('.site-header'),sb=document.querySelector('.sidebar'),bn=document.querySelector('.bottom-nav');
+  var vh=(window.visualViewport&&window.visualViewport.height)||window.innerHeight;
+  var top=h?Math.max(0,Math.round(h.getBoundingClientRect().bottom)):0;
+  var left=0;if(sb&&getComputedStyle(sb).display!=='none')left=Math.max(0,Math.round(sb.getBoundingClientRect().right));
+  var bottom=0;if(bn&&getComputedStyle(bn).display!=='none')bottom=Math.max(0,Math.round(window.innerHeight-bn.getBoundingClientRect().top));
+  f.style.setProperty('--uv-t',top+'px');f.style.setProperty('--uv-l',left+'px');f.style.setProperty('--uv-b',bottom+'px');
 }
 window.addEventListener('resize',function(){uvFit()});
 window.addEventListener('orientationchange',function(){setTimeout(uvFit,250)});
+if(window.visualViewport)window.visualViewport.addEventListener('resize',function(){uvFit()});
 function uvFrame(){return $('universeFrame')}
 function uvIsFull(){var f=uvFrame();return !!f&&(fsEl()===f||f.classList.contains('uv-full'))}
 function uvPushActive(){

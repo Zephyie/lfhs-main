@@ -41,7 +41,7 @@ function updateFocusDisplay(){
     startBtn.classList.toggle('btn-ghost',FOCUS.running);
   }
   if(FOCUS.running){
-    document.title='⏱ '+formatFocusTime(secRem)+' — LFHS Academic Hub';
+    document.title=formatFocusTime(secRem)+' · Focus · LFHS Academic Hub';
   }
 }
 
@@ -77,7 +77,7 @@ function focusTick(){
         return;
       }
     }
-    toast('Focus session complete! Take a well-earned break ✓');
+    toast('Focus session complete! Take a well-earned break');
     return;
   }
   updateFocusDisplay();

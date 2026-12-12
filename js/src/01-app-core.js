@@ -1007,7 +1007,7 @@ function renderSaved(){
   var all=savedList().map(function(id){return BYID[id]}).filter(Boolean);
   if(!all.length){
     $('savedFilters').innerHTML='';
-    $('savedGrid').innerHTML='<div class="empty" style="grid-column:1/-1;"><i class="fa-regular fa-star"></i><p>Nothing saved yet.</p><p style="margin-top:.7rem;"><a class="btn btn-outline" href="'+nhash(state.dashClass,'-','all')+'">Browse resources</a></p></div>';
+    $('savedGrid').innerHTML='<div class="sv-empty" style="grid-column:1/-1;"><span class="sv-ic"><i class="fa-regular fa-star"></i></span><strong>Nothing saved yet.</strong><span>Tap the star on any resource and it will wait for you here.</span><a class="btn btn-outline" style="margin-top:.4rem" href="'+nhash(state.dashClass,'-','all')+'">Browse resources</a></div>';
     return;
   }
   var subjKeys={};all.forEach(function(r){subjKeys[r.subj||'_all']=true});
@@ -1324,6 +1324,7 @@ function route(){
   else if(tab==='careers')renderCareers();
   else if(tab==='coding')renderCoding();
   if(tab!=='about'&&AB.full)setAboutFull(false);
+  if(tab!=='universe')document.body.classList.remove('uv-tab');
   aboutPushActive();
   window.scrollTo({top:0,left:0,behavior:'instant'});
 }

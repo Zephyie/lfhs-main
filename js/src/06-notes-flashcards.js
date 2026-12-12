@@ -629,7 +629,7 @@ function renderFlashcardUI(){
     + '<div class="flashcard-container" data-fc-flip="1" role="button" tabindex="0" aria-pressed="' + String(FC.flipped) + '" aria-label="Flashcard. Tap or press Space or Enter to flip">'
     + '<div class="flashcard' + (FC.flipped ? ' flipped' : '') + '" id="fcCard">'
     + '<div class="flashcard-face flashcard-front">'
-    + '<div class="flashcard-kicker"><span>' + esc(c.subj.toUpperCase()) + '</span><span>Tap to flip ↻</span></div>'
+    + '<div class="flashcard-kicker"><span>' + esc(c.subj.toUpperCase()) + '</span><span>Tap to flip <i class="fa-solid fa-rotate" aria-hidden="true"></i></span></div>'
     + (c.gen ? '<span class="gen-tag" title="Not taken from your textbooks">general answer*</span>' : '')
     + '<div class="flashcard-body">' + esc(c.q) + '</div>'
     + '<div class="flashcard-hint"><i class="fa-regular fa-hand-pointer"></i> Tap card or press Space or Enter to reveal the answer</div>'
