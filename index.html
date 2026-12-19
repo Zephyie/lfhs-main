@@ -2080,6 +2080,7 @@ body.ab-open .ab-exit{display:inline-flex}
 <link rel="stylesheet" href="/styles/motion.css">
 <link rel="stylesheet" href="/styles/about.css">
 <link rel="stylesheet" href="/styles/universe.css">
+<link rel="stylesheet" href="/styles/guides.css">
 <link rel="stylesheet" href="/styles/refresh.css">
 </head>
 <body>
@@ -2500,27 +2501,29 @@ body.ab-open .ab-exit{display:inline-flex}
           </div>
           <figure class="uvs-fig"><canvas data-fig="solar" role="img" aria-label="Four planets orbiting a star, inner planets moving faster"></canvas></figure>
         </header>
-        <article class="uvs-row uvs-r">
+        <div class="uvs-tabs" id="uvsTabs" role="tablist" aria-label="Chapters"><button type="button" role="tab" id="uvsT0" aria-controls="uvsP0" aria-selected="true" tabindex="0" data-i="0">Distance</button><button type="button" role="tab" id="uvsT1" aria-controls="uvsP1" aria-selected="false" tabindex="-1" data-i="1">Orbits</button><button type="button" role="tab" id="uvsT2" aria-controls="uvsP2" aria-selected="false" tabindex="-1" data-i="2">Slingshots</button><button type="button" role="tab" id="uvsT3" aria-controls="uvsP3" aria-selected="false" tabindex="-1" data-i="3">Black holes</button><button type="button" role="tab" id="uvsT4" aria-controls="uvsP4" aria-selected="false" tabindex="-1" data-i="4">Three bodies</button><button type="button" role="tab" id="uvsT5" aria-controls="uvsP5" aria-selected="false" tabindex="-1" data-i="5">Simulator</button></div>
+        <article class="uvs-row uvs-p" role="tabpanel" id="uvsP0" aria-labelledby="uvsT0">
           <div class="uvs-txt"><h3>Pull falls off with the square of distance</h3><p>Newton's law of gravitation says two masses attract with a force that grows with their masses and shrinks with the square of the distance between them. Move twice as far away and the pull is a quarter as strong. Three times as far, a ninth.</p><p class="uvs-try"><b>Try it:</b> change the Gravitational Constant slider and watch orbits tighten or loosen.</p></div>
           <figure class="uvs-fig"><canvas data-fig="inverse" role="img" aria-label="Two bodies: the arrow shows the pull on the smaller one as the distance changes."></canvas><figcaption>Two bodies: the arrow shows the pull on the smaller one as the distance changes.</figcaption></figure>
         </article>
-        <article class="uvs-row uvs-r">
+        <article class="uvs-row uvs-p" role="tabpanel" id="uvsP1" aria-labelledby="uvsT1" hidden>
           <div class="uvs-txt"><h3>An orbit is a fall that keeps missing</h3><p>Fire a cannonball sideways from a high mountain and faster shots land farther away. At about 7.9 km/s near Earth's surface the ground curves away as fast as the ball falls, so it never lands. The International Space Station moves at roughly 7.7 km/s and circles Earth about once every 90 minutes.</p><p class="uvs-try"><b>Try it:</b> launch a planet with a short drag, then with a long one, and compare the paths.</p></div>
           <figure class="uvs-fig"><canvas data-fig="orbit" role="img" aria-label="Three launches from the same height: too slow, just right, and faster."></canvas><figcaption>Three launches from the same height: too slow, just right, and faster.</figcaption></figure>
         </article>
-        <article class="uvs-row uvs-r">
+        <article class="uvs-row uvs-p" role="tabpanel" id="uvsP2" aria-labelledby="uvsT2" hidden>
           <div class="uvs-txt"><h3>A close pass can add speed</h3><p>A spacecraft that flies past a moving planet can leave faster than it arrived, borrowing a little of the planet's orbital motion. Voyager 2 used flybys of Jupiter, Saturn and Uranus to reach Neptune in about 12 years instead of about 30.</p><p class="uvs-try"><b>Try it:</b> launch a comet past a gas giant and watch its path bend.</p></div>
           <figure class="uvs-fig"><canvas data-fig="sling" role="img" aria-label="A spacecraft passing a moving planet, seen from the Sun. Units are arbitrary."></canvas><figcaption>A spacecraft passing a moving planet, seen from the Sun. Units are arbitrary.</figcaption></figure>
         </article>
-        <article class="uvs-row uvs-r">
+        <article class="uvs-row uvs-p" role="tabpanel" id="uvsP3" aria-labelledby="uvsT3" hidden>
           <div class="uvs-txt"><h3>A black hole pulls like any other mass, until you get close</h3><p>From far away, a black hole's gravity is the same as that of a star with the same mass. If the Sun became a black hole, the planets would keep their orbits. The difference is the event horizon: inside it, escaping would take a speed greater than the speed of light. For one solar mass, that boundary is only about 3 km from the centre.</p><p class="uvs-try"><b>Try it:</b> load the Accretion preset and watch material speed up as it falls inward.</p></div>
           <figure class="uvs-fig"><canvas data-fig="hole" role="img" aria-label="Gas orbiting a black hole. The inner gas moves fastest."></canvas><figcaption>Gas orbiting a black hole. The inner gas moves fastest.</figcaption></figure>
         </article>
-        <article class="uvs-row uvs-r">
+        <article class="uvs-row uvs-p" role="tabpanel" id="uvsP4" aria-labelledby="uvsT4" hidden>
           <div class="uvs-txt"><h3>Three bodies are already too many for a formula</h3><p>Two bodies move in tidy ellipses that Newton solved exactly. Add a third and there is no general closed-form solution. For most starting positions the motion is chaotic, so a tiny change grows into a very different path. The practical answer is to simulate, which is what this program does.</p><p class="uvs-try"><b>Try it:</b> load the Three-Body preset, restart it, and compare the two runs.</p></div>
           <figure class="uvs-fig"><canvas data-fig="three" role="img" aria-label="The same three stars twice, with one star in run B nudged by 0.001."></canvas><figcaption>The same three stars twice, with one star in run B nudged by 0.001.</figcaption></figure>
         </article>
-        <section class="uvs-how uvs-r" aria-label="Inside the simulator">
+        <article class="uvs-sim uvs-p" role="tabpanel" id="uvsP5" aria-labelledby="uvsT5" hidden>
+          <div class="uvs-how">
           <h3>Inside the simulator</h3>
           <dl>
             <dt>Launch</dt><dd>Pick a body type, then drag back and release. A longer drag means a faster launch.</dd>
@@ -2529,30 +2532,43 @@ body.ab-open .ab-exit{display:inline-flex}
             <dt><kbd>R</kbd></dt><dd>Reverse gravity.</dd>
             <dt><kbd>Esc</kbd></dt><dd>Stop following the selected body.</dd>
           </dl>
-        </section>
-        <section class="uvs-go uvs-r" aria-label="Open the simulator">
+        </div>
+          <div class="uvs-go">
           <p class="uvs-note">This is a simplified model for building intuition, not a tool for planning real missions.</p>
           <button type="button" class="uvs-btn" id="uvsEnter">Enter the Simulation <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
           <p class="uvs-hint">Opens full screen. Press Esc or the close button to come back.</p>
-        </section>
+        </div>
+        </article>
+        <nav class="uvs-pager" aria-label="Chapter navigation"><button type="button" class="uvs-prev" id="uvsPrev" hidden></button><span class="uvs-count" id="uvsCount" aria-live="polite">1 of 6</span><button type="button" class="uvs-next" id="uvsNext"></button></nav>
       </div>
     </section>
 
     <section id="tab-coding" class="tab-content" aria-label="PictoBlox and ICT">
       <div class="section-header">
         <h2 class="page-title">PictoBlox &amp; ICT Coding Corner</h2>
-        <p class="page-sub">Block-based coding, AI, robotics and IoT project ideas with step-by-step guidance.</p>
+        <p class="page-sub">Block-based coding, AI, robotics and IoT project ideas with step-by-step guidance, plus a map of the Kerala ICT syllabus, the tools you will use and quick references.</p>
       </div>
       <div class="callout"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><span>Need the software? <a href="https://pictoblox.ai/" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;font-weight:600;">Get PictoBlox (official)</a> &nbsp;-&nbsp; For the school ICT syllabus, see the <a href="#notes/10/ict/all" style="text-decoration:underline;font-weight:600;">Class 10 ICT resources</a>.</span></div>
-      <div id="codingGrid" class="resource-grid coding-balanced"></div>
+      <div class="subtabs" id="ictTabs" role="tablist" aria-label="ICT sections"><button type="button" role="tab" aria-selected="true" tabindex="0" data-p="ictProjects">Projects</button><button type="button" role="tab" aria-selected="false" tabindex="-1" data-p="ictSyllabus">Syllabus map</button><button type="button" role="tab" aria-selected="false" tabindex="-1" data-p="ictTools">Tools</button><button type="button" role="tab" aria-selected="false" tabindex="-1" data-p="ictRef">Quick reference</button></div>
+      <div class="sp" id="ictProjects" role="tabpanel">
+        <div id="ictFilters"></div>
+        <div id="codingGrid" class="resource-grid coding-balanced"></div>
+      </div>
+      <div class="sp" id="ictSyllabus" role="tabpanel" hidden><div id="ictSyllabusBox"></div></div>
+      <div class="sp" id="ictTools" role="tabpanel" hidden><div id="ictToolsBox"></div></div>
+      <div class="sp" id="ictRef" role="tabpanel" hidden><div id="ictRefBox"></div></div>
     </section>
 
     <section id="tab-careers" class="tab-content" aria-label="Career guidance">
       <div class="section-header">
         <h2 class="page-title">Career Guidance &amp; Higher Education</h2>
-        <p class="page-sub">Explore Higher Secondary streams, diploma courses and colleges, with links to official admission sites.</p>
+        <p class="page-sub">Explore Higher Secondary streams, diploma courses and colleges, with links to official admission sites. Four short sections: pathways, streams, careers and exams, and planning.</p>
       </div>
       <div class="callout warn"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><span><strong>General overview only.</strong> Admission rules, exam dates, eligibility and fees change every year. Always confirm on the official website linked on each card.</span></div>
+      <div class="subtabs" id="careerTabs" role="tablist" aria-label="Career guidance sections"><button type="button" role="tab" aria-selected="true" tabindex="0" data-p="cpPaths">Pathways</button><button type="button" role="tab" aria-selected="false" tabindex="-1" data-p="cpStreams">Streams</button><button type="button" role="tab" aria-selected="false" tabindex="-1" data-p="cpFields">Careers &amp; exams</button><button type="button" role="tab" aria-selected="false" tabindex="-1" data-p="cpPlan">Colleges &amp; planning</button></div>
+      <div class="sp" id="cpPaths" role="tabpanel">
+        <h3 class="section-title">After Class 10 at a glance</h3>
+        <div id="routeTable"></div>
       <h3 class="section-title">Official portals &amp; entrance exams</h3>
       <div class="chip-row" style="margin:.5rem 0 1.5rem;" id="officialLinks"></div>
       <h3 class="section-title">Pathways after Class 10</h3>
@@ -2578,11 +2594,17 @@ body.ab-open .ab-exit{display:inline-flex}
           </div>
         </div>
       </div>
+      </div>
+      <div class="sp" id="cpStreams" role="tabpanel" hidden><div id="streamBox"></div></div>
+      <div class="sp" id="cpFields" role="tabpanel" hidden><div id="fieldBox"></div></div>
+      <div class="sp" id="cpPlan" role="tabpanel" hidden>
       <div class="section-header block">
         <h3 class="section-title">Well-known colleges in Kerala</h3>
         <p class="section-note">Examples only. Not a ranking. Check each college's current prospectus.</p>
       </div>
       <div id="collegeGrid" class="resource-grid"></div>
+        <div id="planBox"></div>
+      </div>
     </section>
 
     <section id="tab-ai" class="tab-content" aria-label="AI study assistant">

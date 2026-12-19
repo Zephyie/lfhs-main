@@ -153,6 +153,37 @@ var UVS=(function(){
   }
   function kick(){if(!raf)raf=requestAnimationFrame(loop)}
 
+  /* ---------- chapter navigation ---------- */
+  var cur=0,TT=['Distance','Orbits','Slingshots','Black holes','Three bodies','The simulator'];
+  function show(i,focus){
+    var tabs=document.querySelectorAll('#uvsTabs [role=tab]'),panels=document.querySelectorAll('.uvs-p');
+    if(i<0||i>=panels.length)return;cur=i;
+    Array.prototype.forEach.call(tabs,function(t,k){t.setAttribute('aria-selected',k===i?'true':'false');t.tabIndex=k===i?0:-1});
+    Array.prototype.forEach.call(panels,function(p,k){p.hidden=k!==i});
+    var p=panels[i];p.classList.remove('uvs-anim');void p.offsetWidth;p.classList.add('uvs-anim');
+    var prev=Q('#uvsPrev'),next=Q('#uvsNext');
+    prev.hidden=i===0;prev.textContent='\u2190 '+(i>0?TT[i-1]:'');
+    next.hidden=i===panels.length-1;next.textContent=(i<panels.length-1?TT[i+1]:'')+' \u2192';
+    Q('#uvsCount').textContent=(i+1)+' of '+panels.length;
+    if(focus){tabs[i].focus();var r=Q('#uvsTabs').getBoundingClientRect();if(r.top<70)window.scrollTo({top:window.scrollY+r.top-90,behavior:'smooth'})}
+    kick();
+  }
+  function wireTabs(){
+    var bar=Q('#uvsTabs');if(!bar)return;
+    bar.addEventListener('click',function(e){var b=e.target.closest('[role=tab]');if(b)show(+b.dataset.i,false)});
+    bar.addEventListener('keydown',function(e){
+      var n=document.querySelectorAll('#uvsTabs [role=tab]').length,k=-1;
+      if(e.key==='ArrowRight')k=(cur+1)%n;else if(e.key==='ArrowLeft')k=(cur+n-1)%n;else if(e.key==='Home')k=0;else if(e.key==='End')k=n-1;
+      if(k>=0){e.preventDefault();show(k,true)}
+    });
+    Q('#uvsPrev').addEventListener('click',function(){show(cur-1,true)});
+    Q('#uvsNext').addEventListener('click',function(){show(cur+1,true)});
+    var sx0=0,sy0=0,area=Q('.uvs');
+    area.addEventListener('touchstart',function(e){sx0=e.touches[0].clientX;sy0=e.touches[0].clientY},{passive:true});
+    area.addEventListener('touchend',function(e){var dx=e.changedTouches[0].clientX-sx0,dy=e.changedTouches[0].clientY-sy0;if(Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy)*1.8&&!e.target.closest('.uvs-tabs')){show(cur+(dx<0?1:-1),false)}},{passive:true});
+    show(cur,false);
+  }
+
   /* ---------- reveal ---------- */
   function reveal(){
     var k=0;Array.prototype.forEach.call(document.querySelectorAll('.uvs-r'),function(el){
@@ -238,7 +269,7 @@ var UVS=(function(){
       var io2=new IntersectionObserver(function(en){en.forEach(function(x){if(x.isIntersecting)x.target.classList.add('in')})},{threshold:.1});
       Array.prototype.forEach.call(document.querySelectorAll('.uvs-r'),function(el){io2.observe(el)});
     }else{figs.forEach(function(f){f.vis=true});Array.prototype.forEach.call(document.querySelectorAll('.uvs-r'),function(el){el.classList.add('in')})}
-    makeOv();
+    makeOv();wireTabs();
     btn.addEventListener('click',enter);
     ['pointerenter','focus','touchstart'].forEach(function(e){btn.addEventListener(e,preload,{passive:true})});
     document.addEventListener('fullscreenchange',onFs);document.addEventListener('webkitfullscreenchange',onFs);

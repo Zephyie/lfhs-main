@@ -1019,24 +1019,6 @@ function renderSaved(){
   $('savedGrid').innerHTML=filtered.map(resourceCard).join('');
 }
 
-var CODING=[
-  {tag:'Beginner',icon:'fa-gamepad',h:200,title:'Interactive Maze Game',desc:'Create a sprite maze where the player moves with arrow keys, avoids obstacles and collects points.',meta:'PictoBlox logic',ask:'How to code a Maze Game in PictoBlox with block explanations?'},
-  {tag:'AI & Vision',icon:'fa-face-smile',h:280,title:'AI Face Detection & Emotion Detector',desc:'Use the PictoBlox AI extension to recognise faces and show emojis for different expressions.',meta:'AI extension',ask:'Step-by-step guide to build AI Face & Emotion Detector in PictoBlox'},
-  {tag:'Robotics & Hardware',icon:'fa-microchip',h:170,title:'Smart Home Light Automation',desc:'Simulate an automatic room light using LDR light-sensor blocks and conditional loops.',meta:'Hardware / IoT',ask:'How to simulate Smart Home LDR Light Automation in PictoBlox?'},
-  {tag:'Machine Learning',icon:'fa-hand',h:340,title:'Hand Gesture Rock-Paper-Scissors',desc:'Train a machine-learning model with webcam input to play Rock-Paper-Scissors.',meta:'ML extension',ask:'How to train Machine Learning model in PictoBlox for Gesture Game?'}
-];
-function renderCoding(){
-  $('codingGrid').innerHTML=CODING.map(function(c){
-    return '<article class="rc" style="--h:'+c.h+'">'
-      +'<div class="rc-top"><span class="tag"><i class="fa-solid '+c.icon+'"></i> '+c.tag+'</span></div>'
-      +'<h3>'+esc(c.title)+'</h3>'
-      +'<p class="meta"><span><i class="fa-solid fa-cube"></i> '+esc(c.meta)+'</span></p>'
-      +'<p class="desc">'+esc(c.desc)+'</p>'
-      +'<div class="rc-foot"><span class="source">LFHS project idea</span>'
-      +'<button class="btn btn-primary btn-sm" type="button" data-ask="'+esc(c.ask)+'"><i class="fa-solid fa-wand-magic-sparkles"></i> Ask AI</button></div></article>';
-  }).join('');
-}
-
 var OFFICIAL=[
   ['HSCAP (+1 admission)','https://hscap.kerala.gov.in/','Higher Secondary Centralised Admission Process'],
   ['VHSE (+1 Vocational)','https://www.vhse.kerala.gov.in/','Vocational Higher Secondary admission'],
@@ -1319,7 +1301,7 @@ function route(){
   else if(tab==='universe')initUniverse();
   else if(tab==='about')initAbout();
   else if(tab==='creators'){renderUpdates();markUpdatesSeen()}
-  else if(tab==='careers')renderCareers();
+  else if(tab==='careers'){renderCareers();careersInit()}
   else if(tab==='coding')renderCoding();
   if(tab!=='about'&&AB.full)setAboutFull(false);
   uvsTab(tab==='universe');
