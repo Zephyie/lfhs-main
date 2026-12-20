@@ -1,10 +1,11 @@
-// Data checks for the ICT and Career tabs (js/src/12-ict-careers.js): every table the renderers index into stays consistent.
+// Data checks for the ICT and Career tabs (data in js/src/12-ict-careers.js, UI and extra tables in js/src/13-guides-ui.js):
+// every table the renderers index into stays consistent.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-const src = fs.readFileSync('js/src/12-ict-careers.js', 'utf8');
+const src = fs.readFileSync('js/src/12-ict-careers.js', 'utf8') + '\n' + fs.readFileSync('js/src/13-guides-ui.js', 'utf8');
 const store = {};
 const sandbox = {
   localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); } },
