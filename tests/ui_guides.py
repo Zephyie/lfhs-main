@@ -59,7 +59,7 @@ try:
             pg.click(".gx-sheet [data-sdone]")
             check("Mark done works on its own", pg.locator(".gx-sheet [data-sdone]").inner_text() == "Done")
             pg.click(".gx-x"); pg.wait_for_timeout(300)
-            check("done tile shows a check and the count updates", pg.locator("#codingGrid .gx-tile.is-done").count() == 1 and "1 of 22 done" in pg.inner_text("#ictFilters"))
+            check("done tile shows a check and the count updates", pg.locator("#codingGrid .gx-tile.is-done").count() == 1 and pg.inner_text("#gxHeroIct [data-k=done]").strip() == "1")
             check("focus returns to the tile", pg.evaluate("document.activeElement.classList.contains('gx-tile')"))
             pg.click('[data-ic="py"]'); check("category filter", pg.locator("#codingGrid .gx-tile").count() == 6)
             pg.click('[data-il="Advanced"]'); check("category and level together show empty message", pg.locator("#codingGrid .gx-tile").count() == 0 and "No projects" in pg.inner_text("#codingGrid"))
