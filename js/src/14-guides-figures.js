@@ -32,7 +32,7 @@ function gxOn(el){
 function gxWatch(root){
   var els=(root||document).querySelectorAll('.gx-rv:not(.in)');
   if(!('IntersectionObserver' in window)||!gxMo()){Array.prototype.forEach.call(els,gxOn);return}
-  if(!gxWatch.io)gxWatch.io=new IntersectionObserver(function(es){es.forEach(function(x){if(x.isIntersecting){gxWatch.io.unobserve(x.target);gxOn(x.target)}})},{threshold:.12});
+  if(!gxWatch.io)gxWatch.io=new IntersectionObserver(function(es){es.forEach(function(x){if(x.isIntersecting){gxWatch.io.unobserve(x.target);gxOn(x.target)}})},{threshold:.02});
   Array.prototype.forEach.call(els,function(e){gxWatch.io.observe(e)});
 }
 function gxCountUp(el){

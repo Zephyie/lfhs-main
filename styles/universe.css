@@ -19,10 +19,10 @@
 .uvs-how dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: .55rem 1.2rem; font-size: .92rem; line-height: 1.55; }
 .uvs-how dt { font-weight: 650; color: var(--text-heading); }
 .uvs-how dd { margin: 0; color: var(--text-muted); }
-.uvs-how kbd { font: 600 .78rem/1 inherit; padding: .18rem .45rem; border: 1px solid var(--border-strong); border-bottom-width: 2px; border-radius: 6px; background: var(--card-bg); color: var(--text-heading); }
+.uvs-how kbd { font: inherit; font-weight: 600; font-size: .78rem; line-height: 1; padding: .18rem .45rem; border: 1px solid var(--border-strong); border-bottom-width: 2px; border-radius: 6px; background: var(--card-bg); color: var(--text-heading); }
 .uvs-go { padding: 2rem 0 .5rem; border-top: 1px solid var(--border); text-align: center; }
 .uvs-note { max-width: 44em; margin: 0 auto 1.6rem; font-size: .84rem; line-height: 1.6; color: var(--text-muted); }
-.uvs-btn { display: inline-flex; align-items: center; gap: .8rem; padding: .95rem 1.5rem .95rem 1.8rem; border-radius: 12px; border: 1px solid #2a3556; background: #0a0f1d; color: #f3f6ff; font: 650 1rem inherit; letter-spacing: -.005em; cursor: pointer; transition: border-color .25s ease, background .25s ease; }
+.uvs-btn { display: inline-flex; align-items: center; gap: .8rem; padding: .95rem 1.5rem .95rem 1.8rem; border-radius: 12px; border: 1px solid #2a3556; background: #0a0f1d; color: #f3f6ff; font: inherit; font-weight: 650; font-size: 1rem; letter-spacing: -.005em; cursor: pointer; transition: border-color .25s ease, background .25s ease; }
 .uvs-btn:hover { border-color: #ff9a3c; background: #11182c; }
 .uvs-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 .uvs-btn svg { width: 1.15em; height: 1.15em; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform .25s ease; }
@@ -56,7 +56,7 @@
 /* Chapter navigation */
 .uvs-tabs { display: flex; gap: 1.4rem; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--border); margin: 0 0 .4rem; }
 .uvs-tabs::-webkit-scrollbar { display: none; }
-.uvs-tabs button { position: relative; flex: none; padding: .75rem 0; border: 0; background: none; color: var(--text-muted); font: 600 .88rem inherit; cursor: pointer; }
+.uvs-tabs button { position: relative; flex: none; padding: .75rem 0; border: 0; background: none; color: var(--text-muted); font: inherit; font-weight: 600; font-size: .88rem; cursor: pointer; }
 .uvs-tabs button:hover { color: var(--text-heading); }
 .uvs-tabs button[aria-selected="true"] { color: var(--primary); }
 .uvs-tabs button[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--primary); }
@@ -68,7 +68,7 @@
 .uvs-sim .uvs-how { border-top: 0; padding-top: 0; }
 .uvs-sim .uvs-go { padding-top: 1.6rem; margin-top: .6rem; }
 .uvs-pager { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: .6rem; padding-top: 1rem; border-top: 1px solid var(--border); }
-.uvs-pager button { display: inline-flex; align-items: center; gap: .5rem; padding: .6rem .9rem; border-radius: 10px; border: 1px solid var(--border); background: var(--card-bg); color: var(--text-heading); font: 600 .85rem inherit; cursor: pointer; transition: border-color .2s ease, color .2s ease; }
+.uvs-pager button { display: inline-flex; align-items: center; gap: .5rem; padding: .6rem .9rem; border-radius: 10px; border: 1px solid var(--border); background: var(--card-bg); color: var(--text-heading); font: inherit; font-weight: 600; font-size: .85rem; cursor: pointer; transition: border-color .2s ease, color .2s ease; }
 .uvs-pager button:hover { border-color: var(--primary); color: var(--primary); }
 .uvs-pager button[hidden] { display: none; }
 .uvs-pager .uvs-prev { margin-right: auto; }

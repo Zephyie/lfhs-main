@@ -22,7 +22,7 @@ body .src-mode-seg { background: var(--surface-2); border: 1px solid var(--borde
 body .src-mode-seg button { border-radius: 999px; }
 body .src-mode-seg button[aria-selected="true"] { background: var(--card-bg); color: var(--text-heading); box-shadow: var(--shadow-xs); }
 body .src-mode-hint { font-size: .74rem; color: var(--text-muted); }
-body #tab-notes .notes-sub-nav { display: flex; gap: 1.5rem; overflow-x: auto; scrollbar-width: none; padding: 0; margin: 0 0 1.1rem; border-bottom: 1px solid var(--border); background: none; }
+body #tab-notes .notes-sub-nav { display: flex; gap: 1.5rem; overflow-x: auto; scrollbar-width: none; padding: 0 1.5rem 0 0; margin: 0 0 1.1rem; border-bottom: 1px solid var(--border); background: none; }
 body #tab-notes .notes-sub-nav::-webkit-scrollbar { display: none; }
 body #tab-notes .notes-sub-nav .chip { position: relative; flex: none; min-height: 0; padding: .7rem 0; border: 0; border-radius: 0; background: none; color: var(--text-muted); font-weight: 600; font-size: .86rem; box-shadow: none; }
 body #tab-notes .notes-sub-nav .chip:hover { color: var(--text-heading); background: none; }

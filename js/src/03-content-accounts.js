@@ -493,7 +493,7 @@ $('noticeExit').addEventListener('click',exitCreator);
 $('noticeMore').addEventListener('click',function(){CS.showAll=!CS.showAll;renderNoticeBoard()});
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&creatorBack&&creatorBack.classList.contains('show'))requestClose()});
 /* ===== Accounts: log in on any device, sync study data, guest mode, creator access ===== */
-var SYNC_KEYS=['lfhs.tasks','lfhs.progress','lfhs.saved','lfhs.recent','lfhs.recentSearch','lfhs.class','lfhs.theme','lfhs.focusStats','lfhs.flashcards','lfhs.quizHistory','lfhs.mockExams','lfhs.aiSaved','lfhs.updSeen'];
+var SYNC_KEYS=['lfhs.tasks','lfhs.progress','lfhs.saved','lfhs.recent','lfhs.recentSearch','lfhs.class','lfhs.theme','lfhs.focusStats','lfhs.flashcards','lfhs.quizHistory','lfhs.mockExams','lfhs.aiSaved','lfhs.updSeen','lfhs.ict.done','lfhs.ict.steps','lfhs.cr.ask'];
 var AC={token:null,username:null,role:null,isOwner:false,classAccount:false,timer:null,pending:false,last:'',statusIssue:'',syncVersion:0};
 function acctCall(body,keepalive){
   var h={'Content-Type':'application/json'};if(AC.token)h.Authorization='Bearer '+AC.token;
@@ -502,7 +502,7 @@ function acctCall(body,keepalive){
     .catch(function(){return {ok:false,status:0,data:{}}});
 }
 function localData(){var d={};SYNC_KEYS.forEach(function(k){var v=store.getRaw(k,null);if(v!==null){try{d[k.slice(5)]=JSON.parse(v)}catch(e){}}});return d}
-function applyRemote(d){SYNC_KEYS.forEach(function(k){var n=k.slice(5);if(d&&d[n]!==undefined){try{localStorage.setItem(k,JSON.stringify(d[n]))}catch(e){}}})}
+function applyRemote(d){SYNC_KEYS.forEach(function(k){var n=k.slice(5);if(d&&d[n]!==undefined){try{localStorage.setItem(k,JSON.stringify(d[n]))}catch(e){}}});if(typeof gxLoad==='function'){if(typeof ictDone!=='undefined')ictDone=gxLoad('lfhs.ict.done');if(typeof ictSteps!=='undefined')ictSteps=gxLoad('lfhs.ict.steps');if(typeof crAsked!=='undefined')crAsked=gxLoad('lfhs.cr.ask')}}
 function hasLocal(){return SYNC_KEYS.some(function(k){return store.getRaw(k,null)!==null})}
 function clearSyncLocal(){SYNC_KEYS.forEach(function(k){store.remove(k)})}
 function setSession(s){AC.token=s.token;AC.username=s.username;AC.role=s.role;AC.isOwner=s.isOwner===true;AC.classAccount=s.classAccount===true;store.set('lfhs.session',{token:s.token,username:s.username,role:s.role,classAccount:AC.classAccount});updateAccountLabel();applyRole()}

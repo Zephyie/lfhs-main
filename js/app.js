@@ -2416,7 +2416,7 @@ $('noticeExit').addEventListener('click',exitCreator);
 $('noticeMore').addEventListener('click',function(){CS.showAll=!CS.showAll;renderNoticeBoard()});
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&creatorBack&&creatorBack.classList.contains('show'))requestClose()});
 /* ===== Accounts: log in on any device, sync study data, guest mode, creator access ===== */
-var SYNC_KEYS=['lfhs.tasks','lfhs.progress','lfhs.saved','lfhs.recent','lfhs.recentSearch','lfhs.class','lfhs.theme','lfhs.focusStats','lfhs.flashcards','lfhs.quizHistory','lfhs.mockExams','lfhs.aiSaved','lfhs.updSeen'];
+var SYNC_KEYS=['lfhs.tasks','lfhs.progress','lfhs.saved','lfhs.recent','lfhs.recentSearch','lfhs.class','lfhs.theme','lfhs.focusStats','lfhs.flashcards','lfhs.quizHistory','lfhs.mockExams','lfhs.aiSaved','lfhs.updSeen','lfhs.ict.done','lfhs.ict.steps','lfhs.cr.ask'];
 var AC={token:null,username:null,role:null,isOwner:false,classAccount:false,timer:null,pending:false,last:'',statusIssue:'',syncVersion:0};
 function acctCall(body,keepalive){
   var h={'Content-Type':'application/json'};if(AC.token)h.Authorization='Bearer '+AC.token;
@@ -2425,7 +2425,7 @@ function acctCall(body,keepalive){
     .catch(function(){return {ok:false,status:0,data:{}}});
 }
 function localData(){var d={};SYNC_KEYS.forEach(function(k){var v=store.getRaw(k,null);if(v!==null){try{d[k.slice(5)]=JSON.parse(v)}catch(e){}}});return d}
-function applyRemote(d){SYNC_KEYS.forEach(function(k){var n=k.slice(5);if(d&&d[n]!==undefined){try{localStorage.setItem(k,JSON.stringify(d[n]))}catch(e){}}})}
+function applyRemote(d){SYNC_KEYS.forEach(function(k){var n=k.slice(5);if(d&&d[n]!==undefined){try{localStorage.setItem(k,JSON.stringify(d[n]))}catch(e){}}});if(typeof gxLoad==='function'){if(typeof ictDone!=='undefined')ictDone=gxLoad('lfhs.ict.done');if(typeof ictSteps!=='undefined')ictSteps=gxLoad('lfhs.ict.steps');if(typeof crAsked!=='undefined')crAsked=gxLoad('lfhs.cr.ask')}}
 function hasLocal(){return SYNC_KEYS.some(function(k){return store.getRaw(k,null)!==null})}
 function clearSyncLocal(){SYNC_KEYS.forEach(function(k){store.remove(k)})}
 function setSession(s){AC.token=s.token;AC.username=s.username;AC.role=s.role;AC.isOwner=s.isOwner===true;AC.classAccount=s.classAccount===true;store.set('lfhs.session',{token:s.token,username:s.username,role:s.role,classAccount:AC.classAccount});updateAccountLabel();applyRole()}
@@ -6044,7 +6044,7 @@ var gxLate;
 var GX_ICON={block:'puzzle-piece',py:'terminal',web:'globe',design:'pen-nib',robot:'microchip',ai:'brain'};
 function gxIco(hue,icon){return '<span class="gx-ico gx-h-'+hue+'" aria-hidden="true"><i class="fa-solid fa-'+icon+'"></i></span>'}
 function gxLoad(k){var v;try{v=JSON.parse(localStorage.getItem(k)||'{}')}catch(e){v={}}return v&&typeof v==='object'?v:{}}
-function gxSave(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function gxSave(k,v){if(typeof store!=='undefined'&&store.set){store.set(k,v);return}try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function gxFind(list,id){for(var i=0;i<list.length;i++){if(list[i][0]===id)return list[i]}return null}
 function gxTrim(tab,sub,note){
   var t=document.getElementById(tab);if(!t)return;
@@ -6171,7 +6171,8 @@ function ictRef(){
 function gxCopy(btn){
   var code=btn.parentNode.querySelector('code'),txt=code?code.textContent:'';
   function ok(){btn.textContent='Copied';setTimeout(function(){btn.textContent='Copy'},1600)}
-  try{navigator.clipboard.writeText(txt).then(ok,function(){})}catch(e){var t=document.createElement('textarea');t.value=txt;t.style.cssText='position:fixed;opacity:0';document.body.appendChild(t);t.select();try{document.execCommand('copy');ok()}catch(x){}document.body.removeChild(t)}
+  function fallback(){var t=document.createElement('textarea');t.value=txt;t.style.cssText='position:fixed;opacity:0';document.body.appendChild(t);t.select();try{if(document.execCommand('copy'))ok()}catch(x){}document.body.removeChild(t)}
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(ok,fallback)}else{fallback()}
 }
 var ictInited=false;
 function renderCoding(){
@@ -6354,7 +6355,7 @@ function gxOn(el){
 function gxWatch(root){
   var els=(root||document).querySelectorAll('.gx-rv:not(.in)');
   if(!('IntersectionObserver' in window)||!gxMo()){Array.prototype.forEach.call(els,gxOn);return}
-  if(!gxWatch.io)gxWatch.io=new IntersectionObserver(function(es){es.forEach(function(x){if(x.isIntersecting){gxWatch.io.unobserve(x.target);gxOn(x.target)}})},{threshold:.12});
+  if(!gxWatch.io)gxWatch.io=new IntersectionObserver(function(es){es.forEach(function(x){if(x.isIntersecting){gxWatch.io.unobserve(x.target);gxOn(x.target)}})},{threshold:.02});
   Array.prototype.forEach.call(els,function(e){gxWatch.io.observe(e)});
 }
 function gxCountUp(el){

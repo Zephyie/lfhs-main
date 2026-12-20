@@ -7,7 +7,7 @@ var gxLate;
 var GX_ICON={block:'puzzle-piece',py:'terminal',web:'globe',design:'pen-nib',robot:'microchip',ai:'brain'};
 function gxIco(hue,icon){return '<span class="gx-ico gx-h-'+hue+'" aria-hidden="true"><i class="fa-solid fa-'+icon+'"></i></span>'}
 function gxLoad(k){var v;try{v=JSON.parse(localStorage.getItem(k)||'{}')}catch(e){v={}}return v&&typeof v==='object'?v:{}}
-function gxSave(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function gxSave(k,v){if(typeof store!=='undefined'&&store.set){store.set(k,v);return}try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function gxFind(list,id){for(var i=0;i<list.length;i++){if(list[i][0]===id)return list[i]}return null}
 function gxTrim(tab,sub,note){
   var t=document.getElementById(tab);if(!t)return;
@@ -134,7 +134,8 @@ function ictRef(){
 function gxCopy(btn){
   var code=btn.parentNode.querySelector('code'),txt=code?code.textContent:'';
   function ok(){btn.textContent='Copied';setTimeout(function(){btn.textContent='Copy'},1600)}
-  try{navigator.clipboard.writeText(txt).then(ok,function(){})}catch(e){var t=document.createElement('textarea');t.value=txt;t.style.cssText='position:fixed;opacity:0';document.body.appendChild(t);t.select();try{document.execCommand('copy');ok()}catch(x){}document.body.removeChild(t)}
+  function fallback(){var t=document.createElement('textarea');t.value=txt;t.style.cssText='position:fixed;opacity:0';document.body.appendChild(t);t.select();try{if(document.execCommand('copy'))ok()}catch(x){}document.body.removeChild(t)}
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(ok,fallback)}else{fallback()}
 }
 var ictInited=false;
 function renderCoding(){

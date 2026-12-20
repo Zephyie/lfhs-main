@@ -1,11 +1,10 @@
 // LFHS Academic Hub - Offline Service Worker (Network-first for pages/code/data, SWR for static assets, network-only for APIs & PDFs)
-const CACHE_NAME = 'lfhs-cache-v46';
+const CACHE_NAME = 'lfhs-cache-v47';
 const APP_SHELL = [
   '/',
-  '/index.html',
-  '/antigravity.html',
-  '/about.html',
-  '/404.html',
+  '/antigravity',
+  '/about',
+  '/404',
   '/styles/tokens.css',
   '/styles/components.css',
   '/styles/motion.css',
@@ -34,8 +33,8 @@ const APP_SHELL = [
 
 // Easter-egg games are large (about 1.3 MB). They are NOT downloaded on install; they are cached the first time they are opened
 // (see the navigate handler) or when the student taps "Prepare for offline".
-const GAME_PAGES = ['/vanguard.html', '/hall-runner.html'];
-const SHELL_PAGES = APP_SHELL.filter((u) => u === '/' || u.endsWith('.html'));
+const GAME_PAGES = ['/vanguard', '/hall-runner'];
+const SHELL_PAGES = ['/', '/antigravity', '/about', '/404'];
 const NAV_TIMEOUT_MS = 4000;   // on a very slow connection, show the cached copy of a page after this long
 
 self.addEventListener('install', (event) => {
@@ -109,15 +108,17 @@ self.addEventListener('fetch', (event) => {
     event.waitUntil(network.then(() => {}, () => {}));
     event.respondWith(
       new Promise((resolve, reject) => {
-        network.then(resolve, reject);
+        let timer = null;
+        const done = (fn) => (val) => { if (timer) clearTimeout(timer); fn(val); };
+        network.then(done(resolve), done(reject));
         if (cacheable) {
-          setTimeout(() => {
+          timer = setTimeout(() => {
             caches.open(CACHE_NAME).then((cache) => cache.match(path)).then((hit) => { if (hit) resolve(hit); }).catch(() => {});
           }, NAV_TIMEOUT_MS);
         }
       }).catch(() => {
         return caches.open(CACHE_NAME).then((cache) =>
-          cache.match(event.request).then((requestedPage) => requestedPage || cache.match('/index.html').then((page) => page || cache.match('/') || new Response(
+          cache.match(path).then((byPath) => byPath || cache.match(event.request).then((requestedPage) => requestedPage || cache.match('/') || new Response(
             'LFHS Academic Hub is unavailable offline. Reconnect and try again.',
             { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } }
           )))
@@ -140,8 +141,10 @@ self.addEventListener('fetch', (event) => {
     event.waitUntil(network.then(() => {}, () => {}));
     event.respondWith(
       new Promise((resolve, reject) => {
-        network.then(resolve, reject);
-        setTimeout(() => { caches.match(event.request).then((hit) => { if (hit) resolve(hit); }).catch(() => {}); }, NAV_TIMEOUT_MS);
+        let timer = null;
+        const done = (fn) => (val) => { if (timer) clearTimeout(timer); fn(val); };
+        network.then(done(resolve), done(reject));
+        timer = setTimeout(() => { caches.match(event.request).then((hit) => { if (hit) resolve(hit); }).catch(() => {}); }, NAV_TIMEOUT_MS);
       }).catch(() => caches.match(event.request).then((hit) => hit || Response.error()))
     );
     return;

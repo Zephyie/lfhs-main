@@ -14,14 +14,14 @@ html[data-theme=light] #abxVines{mix-blend-mode:normal}
 @media(max-width:640px){.abx-card{grid-template-columns:1fr}}
 .abx-video{margin:.6rem 0;position:relative;border-radius:20px;overflow:hidden;border:1px solid var(--border);background:#040710}
 .abx-video video{display:block;width:100%;aspect-ratio:16/9;background:#040710}
-.abx-play{position:absolute;inset:0;display:grid;place-items:center;border:0;background:linear-gradient(transparent 55%,rgba(4,7,16,.7));cursor:pointer;color:#fff;font:700 .95rem inherit}
+.abx-play{position:absolute;inset:0;display:grid;place-items:center;border:0;background:linear-gradient(transparent 55%,rgba(4,7,16,.7));cursor:pointer;color:#fff;font:inherit;font-weight:700;font-size:.95rem}
 .abx-play[hidden]{display:none}
 .abx-play i{width:74px;height:74px;border-radius:50%;display:grid;place-items:center;background:rgba(90,180,255,.25);border:2px solid #8fd4ff;box-shadow:0 0 30px rgba(90,180,255,.6);animation:abxPulse 2.2s ease-in-out infinite;font-style:normal;font-size:1.7rem}
 .abx-cap{font-size:.85rem;opacity:.7;text-align:center;margin:.5rem 0 0}
 .abx-cz{text-align:center;padding:2.4rem 0 .8rem}
 .abx-cz p.abx-w{max-width:46ch;margin:0 auto 1.6rem;line-height:1.6;opacity:.82}
 .abx-bw{position:relative;display:inline-block;margin:14px 0}
-.abx-btn{position:relative;z-index:1;padding:1.05rem 2.5rem;border-radius:999px;border:2px solid #8f0a22;background:radial-gradient(circle at 50% 25%,#52071a,#16020a);color:#ffd9de;font:800 1.05rem inherit;letter-spacing:.16em;text-transform:uppercase;cursor:pointer;text-shadow:0 0 12px #ff2a4d;transition:box-shadow .3s,transform .2s}
+.abx-btn{position:relative;z-index:1;padding:1.05rem 2.5rem;border-radius:999px;border:2px solid #8f0a22;background:radial-gradient(circle at 50% 25%,#52071a,#16020a);color:#ffd9de;font:inherit;font-weight:800;font-size:1.05rem;letter-spacing:.16em;text-transform:uppercase;cursor:pointer;text-shadow:0 0 12px #ff2a4d;transition:box-shadow .3s,transform .2s}
 .abx-btn:hover:not(:disabled){box-shadow:0 0 34px rgba(255,30,70,.65);transform:scale(1.03)}
 .abx-btn:disabled{cursor:not-allowed}
 .abx-thorns,.abx-roots{position:absolute;left:-22px;top:-22px;pointer-events:none;overflow:visible;z-index:2}

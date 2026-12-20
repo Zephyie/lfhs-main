@@ -359,6 +359,33 @@ const cleanData = (d, opts = {}) => {
   } else if (typeof d.updSeen === 'string') {
     out.updSeen = str(d.updSeen, 40);
   }
+  if (d['ict.done'] && typeof d['ict.done'] === 'object' && !Array.isArray(d['ict.done'])) {
+    out['ict.done'] = {};
+    let c = 0;
+    for (const [k, v] of Object.entries(d['ict.done'])) {
+      if (c >= 100) break;
+      const key = str(k, 40);
+      if (key && v === true) { out['ict.done'][key] = true; c++; }
+    }
+  }
+  if (d['ict.steps'] && typeof d['ict.steps'] === 'object' && !Array.isArray(d['ict.steps'])) {
+    out['ict.steps'] = {};
+    let c = 0;
+    for (const [k, v] of Object.entries(d['ict.steps'])) {
+      if (c >= 100) break;
+      const key = str(k, 40);
+      if (key && Array.isArray(v)) { out['ict.steps'][key] = v.slice(0, 20).map(Boolean); c++; }
+    }
+  }
+  if (d['cr.ask'] && typeof d['cr.ask'] === 'object' && !Array.isArray(d['cr.ask'])) {
+    out['cr.ask'] = {};
+    let c = 0;
+    for (const [k, v] of Object.entries(d['cr.ask'])) {
+      if (c >= 50) break;
+      const key = str(k, 20);
+      if (key && v === true) { out['cr.ask'][key] = true; c++; }
+    }
+  }
   if (opts && opts.refreshTimestamp) {
     out.updatedAt = new Date().toISOString();
   } else if (typeof d.updatedAt === 'string' && !Number.isNaN(Date.parse(d.updatedAt))) {

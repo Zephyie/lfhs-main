@@ -8,12 +8,22 @@ import {
 } from './_kb.js';
 
 const envVal = (k, def = '') => { const v = String(process.env[k] || '').trim(); return !v || v.startsWith('PASTE_') ? def : v; };
+const RETIRED_MODELS = new Set([
+  'llama-3.1-8b-instant', 'llama-3.3-70b-versatile', 'llama3-70b-8192', 'llama3-8b-8192',
+  'gemma2-9b-it', 'mixtral-8x7b-32768', 'qwen/qwen3-32b', 'groq/compound', 'groq/compound-mini',
+  'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-pro', 'gemini-2.0-flash', 'gemini-2.0-flash-lite',
+  'gemini-1.5-flash', 'gemini-1.5-pro', 'nvidia/nemotron-3.5-lightning:free',
+]);
+const cleanModels = (raw, defaults) => {
+  const list = [...new Set(String(raw || '').split(',').map((s) => s.trim()).filter((m) => m && !RETIRED_MODELS.has(m.toLowerCase())))];
+  return list.length ? list : defaults;
+};
 const GEMINI_KEY = envVal('GEMINI_API_KEY');
-const GEMINI_MODELS = envVal('GEMINI_MODELS', 'gemini-2.5-flash,gemini-2.5-flash-lite').split(',').map((s) => s.trim()).filter(Boolean);
+const GEMINI_MODELS = cleanModels(envVal('GEMINI_MODELS'), ['gemini-3.5-flash-lite', 'gemini-3.8-flash']);
 const GROQ_KEY = envVal('GROQ_API_KEY');
-const GROQ_MODELS = envVal('GROQ_MODEL', 'llama-3.3-70b-versatile,llama-3.1-8b-instant,openai/gpt-oss-120b').split(',').map((s) => s.trim()).filter(Boolean);
+const GROQ_MODELS = cleanModels(envVal('GROQ_MODEL'), ['openai/gpt-oss-20b', 'openai/gpt-oss-120b']);
 const OR_KEY = envVal('OPENROUTER_API_KEY');
-const OR_MODELS = (envVal('OPENROUTER_MODELS') || envVal('OPENROUTER_MODEL', 'meta-llama/llama-3.3-70b-instruct:free,google/gemma-3-27b-it:free')).split(',').map((s) => s.trim()).filter(Boolean);
+const OR_MODELS = cleanModels(envVal('OPENROUTER_MODELS') || envVal('OPENROUTER_MODEL'), ['openrouter/free']);
 // Supabase is optional here: only used to share generated quizzes/revision sheets between serverless instances.
 const SB_URL = envVal('SUPABASE_URL').replace(/\/$/, '');
 const SB_KEY = envVal('SUPABASE_SERVICE_ROLE_KEY');
@@ -88,13 +98,13 @@ async function askGemini(job, deadline) {
     last = await send(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_KEY },
       body: JSON.stringify({ systemInstruction: { parts: [{ text: job.system }] }, contents: job.msgs.map((m) => ({ role: m.role, parts: [{ text: m.text }] })), generationConfig }),
-    }, 8500, deadline);
+    }, 8000, deadline);
     if (last.ok) return last;
     if (!TRANSIENT_STATUS.includes(last.status) && last.status !== 404 && last.status !== 400) return last;
   }
   return last;
 }
-const geminiReply = (d) => (((d.candidates || [])[0] || {}).content || { parts: [] }).parts.map((p) => p.text || '').join('').trim();
+const geminiReply = (d) => (((d.candidates || [])[0] || {}).content || { parts: [] }).parts.filter((p) => !p.thought).map((p) => p.text || '').join('').trim();
 
 async function askGroq(job, deadline) {
   let last = { ok: false, status: 0, data: {} };
@@ -103,7 +113,7 @@ async function askGroq(job, deadline) {
     last = await send('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + GROQ_KEY },
       body: JSON.stringify({ model, max_tokens: job.maxTokens, temperature: job.temperature, messages: [{ role: 'system', content: job.system }].concat(job.msgs.map((m) => ({ role: m.role === 'model' ? 'assistant' : 'user', content: m.text }))) }),
-    }, 8500, deadline);
+    }, 7000, deadline);
     if (last.ok) return last;
     if (!TRANSIENT_STATUS.includes(last.status) && last.status !== 404 && last.status !== 400) return last;
   }
@@ -115,7 +125,7 @@ function askOpenRouter(job, deadline) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + OR_KEY, 'HTTP-Referer': 'https://lfhs-site.vercel.app', 'X-Title': 'LFHS Academic Hub' },
     body: JSON.stringify({ model: OR_MODELS[0], models: OR_MODELS, max_tokens: job.maxTokens, temperature: job.temperature, messages: [{ role: 'system', content: job.system }].concat(job.msgs.map((m) => ({ role: m.role === 'model' ? 'assistant' : 'user', content: m.text }))) }),
-  }, 9000, deadline);
+  }, 6500, deadline);
 }
 const canFailOver = (s) => TRANSIENT_STATUS.includes(s) || s === 400 || s === 401 || s === 403 || s === 404;
 const openAiReply = (d) => (((((d.choices || [])[0] || {}).message) || {}).content || '').trim();
@@ -123,8 +133,8 @@ const openAiReply = (d) => (((((d.choices || [])[0] || {}).message) || {}).conte
 function providerList(only) {
   const isAuto = !only || only === 'auto'; const list = [];
   if (GROQ_KEY && (isAuto || only === 'groq')) list.push({ name: 'groq', run: askGroq, read: openAiReply });
-  if (OR_KEY && OR_MODELS.length && (isAuto || only === 'openrouter')) list.push({ name: 'openrouter', run: askOpenRouter, read: openAiReply });
   if (GEMINI_KEY && (isAuto || only === 'gemini')) list.push({ name: 'gemini', run: askGemini, read: geminiReply });
+  if (OR_KEY && OR_MODELS.length && (isAuto || only === 'openrouter')) list.push({ name: 'openrouter', run: askOpenRouter, read: openAiReply });
   return list;
 }
 
