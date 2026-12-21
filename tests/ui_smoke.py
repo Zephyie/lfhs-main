@@ -38,7 +38,7 @@ def run(p,label,vp,cls):
     if pg.locator("button.ai-cite").count(): pg.locator("button.ai-cite").first.click(); R["citation_pill_opens_at"]=pg.evaluate("window.__o")
     pg.click("[data-aisave]"); R["saved"]=pg.evaluate("JSON.parse(localStorage.getItem('lfhs.aiSaved')||'[]').length")
     pg.click("[data-aifollow=chat]"); pg.wait_for_timeout(500); R["followup_sent"]=reqs[-1]["messages"][-1]["text"]
-    mode["v"]="general"; pg.click("#userInput"); pg.keyboard.type("Tell me about black holes"); pg.keyboard.press("Enter"); pg.wait_for_selector(".ai-badge.gen",timeout=5000); R["general_badge"]=pg.inner_text(".ai-badge.gen")[:70]; mode["v"]="normal"
+    mode["v"]="general"; pg.click("#userInput"); pg.keyboard.type("Tell me about black holes"); pg.click("#sendBtn"); pg.wait_for_selector(".ai-badge.gen",timeout=5000); R["general_badge"]=pg.inner_text(".ai-badge.gen")[:70]; mode["v"]="normal"
     pg.click("#aiToolsBtn"); R["tools_open"]=pg.is_visible("#aiTools"); R["voice_lang_in_menu"]=pg.is_visible("#voiceLang"); pg.screenshot(path="/tmp/shot_%s_tools.png"%label)
     pg.click("[data-aiact=revision]"); R["revision_without_topic_blocked"]=(reqs[-1]["ctx"].get("action")!="revision"); R["tool_arms_a_chip_instead"]=pg.is_visible("#aiMode") and "Revision" in pg.inner_text("#aiMode"); pg.click("#aiModeX"); R["chip_can_be_cancelled"]=not pg.is_visible("#aiMode"); R["menu_closed_after_pick"]=not pg.is_visible("#aiTools")
     pg.fill("#userInput","Genetics of life"); pg.click("#aiToolsBtn"); pg.click("[data-aiact=revision]"); pg.wait_for_timeout(600); R["revision_ctx"]={k:reqs[-1]["ctx"].get(k) for k in("cls","action","topic")}

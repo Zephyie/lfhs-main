@@ -49,7 +49,7 @@ body #tab-ai .ai-body pre code{background:none;border:0;padding:0;color:inherit;
 .ai-tablewrap tr:last-child td{border-bottom:0}
 body #tab-ai sup.cite{font-size:.66rem;font-weight:700;color:var(--primary);margin:0 1px}
 .ai-cite{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:1.15rem;height:1.15rem;padding:0 .3rem;margin:0 .12rem;border-radius:999px;background:var(--primary-soft);color:var(--primary);
-  border:0;font:700 .66rem/1 inherit;vertical-align:.12em;text-decoration:none;cursor:pointer;transition:background .15s var(--ease),color .15s var(--ease)}
+  border:0;font:inherit;font-weight:700;font-size:.66rem;line-height:1;vertical-align:.12em;text-decoration:none;cursor:pointer;transition:background .15s var(--ease),color .15s var(--ease)}
 .ai-cite::before{content:"";position:absolute;inset:-9px -6px}
 .ai-cite:hover{background:var(--btn);color:#fff}
 .ai-caret{display:inline-block;width:2px;height:1.05em;margin-left:2px;background:var(--primary);vertical-align:-.17em;animation:aiBlink 1s steps(1) infinite}

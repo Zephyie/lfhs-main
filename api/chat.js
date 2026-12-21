@@ -155,9 +155,10 @@ async function askGroq(job, deadline) {
   for (const model of GROQ_MODELS) {
     if (Date.now() > deadline || !spend(job, 'groq')) break;
     const streaming = typeof job.onDelta === 'function';
+    const isOss = /gpt-oss/i.test(model);
     const req = {
       method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + GROQ_KEY },
-      body: JSON.stringify({ model, max_tokens: job.maxTokens, temperature: job.temperature, ...(streaming ? { stream: true } : {}), messages: [{ role: 'system', content: job.system }].concat(job.msgs.map((m) => ({ role: m.role === 'model' ? 'assistant' : 'user', content: m.text }))) }),
+      body: JSON.stringify({ model, ...(isOss ? { max_completion_tokens: Math.max(job.maxTokens, 1400), reasoning_effort: 'low' } : { max_tokens: job.maxTokens }), temperature: job.temperature, ...(streaming ? { stream: true } : {}), messages: [{ role: 'system', content: job.system }].concat(job.msgs.map((m) => ({ role: m.role === 'model' ? 'assistant' : 'user', content: m.text }))) }),
     };
     const url = 'https://api.groq.com/openai/v1/chat/completions';
     last = streaming ? await sendStream(url, req, 7000, deadline, job, openAiPiece) : await send(url, req, 7000, deadline);
@@ -172,7 +173,7 @@ function askOpenRouter(job, deadline) {
   const req = {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + OR_KEY, 'HTTP-Referer': 'https://lfhs-site.vercel.app', 'X-Title': 'LFHS Academic Hub' },
-    body: JSON.stringify({ model: OR_MODELS[0], models: OR_MODELS, max_tokens: job.maxTokens, temperature: job.temperature, ...(streaming ? { stream: true } : {}), messages: [{ role: 'system', content: job.system }].concat(job.msgs.map((m) => ({ role: m.role === 'model' ? 'assistant' : 'user', content: m.text }))) }),
+    body: JSON.stringify({ model: OR_MODELS[0], models: OR_MODELS, max_tokens: Math.max(job.maxTokens, 1400), reasoning: { effort: 'low', exclude: true }, temperature: job.temperature, ...(streaming ? { stream: true } : {}), messages: [{ role: 'system', content: job.system }].concat(job.msgs.map((m) => ({ role: m.role === 'model' ? 'assistant' : 'user', content: m.text }))) }),
   };
   const url = 'https://openrouter.ai/api/v1/chat/completions';
   return streaming ? sendStream(url, req, 6500, deadline, job, openAiPiece) : send(url, req, 6500, deadline);

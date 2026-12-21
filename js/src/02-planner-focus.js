@@ -460,7 +460,7 @@ function sendMessage(opts){
   setAiStatus(webNow?'Searching the web...':'Working...',webNow?'web':'busy');
   setSendState(true,useStream);
   var ctx=aiCtx(action==='chat'?{web:aiWebOn}:{action:action,topic:topic,passage:opts.passage||''});
-  var acc='',queued=false,finished=false,h={};
+  var acc='',queued=false,finished=false,lastProv='',h={};
   function alive(){return gen===aiGen}
   function dropHistory(){if(action==='chat'&&chatHistory.length&&chatHistory[chatHistory.length-1].role==='user')chatHistory.pop()}
   function paint(){queued=false;if(alive()&&!finished){streamPaint(bubble,acc);scrollChat(false)}}
@@ -479,7 +479,7 @@ function sendMessage(opts){
     bubble.className='chat-bubble bot ai-answer';
     bubble.innerHTML=aiNotes(d)+'<div class="ai-body">'+body+'</div>'+srcHtml(d)+suggest+acts;
     var fr=bubble.querySelector('.ai-suggest-frame');if(fr)fr.srcdoc=d.suggest;
-    if(d.provider)$('chatStatus').title='via '+d.provider;
+    if(d.provider){lastProv=d.provider;$('chatStatus').title='via '+d.provider}
     if(stick)scrollChat(true);
   }
   function showNoEvidence(d){
@@ -519,7 +519,7 @@ function sendMessage(opts){
     if(!finished){ /* the stream closed without a final line: keep what arrived */
       if(acc)showReply({reply:acc,sources:[],grounded:false,cut:true});else showError({status:502,data:{}});
     }
-    isSending=false;aiCtl=null;setSendState(false,false);setAiIdle();
+    isSending=false;aiCtl=null;setSendState(false,false);setAiIdle();if(lastProv&&$('chatStatus'))$('chatStatus').title='via '+lastProv;
     if(state.tab==='ai'&&!document.body.classList.contains('modal-open')&&!document.body.classList.contains('sheet-open')&&!document.querySelector('.modal-back.show,.pdf-modal-back.show')){
       input.focus({preventScroll:true});
     }
@@ -580,11 +580,10 @@ function showSavedAnswers(){
 document.addEventListener('click',function(e){
   var tools=$('aiTools');
   if(tools&&!tools.hidden&&!e.target.closest('#aiTools,#aiToolsBtn'))setAiTools(false);
-  var t=e.target.closest('#aiToolsBtn,#aiWebBtn,#aiModeX,#sendBtn.is-stop,[data-aiact],[data-open-src],[data-aicopy],[data-aisave],[data-aifollow],[data-aisaved-del],[data-aicopycode]');if(!t)return;
+  var t=e.target.closest('#aiToolsBtn,#aiWebBtn,#aiModeX,[data-aiact],[data-open-src],[data-aicopy],[data-aisave],[data-aifollow],[data-aisaved-del],[data-aicopycode]');if(!t)return;
   if(t.id==='aiToolsBtn'){setAiTools(tools.hidden);return}
   if(t.id==='aiWebBtn'){setAiWeb(!aiWebOn);if(aiWebOn)toast('Web search is on. Answers will come from the web, not your textbooks.');return}
   if(t.id==='aiModeX'){setAiMode(null);return}
-  if(t.id==='sendBtn'){if(aiCtl)aiCtl.abort();return}
   if(t.dataset.aicopycode!==undefined){var pre=t.closest('pre'),cd=pre&&pre.querySelector('code');if(!cd)return;
     (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(cd.textContent):Promise.reject()).then(function(){toast('Code copied')}).catch(function(){toast('Could not copy on this device')});return}
   if(t.dataset.openSrc){openPdfViewer(t.dataset.openSrc,Number(t.dataset.page)||1);return}
@@ -643,7 +642,7 @@ document.addEventListener('keydown',function(e){
 });
 function handleKeyPress(e){if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();sendMessage()}}
 if($('chatNewBtn'))$('chatNewBtn').addEventListener('click',function(){clearChat()});
-if($('sendBtn'))$('sendBtn').addEventListener('click',function(){if(!aiCtl)sendMessage()});
+if($('sendBtn'))$('sendBtn').addEventListener('click',function(){if(aiCtl)aiCtl.abort();else sendMessage()});
 if($('userInput')){$('userInput').addEventListener('keydown',handleKeyPress);$('userInput').addEventListener('input',fitInput);$('userInput').addEventListener('focus',fitInput)}
 
 
