@@ -2083,6 +2083,7 @@ body.ab-open .ab-exit{display:inline-flex}
 <link rel="stylesheet" href="/styles/universe.css">
 <link rel="stylesheet" href="/styles/guides.css">
 <link rel="stylesheet" href="/styles/refresh.css">
+<link rel="stylesheet" href="/styles/ai.css">
 </head>
 <body>
 <div id="offlineBanner" class="offline-banner" role="status"><i class="fa-solid fa-wifi" aria-hidden="true"></i> You are offline. Cached pages and the local planner are available; online resources and account/AI features need internet.</div>
@@ -2611,34 +2612,43 @@ body.ab-open .ab-exit{display:inline-flex}
     <section id="tab-ai" class="tab-content" aria-label="AI study assistant">
       <div class="section-header">
         <h2 class="page-title">AI Study Assistant</h2>
-        <p class="page-sub">Get help with school topics, coding logic or career advice. AI can make mistakes. Check important answers against your textbook.</p>
+        <p class="page-sub">Ask about lessons, exams or coding. Textbook answers show the page they came from.</p>
       </div>
       <div class="chat-container">
         <div class="chat-header">
           <div class="chat-header-info">
-            <div class="chat-avatar" aria-hidden="true"><i class="fa-solid fa-wand-magic-sparkles"></i></div>
-            <div>
-              <strong class="chat-title">LFHS Academic AI</strong>
-              <span class="chat-status" id="chatStatus">Ready</span>
+            <span class="ai-dot" id="aiDot" data-state="ready" aria-hidden="true"></span>
+            <div class="ai-head-text">
+              <strong class="chat-title">Study Assistant</strong>
+              <span class="chat-status" id="chatStatus" aria-live="polite">Class 10 &middot; textbooks first</span>
             </div>
           </div>
-          <button class="chat-clear-btn" type="button" id="aiFullBtn" aria-label="Full screen" title="Full screen" style="margin-right:.4rem"><i class="fa-solid fa-expand" aria-hidden="true"></i></button>
-          <button class="chat-clear-btn" type="button" id="chatNewBtn" aria-label="Start a new chat"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> New Chat</button>
+          <button class="chat-clear-btn ai-hbtn" type="button" id="aiFullBtn" aria-label="Full screen" title="Full screen"><i class="fa-solid fa-expand" aria-hidden="true"></i></button>
+          <button class="chat-clear-btn ai-hbtn" type="button" id="chatNewBtn" aria-label="Start a new chat" title="New chat"><i class="fa-regular fa-pen-to-square" aria-hidden="true"></i><span>New chat</span></button>
         </div>
         <div class="chat-messages" id="chatMessages" role="log" aria-live="polite" aria-label="Chat messages"></div>
-        <div class="chat-quick" id="chatQuick" aria-label="Suggested questions"></div>
-        <div class="ai-tools" id="aiTools" hidden>
-          <button type="button" class="ai-tool" data-aiact="revision"><i class="fa-solid fa-list-check" aria-hidden="true"></i> Revision sheet</button>
-          <button type="button" class="ai-tool" data-aiact="important"><i class="fa-solid fa-circle-question" aria-hidden="true"></i> Past questions</button>
-          <button type="button" class="ai-tool" data-aiact="explain"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Explain a passage</button>
-          <button type="button" class="ai-tool" data-aiact="saved"><i class="fa-regular fa-bookmark" aria-hidden="true"></i> Saved answers</button>
-          <label class="ai-tools-lang">Voice language <select id="voiceLang" class="chat-voice-lang" aria-label="Voice recognition language" title="Choose the language to recognize"><option value="en-IN">English</option><option value="ml-IN">മലയാളം</option><option value="hi-IN">हिन्दी</option></select></label>
+        <div class="ai-strip" id="aiStrip">
+          <button type="button" class="ai-web" id="aiWebBtn" role="switch" aria-checked="false" title="Search the web for your questions. Off by default; you can also just say &quot;search the web for ...&quot;.">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c2.6 2.7 3.9 5.7 3.9 9s-1.3 6.3-3.9 9c-2.6-2.7-3.9-5.7-3.9-9s1.3-6.3 3.9-9z"></path></svg>
+            <span>Web search</span><span class="ai-sw" aria-hidden="true"></span>
+          </button>
+          <span class="ai-mode" id="aiMode" hidden><span id="aiModeLabel"></span><button type="button" id="aiModeX" aria-label="Cancel this tool"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></span>
         </div>
-        <div class="chat-input-area">
-          <button id="aiToolsBtn" class="ai-tools-btn" type="button" aria-label="Study tools" aria-expanded="false" aria-controls="aiTools"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>
-          <input type="text" id="userInput" aria-label="Type your question" placeholder="Ask your question...">
-          <button id="voiceBtn" class="chat-voice-btn" type="button" aria-label="Start voice input" title="Speak your question"><i class="fa-solid fa-microphone" aria-hidden="true"></i></button>
-          <button id="sendBtn" type="button" aria-label="Send message"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i></button>
+        <div class="ai-composer">
+          <div class="ai-tools" id="aiTools" hidden>
+            <button type="button" class="ai-tool" data-aiact="revision"><i class="fa-solid fa-list-check" aria-hidden="true"></i> Revision sheet</button>
+            <button type="button" class="ai-tool" data-aiact="important"><i class="fa-solid fa-circle-question" aria-hidden="true"></i> Past questions</button>
+            <button type="button" class="ai-tool" data-aiact="explain"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Explain a passage</button>
+            <button type="button" class="ai-tool" data-aiact="saved"><i class="fa-regular fa-bookmark" aria-hidden="true"></i> Saved answers</button>
+            <label class="ai-tools-lang">Voice language <select id="voiceLang" class="chat-voice-lang" aria-label="Voice recognition language" title="Choose the language to recognize"><option value="en-IN">English</option><option value="ml-IN">മലയാളം</option><option value="hi-IN">हिन्दी</option></select></label>
+          </div>
+          <div class="chat-input-area">
+            <button id="aiToolsBtn" class="ai-tools-btn" type="button" aria-label="Study tools" aria-expanded="false" aria-controls="aiTools"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>
+            <textarea id="userInput" rows="1" aria-label="Type your question" placeholder="Ask your question..." enterkeyhint="send" autocomplete="off"></textarea>
+            <button id="voiceBtn" class="chat-voice-btn" type="button" aria-label="Start voice input" title="Speak your question"><i class="fa-solid fa-microphone" aria-hidden="true"></i></button>
+            <button id="sendBtn" class="is-empty" type="button" aria-label="Send message"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></button>
+          </div>
+          <p class="ai-fine">AI can make mistakes. Check important answers in your textbook.</p>
         </div>
       </div>
     </section>
@@ -2766,7 +2776,7 @@ body.ab-open .ab-exit{display:inline-flex}
       <a href="https://www.aplusblog.in/" target="_blank" rel="noopener noreferrer">A+ Blog</a>
       <a href="#about">About Us</a>
       <a href="#creators">Creators</a>
-      <span style="opacity:.6;font-size:.75rem">v24</span>
+      <span style="opacity:.6;font-size:.75rem">v25</span>
     </div>
   </div>
 </footer>

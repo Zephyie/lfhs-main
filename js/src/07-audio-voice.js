@@ -108,6 +108,7 @@ function initVoiceInput(){
       var input = $('userInput');
       if(input){
         input.value = (input.value ? input.value + ' ' : '') + text;
+        if (typeof fitInput === 'function') fitInput();
         input.focus();
       }
       toast('Voice input: "' + text + '"');
@@ -134,7 +135,7 @@ function initReadAloud(){
   }
   function extractBubbleText(bubble){
     var clone = bubble.cloneNode(true);
-    clone.querySelectorAll('.ai-badge, .ai-src, .ai-acts, [data-read-aloud], .speech-bubble-btn').forEach(function(el){
+    clone.querySelectorAll('.ai-badge, .ai-src, .ai-acts, .ai-suggest, .ai-cite, sup.cite, .ai-copycode, [data-read-aloud], .speech-bubble-btn').forEach(function(el){
       el.remove();
     });
     return (clone.textContent || '').replace(/\s+/g, ' ').trim();

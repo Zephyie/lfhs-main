@@ -1283,6 +1283,7 @@ function route(){
   }
   clearSearch();
   document.querySelectorAll('.tab-content').forEach(function(s){s.classList.toggle('active',s.id==='tab-'+tab)});
+  if(typeof onAiTabShown==='function')onAiTabShown(tab==='ai');
   var navTab=tab==='papers'?'notes':tab;
   document.querySelectorAll('[data-tab]').forEach(function(a){if(a.dataset.tab===navTab)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   var papersOn=tab==='papers'||(tab==='notes'&&state.type==='papers');
@@ -1697,67 +1698,130 @@ function toastWithAction(msg,label,action){
   toastTimer=setTimeout(function(){toastEl.classList.remove('show','has-action')},7000);
 }
 
-var WELCOME_MESSAGE='Namaskaram! I am your LFHS Academic Assistant. Ask me about your lessons and I will look through your class textbooks and papers, and show you the pages I used.';
+/* ---------- AI assistant (v25): streaming replies, optional web search, honest labels, tappable citations ---------- */
 var chatHistory=[];var isSending=false;
+var aiWebOn=false;      /* Web search switch: OFF by default and not remembered (every visit starts with it off) */
+var aiMode=null;        /* 'revision' | 'important' | 'explain': the next message is a study-tool request */
+var aiCtl=null;         /* AbortController of the reply that is streaming (Stop button) */
+var aiGen=0;            /* bumps on New chat so a late reply never lands in a fresh chat */
+var aiQuickIndex=0;
+var AI_MODES={
+  revision:{label:'Revision sheet',ph:'Which chapter or topic? e.g. Electricity'},
+  important:{label:'Past questions',ph:'Which chapter or topic? e.g. Heredity'},
+  explain:{label:'Explain a passage',ph:'Paste the passage from your textbook'}
+};
+function aiClassLabel(){return 'Class '+state.dashClass}
+function aiPlaceholder(){return aiMode?AI_MODES[aiMode].ph:(aiWebOn?'Search the web for...':'Ask your question...')}
+function setAiStatus(txt,dot){var s=$('chatStatus'),d=$('aiDot');if(s)s.textContent=txt;if(d)d.setAttribute('data-state',dot||'ready')}
+function setAiIdle(){setAiStatus(aiClassLabel()+(aiWebOn?' \u00b7 web search on':' \u00b7 textbooks first'),aiWebOn?'web':'ready');var s=$('chatStatus');if(s)s.removeAttribute('title')}
 function askAiAbout(promptText){
   location.hash='#ai';
   if(isSending){toast('Please wait for the current AI reply to finish.');return}
-  $('userInput').value=promptText;
+  setAiMode(null);$('userInput').value=promptText;fitInput();
   setTimeout(sendMessage,0);
 }
-var aiQuickIndex=0,aiQuickTimer=null;
-function renderAiQuick(){
-  var box=$('chatQuick');if(!box)return;
-  var QL=aiQuickList();if(!QL.length){box.innerHTML='';return}
-  var count=Math.min(4,QL.length),items=[];
-  for(var i=0;i<count;i++)items.push(QL[(aiQuickIndex+i)%QL.length]);
-  box.innerHTML=items.map(function(q){return '<button class="qchip" type="button" data-ask="'+esc(q)+'" title="Use suggestion">'+esc(q)+'</button>'}).join('');
+
+/* ----- start screen: replaces the empty chat with a short, useful list ----- */
+function aiHeroHtml(){
+  var QL=aiQuickList(),items=[];
+  if(QL.length){var n=Math.min(4,QL.length);for(var i=0;i<n;i++)items.push(QL[(aiQuickIndex+i)%QL.length])}
+  return '<div class="ai-hero" id="aiHero"><h3 class="ai-hero-title">Namaskaram. What shall we study today?</h3>'
+    +'<p class="ai-hero-sub">Ask about any '+esc(aiClassLabel())+' lesson. I look through your textbooks first and show you the page I used.</p>'
+    +(items.length?'<div class="ai-hero-list">'+items.map(function(q){return '<button type="button" class="ai-hero-item" data-ask="'+esc(q)+'"><span>'+esc(q)+'</span><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>'}).join('')+'</div>':'')
+    +'<div class="ai-hero-tools"><button type="button" data-aiact="revision"><i class="fa-solid fa-list-check" aria-hidden="true"></i> Revision sheet</button>'
+    +'<button type="button" data-aiact="important"><i class="fa-solid fa-circle-question" aria-hidden="true"></i> Past questions</button>'
+    +'<button type="button" data-aiact="explain"><i class="fa-solid fa-align-left" aria-hidden="true"></i> Explain a passage</button></div></div>';
 }
-function startAiQuickRotation(){if(aiQuickTimer)clearInterval(aiQuickTimer);aiQuickTimer=setInterval(function(){if(!document.hidden&&!isSending&&document.querySelector('.chat-container:not(.ai-full)')){var QL=aiQuickList();aiQuickIndex=(aiQuickIndex+Math.min(4,QL.length))%QL.length;renderAiQuick()}},4200)}
+function renderHero(){var box=$('chatMessages');if(!box)return;box.innerHTML=aiHeroHtml();box.classList.add('is-empty')}
+function hideHero(){var h=$('aiHero'),box=$('chatMessages');if(h)h.remove();if(box)box.classList.remove('is-empty')}
+function renderAiQuick(){if($('aiHero')&&!chatHistory.length&&!isSending)renderHero()}
+function startAiQuickRotation(){}   /* suggestions no longer rotate by themselves: a list that changes while you read it is hard to tap */
+
+/* ----- text formatting ----- */
+function cleanMath(s){
+  /* models sometimes answer in LaTeX; show it as plain school maths instead of raw backslashes */
+  var SUB={'0':'\u2080','1':'\u2081','2':'\u2082','3':'\u2083','4':'\u2084','5':'\u2085','6':'\u2086','7':'\u2087','8':'\u2088','9':'\u2089'};
+  var SYM={times:'\u00d7',cdot:'\u00b7',div:'\u00f7',pm:'\u00b1',approx:'\u2248',neq:'\u2260',leq:'\u2264',geq:'\u2265',rightarrow:'\u2192',to:'\u2192',Delta:'\u0394',theta:'\u03b8',pi:'\u03c0',alpha:'\u03b1',beta:'\u03b2',omega:'\u03c9',lambda:'\u03bb',mu:'\u03bc',rho:'\u03c1',sigma:'\u03c3',degree:'\u00b0'};
+  if(s.indexOf('\\')<0&&s.indexOf('^')<0&&s.indexOf('_')<0)return s;
+  s=s.replace(/\\[()[\]]/g,'');
+  for(var k=0;k<2;k++)s=s.replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g,function(m,a,b){return (/^[A-Za-z0-9.]+$/.test(a)&&/^[A-Za-z0-9.]+$/.test(b))?a+'/'+b:'('+a+')/('+b+')'});
+  s=s.replace(/\\sqrt\{([^{}]*)\}/g,'\u221a($1)').replace(/\\(?:text|mathrm|mathbf)\{([^{}]*)\}/g,'$1').replace(/\\[,;:! ]/g,' ');
+  s=s.replace(/\\([A-Za-z]+)/g,function(m,n){return SYM[n]||m});
+  s=s.replace(/([A-Za-z0-9)\]])\^2(?![0-9])/g,'$1\u00b2').replace(/([A-Za-z0-9)\]])\^3(?![0-9])/g,'$1\u00b3');
+  s=s.replace(/([A-Z][a-z]?)_\{?(\d+)\}?/g,function(m,a,d){return a+d.split('').map(function(x){return SUB[x]}).join('')});
+  return s;
+}
 function inlineFormat(str,tokens){
   var stash=function(html){
     if(!tokens)return html;
     var id=tokens.push(html)-1;
-    return '\u0000CODE_'+id+'\u0000';
+    return '\u0000K'+id+'\u0000';
   };
-  return str.replace(/`([^`]+)`/g,function(_,code){return stash('<code>'+code+'</code>')})
+  return cleanMath(str.replace(/`([^`]+)`/g,function(_,code){return stash('<code>'+code+'</code>')}))
     .replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>')
     .replace(/(^|[^*])\*([^*\n]+)\*/g,'$1<em>$2</em>');
 }
-function renderMarkdown(text,grounded){
+function aiSafeUrl(u){return /^https?:\/\//i.test(String(u||''))?String(u):''}
+/* cites: optional {web:true, list:[{n,url,domain}]} or {list:[{n,id,page}]}; turns [1] into a tappable chip that opens that page or link */
+function citeHtml(html,cites){
+  return html.replace(/\[(\d{1,2})\]/g,function(m,n){
+    var s=null;n=Number(n);
+    if(cites&&cites.list)for(var i=0;i<cites.list.length;i++)if(Number(cites.list[i].n)===n){s=cites.list[i];break}
+    if(s&&cites.web&&aiSafeUrl(s.url))return '<a class="ai-cite" href="'+esc(s.url)+'" target="_blank" rel="noopener noreferrer" aria-label="Open source '+n+'">'+n+'</a>';
+    if(s&&!cites.web&&s.id&&BYID[s.id])return '<button type="button" class="ai-cite" data-open-src="'+esc(s.id)+'" data-page="'+Number(s.page)+'" aria-label="Open source '+n+', page '+Number(s.page)+'">'+n+'</button>';
+    return '<sup class="cite">'+n+'</sup>';
+  });
+}
+function renderMarkdown(text,grounded,cites){
   var tokens=[];
   var stash=function(chunk){
     var id=tokens.push(chunk)-1;
-    return '\u0000CODE_'+id+'\u0000';
+    return '\u0000K'+id+'\u0000';
   };
   var safe=esc(text).replace(/\u0000/g,'');
   var blocks=safe.split(/```/);var html='';
   blocks.forEach(function(block,i){
-    if(i%2===1){html+=stash('<pre><code>'+block.replace(/^[a-zA-Z0-9]*\r?\n/,'')+'</code></pre>');return}
-    var listType=null;var paragraph=[];
+    if(i%2===1){html+=stash('<pre><button type="button" class="ai-copycode" data-aicopycode aria-label="Copy code">Copy</button><code>'+block.replace(/^[a-zA-Z0-9]*\r?\n/,'')+'</code></pre>');return}
+    var listType=null;var paragraph=[];var table=[];
     var flushParagraph=function(){if(paragraph.length)html+='<p>'+paragraph.map(function(l){return inlineFormat(l,tokens)}).join('<br>')+'</p>';paragraph=[]};
     var closeList=function(){if(listType)html+='</'+listType+'>';listType=null};
+    var cells=function(r){return r.replace(/^\||\|$/g,'').split('|').map(function(c){return c.trim()})};
+    var flushTable=function(){
+      if(!table.length)return;
+      var head=null,rows=table.slice();
+      if(rows.length>1&&/^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?$/.test(rows[1])){head=cells(rows[0]);rows=rows.slice(2)}
+      html+='<div class="ai-tablewrap"><table>'+(head?'<thead><tr>'+head.map(function(c){return '<th>'+inlineFormat(c,tokens)+'</th>'}).join('')+'</tr></thead>':'')
+        +'<tbody>'+rows.map(function(r){return '<tr>'+cells(r).map(function(c){return '<td>'+inlineFormat(c,tokens)+'</td>'}).join('')+'</tr>'}).join('')+'</tbody></table></div>';
+      table=[];
+    };
     block.split('\n').forEach(function(rawLine){
       var line=rawLine.trim();
       var bullet=line.match(/^[-*]\s+(.*)/);
       var numbered=line.match(/^\d+[.)]\s+(.*)/);
       var heading=line.match(/^#{1,6}\s+(.*)/);
+      if(/^\|.*\|$/.test(line)){flushParagraph();closeList();table.push(line);return}
+      if(table.length)flushTable();
       if(!line){flushParagraph();closeList()}
       else if(heading){flushParagraph();closeList();html+='<h4>'+inlineFormat(heading[1],tokens)+'</h4>'}
       else if(bullet||numbered){flushParagraph();var type=bullet?'ul':'ol';if(listType!==type){closeList();html+='<'+type+'>';listType=type}html+='<li>'+inlineFormat((bullet||numbered)[1],tokens)+'</li>'}
       else{closeList();paragraph.push(line)}
     });
-    flushParagraph();closeList();
+    flushTable();flushParagraph();closeList();
   });
-  if(grounded)html=html.replace(/\[(\d{1,2})\]/g,'<sup class="cite">$1</sup>');
-  return html.replace(/\u0000CODE_(\d+)\u0000/g,function(_,idx){return tokens[Number(idx)]});
+  if(grounded)html=citeHtml(html,cites);
+  return html.replace(/\u0000K(\d+)\u0000/g,function(_,idx){return tokens[Number(idx)]});
 }
-function appendBubble(className,content,asHtml){
+
+/* ----- bubbles ----- */
+function nearBottom(el){return el.scrollHeight-el.scrollTop-el.clientHeight<90}
+function scrollChat(force){var m=$('chatMessages');if(m&&(force||nearBottom(m)))m.scrollTop=m.scrollHeight}
+function appendBubble(className,content,asHtml,noSpeech){
   var chatMessages=$('chatMessages');
+  var stick=nearBottom(chatMessages)||className==='user';
   var bubble=document.createElement('div');
   bubble.className='chat-bubble '+className;
   if(asHtml)bubble.innerHTML=content;else bubble.innerText=content;
-  if(className==='bot'){
+  if(className==='bot'&&!noSpeech){
     var btn=document.createElement('button');
     btn.className='speech-bubble-btn';
     btn.type='button';
@@ -1767,9 +1831,23 @@ function appendBubble(className,content,asHtml){
     btn.innerHTML='<i class="fa-solid fa-volume-high"></i>';
     bubble.appendChild(btn);
   }
-  chatMessages.appendChild(bubble);chatMessages.scrollTop=chatMessages.scrollHeight;return bubble;
+  chatMessages.appendChild(bubble);if(stick)chatMessages.scrollTop=chatMessages.scrollHeight;return bubble;
 }
-function clearChat(){chatHistory=[];$('chatMessages').innerHTML='';$('chatStatus').textContent='Ready';appendBubble('bot',WELCOME_MESSAGE,false)}
+function newAnswerBubble(label){
+  return appendBubble('bot ai-answer pending','<div class="ai-typing" role="status"><span class="ai-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="ai-typing-label">'+esc(label)+'</span></div>',true,true);
+}
+function setTypingLabel(b,label){var el=b&&b.querySelector('.ai-typing-label');if(el)el.textContent=label}
+function streamPaint(b,text){
+  var html=renderMarkdown(text,false).replace(/(<\/(?:p|li|h4)>)(?![\s\S]*<\/(?:p|li|h4)>)/,'<span class="ai-caret" aria-hidden="true"></span>$1');
+  b.classList.remove('pending');b.classList.add('streaming');
+  b.innerHTML='<div class="ai-body">'+html+'</div>';
+}
+function clearChat(){
+  aiGen++;if(aiCtl){try{aiCtl.abort()}catch(e){}}aiCtl=null;
+  isSending=false;setSendState(false,false);
+  chatHistory=[];var n=aiQuickList().length;aiQuickIndex=n?(aiQuickIndex+4)%n:0;
+  setAiMode(null);renderHero();setAiIdle();
+}
 var AI_ANS=[];
 function aiCtx(extra){var c={cls:state.dashClass,action:'chat'};for(var k in extra)c[k]=extra[k];return c}
 function aiQuickList(){
@@ -1788,74 +1866,213 @@ function setAiTools(open){
   m.hidden=!open;b.setAttribute('aria-expanded',open?'true':'false');
   b.innerHTML=open?'<i class="fa-solid fa-xmark" aria-hidden="true"></i>':'<i class="fa-solid fa-plus" aria-hidden="true"></i>';
 }
-function kbCall(ctx,messages){
-  var ctl=window.AbortController?new AbortController():null;var timer=ctl?setTimeout(function(){ctl.abort()},27000):0;
+function kbCall(ctx,messages,ms){
+  var ctl=window.AbortController?new AbortController():null;var timer=ctl?setTimeout(function(){ctl.abort()},ms||27000):0;
   return fetch('/api/chat?provider=auto',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:messages||[{role:'user',text:ctx.topic||'topic'}],ctx:ctx}),signal:ctl?ctl.signal:undefined})
     .then(function(res){return res.json().catch(function(){return {}}).then(function(d){return {ok:res.ok,status:res.status,data:d}})})
     .catch(function(){return {ok:false,status:0,data:{}}})
     .then(function(r){clearTimeout(timer);if(r.ok||(r.data&&r.data.noEvidence))return r.data;var e=new Error((r.data&&r.data.error)||('http '+r.status));e.status=r.status;e.data=r.data;throw e});
 }
+/* streaming chat: the server sends small JSON lines (status, text pieces, done). Falls back to a normal reply if the server does not stream. */
+function hasStream(){return !!(window.fetch&&window.AbortController&&window.TextDecoder&&window.ReadableStream)}
+function chatStream(ctx,messages,h){
+  var ctl=new AbortController();aiCtl=ctl;
+  var timer=setTimeout(function(){h.timedOut=true;ctl.abort()},58000);
+  return fetch('/api/chat?provider=auto',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:messages,ctx:ctx,stream:true}),signal:ctl.signal}).then(function(res){
+    var ct=res.headers.get('content-type')||'';
+    if(!res.ok||ct.indexOf('ndjson')<0||!res.body||!res.body.getReader){
+      return res.json().catch(function(){return {}}).then(function(d){
+        if(res.ok&&d&&d.reply){h.done(d);return}
+        var e=new Error((d&&d.error)||('http '+res.status));e.status=res.status;e.data=d;throw e;
+      });
+    }
+    var reader=res.body.getReader(),dec=new TextDecoder('utf-8'),buf='';
+    function line(raw){
+      raw=raw.trim();if(!raw)return;var ev;try{ev=JSON.parse(raw)}catch(x){return}
+      if(ev.type==='status')h.status(ev);
+      else if(ev.type==='delta')h.delta(ev.text||'');
+      else if(ev.type==='done')h.done(ev.data);
+      else if(ev.type==='error'){var e=new Error(ev.error||'The AI could not answer right now.');e.status=502;e.data={error:ev.error};throw e}
+    }
+    function pump(){return reader.read().then(function(r){
+      if(r.done){if(buf.trim())line(buf);h.ended();return}
+      buf+=dec.decode(r.value,{stream:true});var i;
+      while((i=buf.indexOf('\n'))>=0){var l=buf.slice(0,i);buf=buf.slice(i+1);line(l)}
+      return pump();
+    })}
+    return pump();
+  }).then(function(){clearTimeout(timer)},function(err){clearTimeout(timer);throw err});
+}
 function srcMedium(s){return s&&s.medium&&s.medium!=='english'?({malayalam:'Malayalam textbook',hindi:'Hindi textbook'}[s.medium]||s.medium):''}
 function srcName(s){var r=BYID[s.id];return (r?r.title:s.id)+' p.'+Number(s.page)+(srcMedium(s)?' ('+srcMedium(s)+')':'')}
-function srcHtml(sources){
-  if(!sources||!sources.length)return '';
-  var cited=sources.filter(function(s){return s.cited}),list=cited.length?cited:sources,seen={},items=[];
-  list.forEach(function(s){var r=BYID[s.id];if(!r)return;var k=s.id+':'+s.page;if(seen[k])return;seen[k]=1;
-    items.push('<li><button type="button" class="ai-srclink" data-open-src="'+esc(s.id)+'" data-page="'+Number(s.page)+'">'+esc(r.title)+' &middot; p.'+Number(s.page)+(s.chapter?' &middot; '+esc(s.chapter):'')+(srcMedium(s)?' &middot; '+esc(srcMedium(s)):'')+'</button></li>')});
-  return items.length?'<details class="ai-src"><summary><i class="fa-solid fa-book-open" aria-hidden="true"></i> Sources ('+items.length+')</summary><ul>'+items.join('')+'</ul></details>':'';
+function srcHtml(d){
+  var rows=[];
+  if(d.web){
+    var chip=function(s,numbered){var u=aiSafeUrl(s.url);if(!u)return '';return '<a class="ai-srclink ai-chip" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer" title="'+esc(s.title||s.domain||u)+'">'+(numbered?'<b>'+Number(s.n)+'</b>':'<i class="fa-solid fa-link" aria-hidden="true"></i>')+'<span>'+esc(s.domain||s.title||u)+'</span></a>'};
+    var ws=(d.webSources||[]).map(function(s){return chip(s,true)}).join(''),wo=(d.webOthers||[]).map(function(s){return chip(s,false)}).join('');
+    if(ws)rows.push('<div class="ai-src-row"><span class="ai-src-label">Sources</span>'+ws+'</div>');
+    if(wo)rows.push('<div class="ai-src-row"><span class="ai-src-label">'+(ws?'Also searched':'Pages searched')+'</span>'+wo+'</div>');
+  }else if(d.sources&&d.sources.length){
+    var cited=d.sources.filter(function(s){return s.cited}),list=cited.length?cited:d.sources,seen={},items=[];
+    list.forEach(function(s){var r=BYID[s.id];if(!r)return;var k=s.id+':'+s.page;if(seen[k])return;seen[k]=1;
+      items.push('<button type="button" class="ai-srclink ai-chip" data-open-src="'+esc(s.id)+'" data-page="'+Number(s.page)+'" title="'+esc(r.title+' \u00b7 p.'+Number(s.page)+(s.chapter?' \u00b7 '+s.chapter:'')+(srcMedium(s)?' \u00b7 '+srcMedium(s):''))+'"><b>'+Number(s.n)+'</b><span>'+esc(r.title)+' \u00b7 p.'+Number(s.page)+'</span></button>')});
+    if(items.length)rows.push('<div class="ai-src-row"><span class="ai-src-label">Sources</span>'+items.join('')+'</div>');
+  }
+  return rows.length?'<div class="ai-src">'+rows.join('')+'</div>':'';
+}
+function aiNotes(d){
+  var n=[];
+  function note(kind,icon,txt){n.push('<div class="ai-badge ai-note '+kind+'"><i class="fa-solid '+icon+'" aria-hidden="true"></i><span>'+txt+'</span></div>')}
+  if(d.web){
+    note('web','fa-globe',d.webAuto?'Searched the web because you asked. This is not from your textbooks.':'From the web, not your textbooks.');
+    if(d.unverified)note('warn','fa-triangle-exclamation','I could not match this to a source, so treat it as unconfirmed. Open the links to check it.');
+    else if(d.unsure)note('warn','fa-circle-question','I am not fully sure about this. Please check the sources or ask a teacher.');
+  }else{
+    if(d.supplementary)note('gen','fa-triangle-exclamation','General answer, not from your textbooks. It may go beyond your syllabus.');
+    if(d.unsure&&!d.supplementary&&d.unverified)note('warn','fa-circle-question','I am not fully sure about this and could not tie it to a page. Please check your textbook or ask a teacher.');
+    else if(d.unsure)note('warn','fa-circle-question','I am not fully sure about this. Please check your textbook or ask a teacher.');
+    else if(d.unverified&&!d.supplementary)note('warn','fa-triangle-exclamation','I could not tie this to a page. Please check your textbook.');
+  }
+  if(d.cut)note('warn','fa-scissors','This reply was cut off. Say "continue" to get the rest.');
+  if(d.stopped)note('gen','fa-circle-stop','You stopped this reply, so it may be incomplete.');
+  return n.length?'<div class="ai-notes">'+n.join('')+'</div>':'';
 }
 function sendMessage(opts){
   opts=(opts&&typeof opts==='object'&&!opts.target&&!opts.type)?opts:{};
-  var input=$('userInput');var sendBtn=$('sendBtn');
+  var input=$('userInput');
   var action=opts.action||'chat';
-  var text=(opts.text||input.value).trim();if(!text||isSending)return;
+  var typed=(opts.text||input.value).trim();
+  if(isSending)return;
+  if(!opts.action&&!opts.text&&aiMode){ /* a study tool was armed from the chips: the typed text is its topic or passage */
+    if(!typed){toast('Type your answer in the box first.');return}
+    var m=aiMode;setAiMode(null);input.value='';fitInput();
+    if(m==='explain')return sendMessage({action:'explain',text:'Explain this passage: '+typed.slice(0,100),topic:typed.slice(0,160),passage:typed});
+    return sendMessage({action:m,text:(m==='revision'?'Revision sheet: ':'Past questions on: ')+typed,topic:typed});
+  }
+  var text=typed;if(!text)return;
   var topic=opts.topic||text;
-  setAiTools(false);
-  isSending=true;sendBtn.disabled=true;
-  appendBubble('user',text,false);if(!opts.text)input.value='';
+  setAiTools(false);hideHero();
+  var gen=aiGen,useStream=action==='chat'&&hasStream(),webNow=action==='chat'&&aiWebOn;
+  isSending=true;
+  appendBubble('user',text,false);if(!opts.text){input.value='';fitInput()}
   if(action==='chat')chatHistory.push({role:'user',text:text});
-  var typingBubble=appendBubble('bot','<i class="fa-solid fa-circle-notch fa-spin" aria-hidden="true"></i> <em>Thinking...</em>',true);
-  var ctx=aiCtx(action==='chat'?{}:{action:action,topic:topic,passage:opts.passage||''});
-  function setModel(name){$('chatStatus').textContent=name}
-  var LABEL={gemini:'Gemini',groq:'Groq',openrouter:'OpenRouter'};
-  function dropHistory(){if(action==='chat')chatHistory.pop()}
+  var bubble=newAnswerBubble(webNow?'Searching the web...':(action==='chat'?'Thinking...':(action==='explain'?'Reading your textbooks...':'Searching your textbooks...')));
+  setAiStatus(webNow?'Searching the web...':'Working...',webNow?'web':'busy');
+  setSendState(true,useStream);
+  var ctx=aiCtx(action==='chat'?{web:aiWebOn}:{action:action,topic:topic,passage:opts.passage||''});
+  var acc='',queued=false,finished=false,h={};
+  function alive(){return gen===aiGen}
+  function dropHistory(){if(action==='chat'&&chatHistory.length&&chatHistory[chatHistory.length-1].role==='user')chatHistory.pop()}
+  function paint(){queued=false;if(alive()&&!finished){streamPaint(bubble,acc);scrollChat(false)}}
   function showReply(d){
-    typingBubble.remove();
+    if(!alive()||finished)return;finished=true;var stick=nearBottom($('chatMessages'));
     if(action==='chat')chatHistory.push({role:'model',text:d.reply});
-    setModel(d.cached?'Cached':(d.provider?(LABEL[d.provider]||'AI'):(d.noAi?'Your papers':'AI')));
-    var idx=AI_ANS.push({q:text,a:d.reply,s:(d.sources||[]).map(function(x){return {id:x.id,page:x.page}})})-1;
-    var body=renderMarkdown(d.reply,d.grounded);
-    var badge='';
-    if(d.supplementary)badge='<div class="ai-badge gen"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> General answer, not from your textbooks. It may go beyond your syllabus.</div>';
-    else if(d.unverified)badge='<div class="ai-badge warn">I could not tie this to a page. Please check your textbook.</div>';
-    var more=d.grounded&&action==='chat'?'<button type="button" data-aifollow="revision" data-q="'+esc(text)+'">Revision sheet</button>':'';
-    var acts='<div class="ai-acts"><button type="button" data-aicopy="'+idx+'" aria-label="Copy answer" title="Copy"><i class="fa-regular fa-copy" aria-hidden="true"></i></button><button type="button" data-aisave="'+idx+'" aria-label="Save answer" title="Save"><i class="fa-regular fa-bookmark" aria-hidden="true"></i></button>'+
-      (action==='chat'?'<button type="button" data-aifollow="chat" data-q="Explain that again in simpler words">Simpler</button>':'')+more+'</div>';
-    appendBubble('bot',body+srcHtml(d.sources)+badge+acts,true);
+    var idx=AI_ANS.push({q:text,a:d.reply,s:(d.sources||[]).map(function(x){return {id:x.id,page:x.page}}),w:(d.webSources||[]).map(function(x){return {t:x.domain,u:x.url}})})-1;
+    var cites=d.web?{web:true,list:d.webSources||[]}:{list:d.sources||[]};
+    var body=renderMarkdown(d.reply,d.grounded,cites);
+    var more=d.grounded&&!d.web&&action==='chat'?'<button type="button" class="tx" data-aifollow="revision" data-q="'+esc(text)+'">Revision sheet</button>':'';
+    var acts='<div class="ai-acts"><button type="button" class="ic" data-aicopy="'+idx+'" aria-label="Copy answer" title="Copy"><i class="fa-regular fa-copy" aria-hidden="true"></i></button>'
+      +'<button type="button" class="ic" data-aisave="'+idx+'" aria-label="Save answer" title="Save"><i class="fa-regular fa-bookmark" aria-hidden="true"></i></button>'
+      +'<button type="button" class="ic speech-bubble-btn" data-read-aloud="1" aria-label="Read answer aloud" title="Read aloud"><i class="fa-solid fa-volume-high" aria-hidden="true"></i></button>'
+      +(action==='chat'?'<button type="button" class="tx" data-aifollow="chat" data-q="Explain that again in simpler words">Simpler</button>':'')+more+'</div>';
+    var suggest=d.web&&d.suggest?'<div class="ai-suggest"><iframe class="ai-suggest-frame" sandbox="allow-popups allow-popups-to-escape-sandbox" title="Google Search suggestions" referrerpolicy="no-referrer" loading="lazy"></iframe></div>':'';
+    bubble.className='chat-bubble bot ai-answer';
+    bubble.innerHTML=aiNotes(d)+'<div class="ai-body">'+body+'</div>'+srcHtml(d)+suggest+acts;
+    var fr=bubble.querySelector('.ai-suggest-frame');if(fr)fr.srcdoc=d.suggest;
+    if(d.provider)$('chatStatus').title='via '+d.provider;
+    if(stick)scrollChat(true);
   }
   function showNoEvidence(d){
-    typingBubble.remove();dropHistory();setModel('No match');
-    appendBubble('bot',esc(d.reply||'I could not find enough information in your materials.'),true);
+    if(!alive()||finished)return;finished=true;dropHistory();
+    bubble.className='chat-bubble bot ai-answer';bubble.innerHTML='<div class="ai-body"><p>'+esc(d.reply||'I could not find enough information in your materials.')+'</p></div>';
   }
   function showError(e){
-    typingBubble.remove();dropHistory();
+    if(!alive()||finished)return;finished=true;dropHistory();
     var st=e&&e.status,d=e&&e.data;
-    if(st===0){setModel('Offline');appendBubble('bot error','<i class="fa-solid fa-plug-circle-xmark" aria-hidden="true"></i> <strong>The AI helper is offline right now.</strong><br>You can still <a href="'+nhash(state.dashClass,'-','all')+'">browse Class '+state.dashClass+' resources</a> or use the search bar.',true);return}
-    setModel('Unavailable');
-    appendBubble('bot error','<i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> '+esc((d&&d.error)||'The AI assistant could not answer right now. Please try again.')+' Your resource library and PDFs still work.',true);
+    bubble.className='chat-bubble bot error';
+    if(st===0){bubble.innerHTML='<i class="fa-solid fa-plug-circle-xmark" aria-hidden="true"></i> <strong>The AI helper is offline right now.</strong><br>You can still <a href="'+nhash(state.dashClass,'-','all')+'">browse Class '+state.dashClass+' resources</a> or use the search bar.';return}
+    bubble.innerHTML='<i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> '+esc((d&&d.error)||'The AI assistant could not answer right now. Please try again.')+' Your resource library and PDFs still work.';
   }
-  setModel('AI assistant');
-  kbCall(ctx,action==='chat'?chatHistory:[{role:'user',text:topic}]).then(function(d){
-    if(d&&d.noEvidence)showNoEvidence(d);else if(d&&d.reply)showReply(d);else showError({status:502,data:{}});
-  }).catch(showError).then(function(){
-    isSending=false;sendBtn.disabled=false;
+  h.status=function(ev){
+    if(!alive()||finished)return;
+    if(ev.stage==='web'){setTypingLabel(bubble,'Searching the web...');setAiStatus('Searching the web...','web')}
+    else if(ev.stage==='writing'){
+      var l=ev.grounded?('Reading '+ev.passages+' passage'+(ev.passages===1?'':'s')+' from your '+aiClassLabel()+' textbooks...'):'Thinking...';
+      if(bubble.classList.contains('pending'))setTypingLabel(bubble,l);
+      setAiStatus(ev.grounded?'Reading your textbooks...':'Thinking...','busy');
+    }
+  };
+  h.delta=function(t){if(!alive()||finished)return;acc+=t;if(!queued){queued=true;(window.requestAnimationFrame||setTimeout)(paint)}};
+  h.done=function(d){if(d&&d.noEvidence)showNoEvidence(d);else if(d&&d.reply)showReply(d);else showError({status:502,data:{}})};
+  h.ended=function(){};
+  var run=useStream?chatStream(ctx,chatHistory,h):kbCall(ctx,action==='chat'?chatHistory:[{role:'user',text:topic}],webNow?56000:0).then(h.done);
+  run.catch(function(e){
+    if(!alive()||finished)return;
+    if(e&&e.name==='AbortError'){
+      if(h.timedOut){showError({status:504,data:{error:'The AI took too long to answer. Please try again.'}});return}
+      if(acc){showReply({reply:acc,sources:[],grounded:false,stopped:true});return}
+      finished=true;bubble.remove();dropHistory();return;
+    }
+    showError(e&&e.status!=null?e:{status:0,data:{}});
+  }).then(function(){
+    if(!alive())return;
+    if(!finished){ /* the stream closed without a final line: keep what arrived */
+      if(acc)showReply({reply:acc,sources:[],grounded:false,cut:true});else showError({status:502,data:{}});
+    }
+    isSending=false;aiCtl=null;setSendState(false,false);setAiIdle();
     if(state.tab==='ai'&&!document.body.classList.contains('modal-open')&&!document.body.classList.contains('sheet-open')&&!document.querySelector('.modal-back.show,.pdf-modal-back.show')){
-      input.focus();
+      input.focus({preventScroll:true});
     }
   });
 }
+function setSendState(sending,canStop){
+  var b=$('sendBtn');if(!b)return;
+  b.classList.toggle('is-stop',!!canStop);b.disabled=!!sending&&!canStop;
+  b.setAttribute('aria-label',canStop?'Stop the reply':'Send message');
+  b.innerHTML=canStop?'<i class="fa-solid fa-stop" aria-hidden="true"></i>':'<i class="fa-solid fa-arrow-up" aria-hidden="true"></i>';
+  var t=$('userInput');b.classList.toggle('is-empty',!canStop&&!(t&&t.value.trim()));
+}
+function fitInput(){
+  var t=$('userInput');if(!t)return;
+  t.style.height='auto';t.style.height=Math.min(t.scrollHeight,132)+'px';
+  var b=$('sendBtn');if(b&&!isSending)b.classList.toggle('is-empty',!t.value.trim());
+}
+function setAiMode(m){
+  aiMode=m||null;var chip=$('aiMode'),lab=$('aiModeLabel'),inp=$('userInput');
+  if(chip)chip.hidden=!aiMode;if(lab)lab.textContent=aiMode?AI_MODES[aiMode].label:'';
+  if(inp){inp.placeholder=aiPlaceholder();if(aiMode)inp.focus({preventScroll:true})}
+}
+function setAiWeb(on){
+  aiWebOn=!!on;var b=$('aiWebBtn');
+  if(b){b.setAttribute('aria-checked',aiWebOn?'true':'false');b.classList.toggle('on',aiWebOn)}
+  var inp=$('userInput');if(inp)inp.placeholder=aiPlaceholder();
+  if(!isSending)setAiIdle();
+}
+/* the chat fills the screen under the header on phones; recalculated when the tab opens, the phone turns or the keyboard moves things */
+var fitQueued=false;
+function fitAiHeight(){
+  fitQueued=false;
+  var c=document.querySelector('.chat-container');if(!c||c.classList.contains('ai-full'))return;
+  if(window.innerWidth>720||state.tab!=='ai'){c.style.height='';return}
+  var nav=document.querySelector('.bottom-nav'),vv=window.visualViewport,vh=(vv&&vv.height)||window.innerHeight;
+  var kb=vv&&(window.innerHeight-vv.height)>120,navH=(!kb&&nav)?nav.getBoundingClientRect().height:0;
+  var top=c.getBoundingClientRect().top+window.scrollY;
+  c.style.height=Math.max(340,Math.floor(vh-top-navH-8))+'px';
+}
+function queueFit(){if(fitQueued)return;fitQueued=true;(window.requestAnimationFrame||setTimeout)(fitAiHeight)}
+function onAiTabShown(isAi){
+  document.body.classList.toggle('on-ai',!!isAi);
+  if(!isAi)return;
+  if(!chatHistory.length&&!isSending)renderHero();
+  if(!isSending)setAiIdle();
+  if(window.innerWidth<=720)window.scrollTo(0,0);
+  queueFit();
+}
+window.addEventListener('resize',queueFit);window.addEventListener('orientationchange',queueFit);
+if(window.visualViewport)window.visualViewport.addEventListener('resize',queueFit);
 function aiSavedList(){var v=store.get('lfhs.aiSaved',[]);return Array.isArray(v)?v:[]}
 function showSavedAnswers(){
+  hideHero();
   var l=aiSavedList();
   if(!l.length){appendBubble('bot','No saved answers yet. Tap the bookmark under an answer to keep it on this device.',false);return}
   appendBubble('bot','<strong>Saved answers</strong>'+l.slice().reverse().map(function(x){return '<div class="ai-saved-item"><strong>'+esc(x.q)+'</strong><br>'+esc(String(x.a).slice(0,220))+(String(x.a).length>220?'...':'')+'<div class="ai-acts"><button type="button" data-aisaved-del="'+x.t+'">Delete</button></div></div>'}).join(''),true);
@@ -1863,10 +2080,16 @@ function showSavedAnswers(){
 document.addEventListener('click',function(e){
   var tools=$('aiTools');
   if(tools&&!tools.hidden&&!e.target.closest('#aiTools,#aiToolsBtn'))setAiTools(false);
-  var t=e.target.closest('#aiToolsBtn,[data-aiact],[data-open-src],[data-aicopy],[data-aisave],[data-aifollow],[data-aisaved-del]');if(!t)return;
+  var t=e.target.closest('#aiToolsBtn,#aiWebBtn,#aiModeX,#sendBtn.is-stop,[data-aiact],[data-open-src],[data-aicopy],[data-aisave],[data-aifollow],[data-aisaved-del],[data-aicopycode]');if(!t)return;
   if(t.id==='aiToolsBtn'){setAiTools(tools.hidden);return}
+  if(t.id==='aiWebBtn'){setAiWeb(!aiWebOn);if(aiWebOn)toast('Web search is on. Answers will come from the web, not your textbooks.');return}
+  if(t.id==='aiModeX'){setAiMode(null);return}
+  if(t.id==='sendBtn'){if(aiCtl)aiCtl.abort();return}
+  if(t.dataset.aicopycode!==undefined){var pre=t.closest('pre'),cd=pre&&pre.querySelector('code');if(!cd)return;
+    (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(cd.textContent):Promise.reject()).then(function(){toast('Code copied')}).catch(function(){toast('Could not copy on this device')});return}
   if(t.dataset.openSrc){openPdfViewer(t.dataset.openSrc,Number(t.dataset.page)||1);return}
-  if(t.dataset.aicopy!==undefined){var a=AI_ANS[Number(t.dataset.aicopy)];if(!a)return;var txt=a.a+(a.s.length?'\n\nSources:\n'+a.s.map(srcName).join('\n'):'');
+  if(t.dataset.aicopy!==undefined){var a=AI_ANS[Number(t.dataset.aicopy)];if(!a)return;
+    var txt=a.a+(a.s.length?'\n\nSources:\n'+a.s.map(srcName).join('\n'):'')+((a.w&&a.w.length)?'\n\nSources:\n'+a.w.map(function(x){return x.t+' - '+x.u}).join('\n'):'');
     (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(txt):Promise.reject()).then(function(){toast('Answer copied')}).catch(function(){toast('Could not copy on this device')});return}
   if(t.dataset.aisave!==undefined){var s=AI_ANS[Number(t.dataset.aisave)];if(!s)return;var l=aiSavedList();l.push({q:s.q,a:s.a,s:s.s,t:Date.now()});store.set('lfhs.aiSaved',l.slice(-30));toast('Answer saved on this device');return}
   if(t.dataset.aisavedDel){
@@ -1886,10 +2109,12 @@ document.addEventListener('click',function(e){
   }
   if(t.dataset.aifollow){var q=t.dataset.q||'';if(t.dataset.aifollow==='chat'){sendMessage({text:q})}else sendMessage({action:t.dataset.aifollow,text:'Revision sheet: '+q.slice(0,80),topic:q});return}
   var act=t.dataset.aiact;setAiTools(false);if(act==='saved'){showSavedAnswers();return}
-  var typed=($('userInput').value||'').trim();
-  if(act==='explain'){var p=window.prompt('Paste the textbook passage you want explained:');if(!p||!p.trim())return;sendMessage({action:'explain',text:'Explain this passage: '+p.trim().slice(0,100),topic:p.trim().slice(0,160),passage:p.trim()});return}
-  if(!typed){toast('Type a chapter or topic first, like "Electricity"');$('userInput').focus();return}
-  if(act==='revision')sendMessage({action:'revision',text:'Revision sheet: '+typed,topic:typed});
+  if(isSending){toast('Please wait for the current AI reply to finish.');return}
+  var inp=$('userInput'),typed=(inp.value||'').trim();
+  if(!typed){setAiMode(act);return} /* nothing typed yet: arm the tool and ask for its topic in the box */
+  setAiMode(null);inp.value='';fitInput();
+  if(act==='explain')sendMessage({action:'explain',text:'Explain this passage: '+typed.slice(0,100),topic:typed.slice(0,160),passage:typed});
+  else if(act==='revision')sendMessage({action:'revision',text:'Revision sheet: '+typed,topic:typed});
   else if(act==='important')sendMessage({action:'important',text:'Past questions on: '+typed,topic:typed});
 });
 var AI_API=false;
@@ -1898,6 +2123,7 @@ function paintAiFull(on){
   var c=document.querySelector('.chat-container');if(!c)return;
   c.classList.toggle('ai-full',!!on);
   document.body.classList.toggle('ai-open',!!on);
+  if(on)c.style.height='';else queueFit();
   var b=$('aiFullBtn');
   if(b){b.innerHTML='<i class="fa-solid '+(on?'fa-compress':'fa-expand')+'" aria-hidden="true"></i>';b.setAttribute('aria-label',on?'Exit full screen':'Full screen')}
 }
@@ -1915,10 +2141,10 @@ document.addEventListener('keydown',function(e){
   if($('offlineProgressOverlay')||document.querySelector('.modal-back.show,.pdf-modal-back.show,.sheet:not([hidden]),.filter-bottom-sheet:not([hidden])'))return;
   setFullScreen(false);
 });
-function handleKeyPress(e){if(e.key==='Enter'&&!e.isComposing)sendMessage()}
+function handleKeyPress(e){if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();sendMessage()}}
 if($('chatNewBtn'))$('chatNewBtn').addEventListener('click',function(){clearChat()});
-if($('sendBtn'))$('sendBtn').addEventListener('click',function(){sendMessage()});
-if($('userInput'))$('userInput').addEventListener('keydown',handleKeyPress);
+if($('sendBtn'))$('sendBtn').addEventListener('click',function(){if(!aiCtl)sendMessage()});
+if($('userInput')){$('userInput').addEventListener('keydown',handleKeyPress);$('userInput').addEventListener('input',fitInput);$('userInput').addEventListener('focus',fitInput)}
 
 
 /* ===== Live content: notices, exam countdown, featured resources, contacts (edited by creators) ===== */
@@ -3902,6 +4128,7 @@ function initVoiceInput(){
       var input = $('userInput');
       if(input){
         input.value = (input.value ? input.value + ' ' : '') + text;
+        if (typeof fitInput === 'function') fitInput();
         input.focus();
       }
       toast('Voice input: "' + text + '"');
@@ -3928,7 +4155,7 @@ function initReadAloud(){
   }
   function extractBubbleText(bubble){
     var clone = bubble.cloneNode(true);
-    clone.querySelectorAll('.ai-badge, .ai-src, .ai-acts, [data-read-aloud], .speech-bubble-btn').forEach(function(el){
+    clone.querySelectorAll('.ai-badge, .ai-src, .ai-acts, .ai-suggest, .ai-cite, sup.cite, .ai-copycode, [data-read-aloud], .speech-bubble-btn').forEach(function(el){
       el.remove();
     });
     return (clone.textContent || '').replace(/\s+/g, ' ').trim();

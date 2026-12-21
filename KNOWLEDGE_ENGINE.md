@@ -91,3 +91,40 @@ Add it to `data/acquisition.json` (or straight to the catalog), run the acquisit
 - **Chapter detection** for Indian-language books reads the contents page (two layouts supported); if it cannot, passages are still indexed with page numbers but without chapter titles.
 - **OCR quality** for Malayalam is lower than for typed text; OCR'd pages are counted in the ingest report and should be spot-checked against the PDF.
 - **Cold start** of a function that has to load a class's library is roughly 0.5-1 s per 6 MB of text; Malayalam/Hindi add a few MB.
+
+# v25: web search, honest "not sure", streaming
+
+## Web search (off by default)
+The chat has a **Web search** switch above the message box. It is off at every visit and is not remembered. A search also runs for a single message when
+the student asks for it in words ("search the web for ...", "google it", Malayalam and Hindi versions); topics that merely mention the internet or search
+engines do not trigger it (`wantsWeb` in `api/_web.js`, covered by `tests/web.test.mjs`). Quiz, flashcards and the other study tools never use the web.
+
+How it answers (no new key or service is needed):
+1. **Gemini with Google Search grounding** (`GEMINI_API_KEY`, first two of `GEMINI_MODELS`). Google returns the pages behind each sentence, so every `[n]`
+   in the answer is a real link. Google's terms ask that its "search suggestions" are shown, so they appear under the sources in a sandboxed frame.
+2. If that fails (no access to grounding on the key's plan, quota, error), **Groq browser search** on a `gpt-oss` model from `GROQ_MODEL(S)`. Its citations
+   cannot be tied to links, so the answer is always labelled "treat as unconfirmed" and the pages searched are listed.
+3. If both fail the student gets one honest sentence and no answer. The web is never answered from memory.
+
+Web calls have their own limit (8 per minute per visitor, `WEB_PER_MIN`) and their own circuit breakers (`web:gemini`, `web:groq`), so a web problem never
+switches off normal chat. `GET /api/chat?status=1` reports `webSearch: true/false`.
+
+## "Not sure" instead of guessing
+Every chat prompt now tells the model to say so when it is unsure and to start with `[[UNSURE]]`. Code strips the marker, also catches plain phrases such as
+"I'm not sure", and the page shows a note at the top of the answer. A web answer with no source behind it is always flagged. Replies that hit the token limit
+are flagged "cut off". Notes are always at the top of an answer so they are read before the text.
+
+## Streaming
+`POST /api/chat` with `{stream:true}` returns small JSON lines (`status`, `delta`, `done`, `error`); the page falls back to a normal JSON reply when the server
+does not stream. If a stream breaks after text has arrived, the text is kept and flagged as cut (no failover that would repeat text). `maxDuration` is 60 s.
+
+## Other changes
+- Gemini 3 models are called without `temperature` (Google advises the default 1.0; lower values can loop and hurt maths).
+- History keeps 8 turns and 1200 characters of the assistant's own earlier answers (was 6 turns and 600), so "explain step 3" works.
+- Model output is cleaned for school use: LaTeX becomes plain maths, markdown tables render, code blocks have a Copy button.
+
+## Known limitations
+- Web search needs either Google Search grounding on the Gemini key or a `gpt-oss` model on the Groq key; the code could not be run against the live providers
+  here, only against mocks that follow their documentation, so check one web question after deploying.
+- Groq browser search may return a slower answer than grounding; the page shows "Searching the web..." while it works.
+

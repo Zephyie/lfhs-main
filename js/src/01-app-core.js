@@ -1282,6 +1282,7 @@ function route(){
   }
   clearSearch();
   document.querySelectorAll('.tab-content').forEach(function(s){s.classList.toggle('active',s.id==='tab-'+tab)});
+  if(typeof onAiTabShown==='function')onAiTabShown(tab==='ai');
   var navTab=tab==='papers'?'notes':tab;
   document.querySelectorAll('[data-tab]').forEach(function(a){if(a.dataset.tab===navTab)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   var papersOn=tab==='papers'||(tab==='notes'&&state.type==='papers');

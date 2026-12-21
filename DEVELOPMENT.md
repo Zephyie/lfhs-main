@@ -26,6 +26,13 @@ kept in `localStorage` (`lfhs.mockActive` while one is running, `lfhs.mockExams`
 `js/src/08-motion.js` places the nav pill. Only transform and opacity are animated, nothing stays hidden if an animation is skipped, and
 everything is switched off under `prefers-reduced-motion`.
 
+## AI tab (v25)
+`styles/ai.css` (loaded last) is the whole look of the AI tab; the behaviour is in the "AI assistant" block of `js/src/02-planner-focus.js`.
+It still follows the site rules: tokens only, no gradients or glows, motion only for typing/streaming/the web switch, everything off under `prefers-reduced-motion`.
+On phones the chat is fitted to the screen by `fitAiHeight()` and the page behind it is locked (`body.on-ai`), so the message box can never end up under the bottom nav.
+Ids the rest of the site relies on (`chatMessages`, `userInput`, `sendBtn`, `voiceBtn`, `aiToolsBtn`, `aiTools`, `chatStatus`, `chatNewBtn`, `aiFullBtn`) are unchanged.
+Browser check: `python3 tests/ui_smoke.py`.
+
 ## Checks
     node --test tests/*.test.mjs       # unit tests (language/OCR tests need tesseract + reportlab/Pillow; CI installs them)
     node scripts/build-js.mjs --check  # bundle is up to date

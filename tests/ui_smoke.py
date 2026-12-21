@@ -11,6 +11,7 @@ def api(route):
     elif a=="quiz": r={"items":[{"q":"Which molecule carries genes?","options":["DNA","RNA","ATP","Lipid"],"answer":0,"explain":"DNA stores genetic information.","src":[1]},{"q":"Who proposed the double helix?","options":["Watson and Crick","Mendel","Darwin","Pasteur"],"answer":0,"explain":"","src":[1]}],"sources":SRC,"requested":5,"returned":2,"shortfall":True,"grounded":True,"provider":"groq"}
     elif a=="flashcards": r={"items":[{"q":"What is a gene?","a":"A section of DNA that carries hereditary information.","src":[1]}],"sources":SRC,"requested":5,"returned":1,"shortfall":True,"grounded":True,"provider":"groq"}
     elif a=="revision": r={"reply":"**Revision**\n- DNA carries genes [1]","sources":SRC,"grounded":True,"provider":"groq"}
+    elif ctx.get("web") or mode["v"]=="web": r={"reply":"The SSLC exams usually begin in March.[1]","provider":"gemini","grounded":True,"supplementary":False,"sources":[],"web":True,"webAuto":not ctx.get("web"),"webSources":[{"n":1,"title":"scert.kerala.gov.in","url":"https://scert.kerala.gov.in/","domain":"scert.kerala.gov.in","cited":True}],"webOthers":[],"unverified":False,"unsure":True}
     elif mode["v"]=="general": r={"reply":"Black holes are regions of space where gravity is extremely strong.","provider":"groq","grounded":False,"supplementary":True,"sources":[]}
     else: r={"reply":"DNA fingerprinting compares DNA patterns [1].","provider":"groq","grounded":True,"supplementary":False,"sources":SRC,"unverified":False}
     route.fulfill(status=200,content_type="application/json",body=json.dumps(r))
@@ -27,16 +28,23 @@ def run(p,label,vp,cls):
     R["input_width_px"]=round(pg.evaluate("document.getElementById('userInput').getBoundingClientRect().width"))
     R["messages_height_px"]=round(pg.evaluate("document.getElementById('chatMessages').getBoundingClientRect().height"))
     R["visible_footer_controls"]=pg.evaluate("[...document.querySelectorAll('.chat-container .chat-input-area button, .chat-container .chat-input-area select, .chat-container .chat-input-area input')].filter(e=>e.offsetParent).length")
-    R["suggestions"]=pg.eval_on_selector_all("#chatQuick .qchip","e=>e.map(x=>x.textContent)")
-    pg.fill("#userInput","What is DNA fingerprinting?"); pg.click("#sendBtn"); pg.wait_for_selector("details.ai-src",timeout=5000)
-    R["sent_ctx"]=reqs[-1]["ctx"]; R["grounded_has_no_label"]=pg.locator(".ai-badge").count()==0; R["cite_markers"]=pg.locator("sup.cite").count()
-    pg.evaluate("window.__o=null;window.openPdfViewer=function(i,p){window.__o=[i,p]}"); pg.click("details.ai-src summary"); pg.click(".ai-srclink"); R["source_opens_at"]=pg.evaluate("window.__o")
+    R["suggestions"]=pg.eval_on_selector_all(".ai-hero-item","e=>e.map(x=>x.textContent.trim())")
+    R["web_switch_default_off"]=pg.get_attribute("#aiWebBtn","aria-checked")=="false"
+    R["input_above_bottom_nav"]=pg.evaluate("(()=>{const i=document.querySelector('.chat-input-area').getBoundingClientRect(),n=document.querySelector('.bottom-nav'),vh=innerHeight;return i.bottom<=vh&&(!n||n.offsetParent===null||i.bottom<=n.getBoundingClientRect().top+1)})()")
+    pg.click("#userInput"); pg.keyboard.type("What is DNA fingerprinting?"); pg.keyboard.press("Enter"); pg.wait_for_selector(".ai-src",timeout=5000)
+    R["sent_ctx"]=reqs[-1]["ctx"]; R["web_off_by_default"]=reqs[-1]["ctx"].get("web") is False; R["grounded_has_no_label"]=pg.locator(".ai-badge").count()==0; R["cite_markers"]=pg.locator(".ai-cite, sup.cite").count()
+    pg.evaluate("window.__o=null;window.openPdfViewer=function(i,p){window.__o=[i,p]}"); pg.click(".ai-srclink"); R["source_opens_at"]=pg.evaluate("window.__o")
+    pg.evaluate("window.__o=null")
+    if pg.locator("button.ai-cite").count(): pg.locator("button.ai-cite").first.click(); R["citation_pill_opens_at"]=pg.evaluate("window.__o")
     pg.click("[data-aisave]"); R["saved"]=pg.evaluate("JSON.parse(localStorage.getItem('lfhs.aiSaved')||'[]').length")
     pg.click("[data-aifollow=chat]"); pg.wait_for_timeout(500); R["followup_sent"]=reqs[-1]["messages"][-1]["text"]
-    mode["v"]="general"; pg.fill("#userInput","Tell me about black holes"); pg.click("#sendBtn"); pg.wait_for_selector(".ai-badge.gen",timeout=5000); R["general_badge"]=pg.inner_text(".ai-badge.gen")[:70]; mode["v"]="normal"
+    mode["v"]="general"; pg.click("#userInput"); pg.keyboard.type("Tell me about black holes"); pg.keyboard.press("Enter"); pg.wait_for_selector(".ai-badge.gen",timeout=5000); R["general_badge"]=pg.inner_text(".ai-badge.gen")[:70]; mode["v"]="normal"
     pg.click("#aiToolsBtn"); R["tools_open"]=pg.is_visible("#aiTools"); R["voice_lang_in_menu"]=pg.is_visible("#voiceLang"); pg.screenshot(path="/tmp/shot_%s_tools.png"%label)
-    pg.click("[data-aiact=revision]"); R["revision_without_topic_blocked"]=(reqs[-1]["ctx"].get("action")!="revision"); R["menu_closed_after_pick"]=not pg.is_visible("#aiTools")
+    pg.click("[data-aiact=revision]"); R["revision_without_topic_blocked"]=(reqs[-1]["ctx"].get("action")!="revision"); R["tool_arms_a_chip_instead"]=pg.is_visible("#aiMode") and "Revision" in pg.inner_text("#aiMode"); pg.click("#aiModeX"); R["chip_can_be_cancelled"]=not pg.is_visible("#aiMode"); R["menu_closed_after_pick"]=not pg.is_visible("#aiTools")
     pg.fill("#userInput","Genetics of life"); pg.click("#aiToolsBtn"); pg.click("[data-aiact=revision]"); pg.wait_for_timeout(600); R["revision_ctx"]={k:reqs[-1]["ctx"].get(k) for k in("cls","action","topic")}
+    pg.click("#aiWebBtn"); R["web_switch_on"]=pg.get_attribute("#aiWebBtn","aria-checked")=="true"; pg.click("#userInput"); pg.keyboard.type("When does SSLC start?"); pg.keyboard.press("Enter"); pg.wait_for_selector(".ai-note.web",timeout=5000)
+    R["web_request_ctx_web"]=reqs[-1]["ctx"].get("web"); R["web_note"]=pg.inner_text(".ai-note.web")[:60]; R["web_source_is_link"]=pg.locator("a.ai-srclink[href^='https://']").count()>=1; R["unsure_note_shown"]=pg.locator(".ai-note.warn").count()>=1
+    pg.click("#aiWebBtn"); R["web_switch_off_again"]=pg.get_attribute("#aiWebBtn","aria-checked")=="false"
     R["overflow_x"]=pg.evaluate("document.documentElement.scrollWidth>window.innerWidth+1"); pg.screenshot(path="/tmp/shot_%s_ai.png"%label)
     go(pg,"#quiz"); pg.wait_for_selector("#quizTopic",state="visible",timeout=5000); pg.fill("#quizTopic","Genetics DNA"); pg.click("#quizStart"); pg.wait_for_timeout(1200)
     R["quiz_ctx"]={k:reqs[-1]["ctx"].get(k) for k in("cls","action","count","topic")}; R["quiz_cards"]=pg.locator(".qz-card").count()
