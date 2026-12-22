@@ -493,7 +493,7 @@ $('noticeExit').addEventListener('click',exitCreator);
 $('noticeMore').addEventListener('click',function(){CS.showAll=!CS.showAll;renderNoticeBoard()});
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&creatorBack&&creatorBack.classList.contains('show'))requestClose()});
 /* ===== Accounts: log in on any device, sync study data, guest mode, creator access ===== */
-var SYNC_KEYS=['lfhs.tasks','lfhs.progress','lfhs.saved','lfhs.recent','lfhs.recentSearch','lfhs.class','lfhs.theme','lfhs.focusStats','lfhs.flashcards','lfhs.quizHistory','lfhs.mockExams','lfhs.aiSaved','lfhs.updSeen','lfhs.ict.done','lfhs.ict.steps','lfhs.cr.ask'];
+var SYNC_KEYS=['lfhs.tasks','lfhs.progress','lfhs.saved','lfhs.recent','lfhs.recentSearch','lfhs.class','lfhs.theme','lfhs.palette','lfhs.focusStats','lfhs.flashcards','lfhs.quizHistory','lfhs.mockExams','lfhs.aiSaved','lfhs.updSeen','lfhs.ict.done','lfhs.ict.steps','lfhs.cr.ask'];
 var AC={token:null,username:null,role:null,isOwner:false,classAccount:false,timer:null,pending:false,last:'',statusIssue:'',syncVersion:0};
 function acctCall(body,keepalive){
   var h={'Content-Type':'application/json'};if(AC.token)h.Authorization='Bearer '+AC.token;
@@ -788,6 +788,7 @@ function mergeGuestData(local,remote){
   out.recentSearch=Array.isArray(remote.recentSearch)&&remote.recentSearch.length?remote.recentSearch:(Array.isArray(local.recentSearch)?local.recentSearch:[]);
   out.class=remote.class||local.class||'10';
   out.theme=remote.theme||local.theme||'light';
+  out.palette=remote.palette||local.palette||'ink';
   if(remote.focusStats||local.focusStats)out.focusStats=remote.focusStats||local.focusStats;
   var cards={};(Array.isArray(remote.flashcards)?remote.flashcards:[]).concat(Array.isArray(local.flashcards)?local.flashcards:[]).forEach(function(c){if(c&&c.id){var prev=cards[c.id];if(!prev||Number(c.updatedAt||c.lastReviewed||0)>=Number(prev.updatedAt||prev.lastReviewed||0))cards[c.id]=c}});
   out.flashcards=Object.keys(cards).map(function(k){return cards[k]}).sort(function(a,b){return Number(a.updatedAt||0)-Number(b.updatedAt||0)}).slice(-30);
@@ -803,6 +804,8 @@ function refreshAfterSync(){
   if(cls&&CLASSES.indexOf(cls)!==-1)state.dashClass=cls;
   var th=store.get('lfhs.theme',null);
   if(th)applyTheme(th);
+  var pal=store.get('lfhs.palette',null);
+  if(pal)applyPalette(pal);
   updateSavedCount();updatePlannerCount();updateAccountLabel();applyRole();route();
 }
 function afterSignIn(s){

@@ -80,6 +80,7 @@ initAccount();
 initIntro();
 var savedTheme=store.get('lfhs.theme',null);
 var sysDark=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;
+if(store.get('lfhs.palette',null)==='volt')document.documentElement.dataset.palette='volt';
 applyTheme(savedTheme||(sysDark?'dark':'light'));
 (function(){var _apply=applyTheme,_themeTimer;applyTheme=function(t){var h=document.documentElement;h.classList.add('theme-anim');_apply(t);clearTimeout(_themeTimer);var reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;_themeTimer=setTimeout(function(){h.classList.remove('theme-anim')},reduced?20:1120)}})();
 (function(){var hd=document.querySelector('.site-header');if(!hd)return;function f(){hd.classList.toggle('scrolled',window.scrollY>6)}f();window.addEventListener('scroll',f,{passive:true})})();

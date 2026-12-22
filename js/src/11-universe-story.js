@@ -271,6 +271,13 @@ var UVS=(function(){
     }else{figs.forEach(function(f){f.vis=true});Array.prototype.forEach.call(document.querySelectorAll('.uvs-r'),function(el){el.classList.add('in')})}
     makeOv();wireTabs();
     btn.addEventListener('click',enter);
+    var top=Q('#uvsEnterTop');
+    if(top){
+      var main=btn;
+      main.addEventListener('pointerdown',function(){btn=main});main.addEventListener('keydown',function(){btn=main});
+      top.addEventListener('click',function(){if(run)return;btn=top;enter()});
+      ['pointerenter','focus','touchstart'].forEach(function(e){top.addEventListener(e,preload,{passive:true})});
+    }
     ['pointerenter','focus','touchstart'].forEach(function(e){btn.addEventListener(e,preload,{passive:true})});
     document.addEventListener('fullscreenchange',onFs);document.addEventListener('webkitfullscreenchange',onFs);
     document.addEventListener('keydown',function(e){if(e.key==='Escape'&&run&&!closing&&!fsOn)close()});

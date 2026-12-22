@@ -500,7 +500,7 @@ function renderFocusView(container){
     out += '<div style="display:flex;flex-direction:column;gap:.9rem;">';
     (FOCUS_DATA.revisionSprint || []).forEach(function(sp, idx){
       out += '<div class="tile" style="padding:1.1rem 1.3rem;background:var(--card-bg);border:1px solid var(--border);border-radius:var(--r-lg);display:flex;gap:1rem;align-items:flex-start;">'
-        + '<div style="background:var(--primary);color:#fff;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.9rem;flex-shrink:0;">' + (idx + 1) + '</div>'
+        + '<div style="background:var(--primary);color:var(--on-fill);width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.9rem;flex-shrink:0;">' + (idx + 1) + '</div>'
         + '<div>'
         + '<h4 style="font-size:1rem;font-weight:700;color:var(--text-heading);margin-bottom:.3rem;">' + esc(sp.phase) + '</h4>'
         + '<p style="font-size:.85rem;color:var(--text-muted);line-height:1.45;margin:0;">' + esc(sp.focus) + '</p>'

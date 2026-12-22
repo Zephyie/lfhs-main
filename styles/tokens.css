@@ -5,26 +5,26 @@
   --ease-out: cubic-bezier(.16, 1, .3, 1);
   --ease-spring: cubic-bezier(.34, 1.4, .64, 1);
 
-  --primary: #0068d6;            /* was #0071e3 (4.31:1 on the page grey); now 4.9:1 */
+  --primary: #4338ca;
   --primary-fill: var(--primary); /* background for solid primary fills that carry white text */
-  --primary-hover: #0077ed;
-  --primary-soft: #eef5fe;
-  --primary-border: #cfe2f9;
-  --btn: #0071e3;
-  --btn-hover: #0066cc;
+  --primary-hover: #3730a3;
+  --primary-soft: #eeecfd;
+  --primary-border: #d5d1f7;
+  --btn: #4f46d8;
+  --btn-hover: #4338ca;
 
-  --bg: #f5f5f7;
+  --bg: #f4f3f9;
   --card-bg: #ffffff;
-  --surface-2: #f2f2f5;
-  --surface-3: #e8e8ed;
+  --surface-2: #efeef6;
+  --surface-3: #e4e2ef;
 
-  --text-main: #3a3a3d;
-  --text-heading: #1d1d1f;
-  --text-muted: #6e6e73;
+  --text-main: #37354a;
+  --text-heading: #17152b;
+  --text-muted: #66637c;
 
   --border: rgba(0, 0, 0, .08);
   --border-strong: rgba(0, 0, 0, .14);
-  --ring: rgba(0, 113, 227, .42);
+  --ring: rgba(79, 70, 216, .42);
 
   --accent: #10b981;
   --accent-soft: #ecfdf5;
@@ -67,26 +67,26 @@
 }
 
 [data-theme="dark"] {
-  --primary: #2997ff;
-  --primary-hover: #5aaeff;
-  --primary-soft: #0c1a2c;
-  --primary-border: #17375f;
-  --primary-fill: #0a6adf;       /* white text on this is 5.1:1 (was 3.0:1 on #2997ff) */
-  --btn: #0a6adf;                /* was #0a84ff: white text 3.65:1, now 5.1:1 */
-  --btn-hover: #0b72e6;
+  --primary: #a5a0ff;
+  --primary-hover: #bbb7ff;
+  --primary-soft: #1b1940;
+  --primary-border: #343073;
+  --primary-fill: #5b50e0;
+  --btn: #5b50e0;
+  --btn-hover: #6a60ea;
 
-  --bg: #000000;
-  --card-bg: #1c1c1e;
-  --surface-2: #2c2c2e;
-  --surface-3: #3a3a3c;
+  --bg: #0a0a16;
+  --card-bg: #151527;
+  --surface-2: #1f1f36;
+  --surface-3: #2d2d4a;
 
-  --text-main: #d2d2d7;
-  --text-heading: #f5f5f7;
-  --text-muted: #a1a1a6;
+  --text-main: #cfcee2;
+  --text-heading: #f3f2ff;
+  --text-muted: #9d9bb8;
 
   --border: rgba(255, 255, 255, .1);
   --border-strong: rgba(255, 255, 255, .18);
-  --ring: rgba(41, 151, 255, .5);
+  --ring: rgba(165, 160, 255, .5);
 
   --accent: #34d399;
   --accent-soft: #062f24;
@@ -107,3 +107,39 @@
   --shadow-lg: 0 30px 90px rgba(0, 0, 0, .7);
   color-scheme: dark;
 }
+
+/* Volt: electric green on obsidian. Hold the theme button to switch palettes. */
+:root { --on-fill: #fff; }
+:root[data-palette="volt"] {
+  --primary: #08703a; --primary-hover: #065c30; --primary-soft: #e0fbeb; --primary-border: #a6ebc4;
+  --primary-fill: #2bff88; --btn: #2bff88; --btn-hover: #1fe877; --on-fill: #04140b;
+  --bg: #eef2ef; --card-bg: #fbfdfb; --surface-2: #e8eeea; --surface-3: #dbe4de;
+  --text-main: #2c3531; --text-heading: #0a0f0d; --text-muted: #56635d;
+  --border: rgba(6, 24, 15, .11); --border-strong: rgba(6, 24, 15, .2); --ring: rgba(8, 112, 58, .45);
+}
+:root[data-palette="volt"][data-theme="dark"] {
+  --primary: #2bff88; --primary-hover: #7dffb5; --primary-soft: #0c2418; --primary-border: #16522f;
+  --bg: #07080a; --card-bg: #101216; --surface-2: #181b21; --surface-3: #252932;
+  --text-main: #c9d1cd; --text-heading: #f0f5f2; --text-muted: #919c97;
+  --border: rgba(200, 255, 225, .1); --border-strong: rgba(200, 255, 225, .19); --ring: rgba(43, 255, 136, .5);
+}
+
+/* Hold progress: a ring on the header button, a fill on the menu row */
+#themeBtn, #themeBtn2 { position: relative; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#themeBtn::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; padding: 3px; pointer-events: none; opacity: 0;
+  background: conic-gradient(#2bff88 var(--hold, 0%), transparent 0);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+:root[data-palette="volt"] #themeBtn::after { background: conic-gradient(#6d5ff5 var(--hold, 0%), transparent 0); }
+#themeBtn.holding::after { opacity: 1; }
+#themeBtn2.holding { background-image: linear-gradient(90deg, var(--primary-soft) var(--hold, 0%), transparent 0); }
+html.palette-swap, html.palette-swap * { transition: none !important; }
+html.palette-swap::view-transition-old(root), html.palette-swap::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+/* Accent light for intro, story and decorative layers */
+:root { --glow: #8f84ff; --glow-deep: #5b50e0; --glow-rgb: 143, 132, 255; }
+:root[data-palette="volt"] { --glow: #2bff88; --glow-deep: #08793e; --glow-rgb: 43, 255, 136; }
+#lfhsIntro canvas, #lfhsHero canvas.lh-gl, .about-canvas-scope canvas { filter: hue-rotate(40deg); }
+:root[data-palette="volt"] #lfhsIntro canvas, :root[data-palette="volt"] #lfhsHero canvas.lh-gl, :root[data-palette="volt"] .about-canvas-scope canvas { filter: hue-rotate(-80deg); }
+/* The intro shader starts from a deeper blue, so it needs its own rotation */
+#lfhsHero canvas.lh-gl { filter: hue-rotate(12deg); }
+:root[data-palette="volt"] #lfhsHero canvas.lh-gl { filter: hue-rotate(-102deg) saturate(1.15); }

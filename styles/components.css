@@ -341,13 +341,13 @@
 .footer-links a { padding-block: .2rem; margin-block: -.2rem; }
 
 /* Contrast (WCAG AA): Career tag text, per theme. The tinted background is still set inline from the chart colour. */
-.tag.ctag-general    { color: #1d4ed8; }
+.tag.ctag-general    { color: var(--glow-deep); }
 .tag.ctag-science    { color: #047857; }
 .tag.ctag-commerce   { color: #b45309; }
 .tag.ctag-humanities { color: #7e22ce; }
 .tag.ctag-polytechnic{ color: #b91c1c; }
 .tag.ctag-iti        { color: #0e7490; }
-[data-theme="dark"] .tag.ctag-general    { color: #8fb0ff; }
+[data-theme="dark"] .tag.ctag-general    { color: var(--glow); }
 [data-theme="dark"] .tag.ctag-science    { color: #34d399; }
 [data-theme="dark"] .tag.ctag-commerce   { color: #fbbf24; }
 [data-theme="dark"] .tag.ctag-humanities { color: #d0a2ff; }
@@ -390,7 +390,7 @@ textarea.mock-input { min-height: 64px; resize: vertical; }
 .mock-paper-sel-t small { font-size: .75rem; color: var(--text-muted); }
 .mock-seg { display: flex; width: 100%; margin-bottom: 0; }
 .mock-seg button { flex: 1; }
-.mock-seg button[aria-pressed="true"], .mock-seg button[aria-pressed="true"]:hover { background: var(--primary-fill); color: #fff; box-shadow: var(--shadow-xs); }
+.mock-seg button[aria-pressed="true"], .mock-seg button[aria-pressed="true"]:hover { background: var(--primary-fill); color:var(--on-fill); box-shadow: var(--shadow-xs); }
 .mock-presets { margin: -.2rem 0 .3rem; gap: .35rem; }
 .mock-recent { margin-top: 1rem; padding-top: .85rem; border-top: 1px solid var(--border); }
 .mock-hist { display: flex; align-items: center; gap: .7rem; padding: .5rem 0; }
@@ -422,7 +422,7 @@ textarea.mock-input { min-height: 64px; resize: vertical; }
 .mock-pills { display: flex; gap: 6px; margin-top: .45rem; padding-bottom: 2px; overflow-x: auto; scrollbar-width: thin; }
 .mock-pills .exam-omr-pill { flex: none; }
 /* floating timer, shown when the exam is running but the reader is closed */
-.mock-fab { position: fixed; right: 14px; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 240; display: flex; align-items: center; gap: .5rem; padding: .55rem .95rem; border: 0; border-radius: 999px; background: var(--btn); color: #fff; font: inherit; font-weight: 700; box-shadow: var(--shadow-lg); cursor: pointer; }
+.mock-fab { position: fixed; right: 14px; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 240; display: flex; align-items: center; gap: .5rem; padding: .55rem .95rem; border: 0; border-radius: 999px; background: var(--btn); color:var(--on-fill); font: inherit; font-weight: 700; box-shadow: var(--shadow-lg); cursor: pointer; }
 .mock-fab[hidden] { display: none; }
 .mock-pill-t { font-size: 1rem; font-variant-numeric: tabular-nums; }
 .mock-pill-s { font-size: .78rem; font-weight: 600; opacity: .92; }
@@ -435,6 +435,6 @@ textarea.mock-input { min-height: 64px; resize: vertical; }
 .cr-tabs a { flex: none; display: inline-flex; align-items: center; gap: .45rem; min-height: 40px; padding: 0 .95rem; border-radius: 999px; color: var(--text-muted); font-size: .84rem; font-weight: 600; white-space: nowrap; text-decoration: none; scroll-snap-align: center; transition: background-color .2s ease, color .2s ease, box-shadow .2s ease; }
 .cr-tabs a i { font-size: .9rem; }
 .cr-tabs a:hover { color: var(--text-heading); }
-.cr-tabs a[aria-current="true"] { background: var(--primary-fill); color: #fff; box-shadow: var(--shadow-xs); }
+.cr-tabs a[aria-current="true"] { background: var(--primary-fill); color:var(--on-fill); box-shadow: var(--shadow-xs); }
 
 .ed-acts { display: flex; flex: none; gap: .4rem; margin-left: auto; }

@@ -76,3 +76,6 @@
 .uvs-count { position: absolute; left: -9999px; }
 @media (min-width: 761px) { .uvs-count { position: static; font-size: .8rem; color: var(--text-muted); } .uvs-pager .uvs-prev, .uvs-pager .uvs-next { margin: 0; } }
 @media (prefers-reduced-motion: reduce) { .uvs-anim { animation: none; } }
+
+.uvs-top-go { display: flex; margin: 0 0 .6rem; }
+@media (max-width: 640px) { .uvs-top-go .uvs-btn { width: 100%; justify-content: center; } }

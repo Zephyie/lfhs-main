@@ -290,6 +290,7 @@ const cleanData = (d, opts = {}) => {
   if (['8', '9', '10'].includes(d.class)) out.class = d.class;
   // theme
   if (['light', 'dark'].includes(d.theme)) out.theme = d.theme;
+  if (['ink', 'volt'].includes(d.palette)) out.palette = d.palette;
   // focusStats (new optional field)
   if (d.focusStats && typeof d.focusStats === 'object') {
     out.focusStats = {
