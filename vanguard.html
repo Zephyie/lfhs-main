@@ -4732,13 +4732,12 @@ function nc(i, e, t, n, pd = 0) {
     o = 1 / 0;
   for (let l = 0; l < Bp.length; l++) {
     let h = Bp[l],
-      c = t.x - i.x,
-      u = t.y + h.y * s - i.y,
+      c = t.x - i.x, u = t.y + (h.y + (h.isHead ? 0.02 : 0)) * s - i.y,
       d = t.z - i.z,
       f = c * e.x + u * e.y + d * e.z;
     if (f < 0) continue;
     let m = c * c + u * u + d * d - f * f,
-      y = (h.r + pd) * (h.r + pd);
+      y = h.isHead ? (0.15 + pd * 0.4) ** 2 : (h.r + pd) * (h.r + pd);
     if (m > y) continue;
     let p = Math.max(0.05, f - Math.sqrt(y - m));
     h.isHead ? p < r && (r = p) : p < o && (o = p);
@@ -11426,7 +11425,7 @@ var ji = (function (i) {
         e.originator)
       ) {
         let n = this.connection,
-          s = { ordered: !!e.reliable },
+          s = e.reliable ? { ordered: !0 } : { ordered: !1, maxRetransmits: 0 },
           r = t.createDataChannel(n.label, s);
         (n._initializeDataChannel(r), this._makeOffer());
       } else this.handleSDP("OFFER", e.sdp);
@@ -13186,7 +13185,7 @@ var kc = class {
       }));
   }
   joinAsClient(e = !1) {
-    let t = (this.peer = new Md({ debug: 0, config: this.iceConfig(e) })),
+    let t = (this.peer = new Md({ debug: 0, config: this.iceConfig(!0) })),
       n = !1,
       r = () => {
         this.peer === t &&
@@ -14008,7 +14007,7 @@ var kc = class {
         n.t > 3.2 && (this.engine.scene.remove(n.mesh), this.corpses.splice(t, 1)));
     }
   }
-  tick(e, t, n, s = 0.016) {
+  tick(e, t, n, s = 0.016) { this.role === "host" && this.recordTrail();
     let r = this.engine;
     if (this.role && e - this.lastSend >= 30) {
       this.lastSend = e;
@@ -14140,7 +14139,7 @@ var kc = class {
           [-24, -22],
           [24, 22],
         ],
-        n = t[Math.floor(Math.random() * t.length)];
+        foes = [...this.peers.values()].filter((v) => v.hp > 0 && v.eye), gap = (q) => Math.min(999, ...foes.map((v) => Math.hypot(v.eye.x - q[0], v.eye.z - q[1]))), best = [...t].sort((a, b) => gap(b) - gap(a)).slice(0, foes.length ? 3 : t.length), n = best[Math.floor(Math.random() * best.length)];
       return { x: n[0], z: n[1], yaw: Math.atan2(n[0], n[1]) };
     }
     return { x: e, z: 33, yaw: 0 };
@@ -14151,7 +14150,7 @@ var kc = class {
       : this.sendHost({ t: "pvp", id: e, d: t, h: n ? 1 : 0, w: s });
   }
   hurtPlayer(e, t, n) {
-    if (!this.canHurt(e, t) || this.engine.state !== "PLAYING") return;
+    if (!this.canHurt(e, t) || !this.engine.live) return;
     let s = e === "host" ? this.engine.camera.position : this.peers.get(e)?.eye,
       r = s ? s.x : 0,
       o = s ? s.z : 0;
@@ -14164,7 +14163,9 @@ var kc = class {
       ? e !== "host" && this.peers.has(e) && this.sendTo(e, { t: "hx" })
       : this.role === "client" && this.sendHost({ t: "hxr", to: e });
   }
-  vetClaim(e, t, n) {
+  recordTrail() { let now = performance.now(); if (now - (this.trailAt || 0) < 100) return; this.trailAt = now; this.trail = this.trail || {}; let add = (id, p) => { if (!p) return; let a = (this.trail[id] = this.trail[id] || []); a.push({ t: now, p: p.clone() }); while (a.length && now - a[0].t > 600) a.shift(); }; add("host", this.engine.camera.position); this.peers.forEach((v, id) => add(id, v.eye)); }
+ sawEachOther(a, b) { let x = this.trail?.[a], y = this.trail?.[b]; if (!x?.length || !y?.length) return !0; return x.some((m) => y.some((n) => [0, -0.6].some((h) => mu(m.p, { x: n.p.x, y: n.p.y + h, z: n.p.z }, this.engine.colliders)))); }
+ vetClaim(e, t, n) { if (!this.sawEachOther(e, t)) return !1;
     let s = performance.now(),
       r = (this.claimBucket[e] = this.claimBucket[e] || { v: 900, t: s });
     if (((r.v = Math.min(900, r.v + ((s - r.t) / 1e3) * 900)), (r.t = s), n > r.v)) return !1;
@@ -14540,7 +14541,9 @@ var Vc = class {
   setBodyState(e) {
     document.body.dataset.state = e;
   }
-  scheduleNextFrame() {
+  bgTick() { if (!this.bgWorker) { this.bgWorker = new Worker(URL.createObjectURL(new Blob(["onmessage=()=>setTimeout(()=>postMessage(0),33)"]))); this.bgWorker.onmessage = () => this.animate(performance.now()); } this.bgWorker.postMessage(0); }
+ scheduleNextFrame() { if (!this.bgHooked) { this.bgHooked = !0; document.addEventListener("visibilitychange", () => { if (document.hidden && this.room?.role && !this.isSoftwareGl) { cancelAnimationFrame(this.frameId); this.bgTick(); } }); }
+ if (!this.disposed && document.hidden && this.room?.role && !this.isSoftwareGl) { this.bgTick(); return; }
     this.disposed ||
       (this.isSoftwareGl
         ? this.afterDraw(() => this.animate(performance.now()))
@@ -15136,7 +15139,8 @@ var Vc = class {
     let e = 0, t = 0;
     return (this.weapons.forEach((n) => { ((e += n.reserve), (t += n.maxReserve)); }), t ? Math.min(1, e / t) : 1);
   }
-  pauseMatch() {
+  get live() { return this.state === "PLAYING" || (this.state === "PAUSED" && !!this.room?.role); }
+ pauseMatch() {
     if (this.state === "PLAYING") {
       if (
         ((this.state = "PAUSED"),
@@ -15207,7 +15211,8 @@ var Vc = class {
         (s.textContent = e
           ? `Cleared ${this.kills} hostile${this.kills === 1 ? "" : "s"} in ${ic(this.matchElapsed)}.`
           : `Fallen after ${this.kills} elimination${this.kills === 1 ? "" : "s"} (${ic(this.matchElapsed)}).`));
-    let r = xu(this.shotsHit, this.shotsFired),
+    if (this.room.role && this.room.gameMode !== "COOP") { t && (t.textContent = "Match Over"); s && (s.textContent = `${this.kills} elimination${this.kills === 1 ? "" : "s"} in ${ic(this.matchElapsed)}.`); }
+ let r = xu(this.shotsHit, this.shotsFired),
       o = document.getElementById("end-kills"),
       a = document.getElementById("end-hs"),
       l = document.getElementById("end-acc");
@@ -15216,7 +15221,7 @@ var Vc = class {
       l && (l.textContent = `${r}%`),
       this.room.renderScore());
   }
-  returnToMenu() {
+  returnToMenu() { if (this.room?.role === "host" && this.live) { this.room.hostStarted = !1; this.room.bcast({ t: "end", v: 0 }); }
     if (
       ((this.state = "MENU"),
       this.pickups.reset(),
@@ -15370,7 +15375,7 @@ var Vc = class {
       return;
     }
     ((this.inspectTimer = 0),
-      (this.lastShotTime = e),
+      (this.lastShotTime = t.auto && e - this.lastShotTime < t.fireRate * 2e3 ? this.lastShotTime + t.fireRate * 1e3 : e),
       t.ammo--,
       this.shotsFired++,
       (this.weaponKick = 1),
@@ -15564,8 +15569,7 @@ var Vc = class {
       l = new A();
     for (let c = 0; c < this.enemies.length; c++) {
       let u = this.enemies[c];
-      if (!u.alive) continue;
-      let d = u.mesh.position.distanceTo(s);
+      if (!u.alive || this.room?.role === "client") continue; let d = u.mesh.position.distanceTo(s);
       if (d < a) {
         let f = 1 - (d / a) * 0.65,
           m = Math.round(135 * f);
@@ -15574,7 +15578,7 @@ var Vc = class {
         this.applyDamageToEnemy(u, m, !1, y, d, l, "FUEL BARREL");
       }
     }
-    if (r < 4.8 && this.state === "PLAYING") {
+    if (r < 4.8 && this.live) {
       let c = Math.round(42 * (1 - r / 4.8));
       c > 4 && this.damagePlayer(c, s);
     }
@@ -15772,8 +15776,8 @@ var Vc = class {
       this.updateHUD());
   }
   damagePlayer(e, t, n) {
-    if (this.state !== "PLAYING" || performance.now() < this.invulnUntil) {
-      this.state === "PLAYING" && n && this.room.sendBlocked(n);
+    if (!this.live || performance.now() < this.invulnUntil) {
+      this.live && n && this.room.sendBlocked(n);
       return;
     }
     (n && (this.lastHitBy = n),
@@ -16002,7 +16006,7 @@ var Vc = class {
         ((this.landDip = 0.088 * F),
           this.audio.playLand(F),
           (this.rec.vp -= 0.45 * F),
-          (this.keys.ShiftLeft || this.keys.ShiftRight) &&
+          (this.keys.ShiftLeft || this.keys.ShiftRight || this.keys.KeyC) &&
             Math.hypot(this.vel.x, this.vel.z) > 6.5 &&
             ((this.onGround = !0), this.triggerSlide()));
       }
@@ -17158,8 +17162,7 @@ var Vc = class {
               ? (p.preventDefault(), this.triggerJump())
               : p.code === "ShiftLeft" ||
                   p.code === "ShiftRight" ||
-                  p.code === "KeyC" ||
-                  p.code === "ControlLeft"
+                  p.code === "KeyC" 
                 ? p.repeat || this.triggerSlide()
                 : p.code === "Digit1"
                   ? this.switchWeapon(0)
@@ -17422,7 +17425,7 @@ var Vc = class {
         (this.camera.fov = yn(this.camera.fov, this.baseFov, 6, s)),
         this.camera.updateProjectionMatrix(),
         (this.vmRig.pivot.visible = !1));
-    } else if (this.state === "PLAYING") {
+    } else if (this.live) {
       this.matchElapsed += s;
       let o = Math.max(1, Math.ceil(s / 0.0175));
       if (this.dead) this.updateDead(n, e);
