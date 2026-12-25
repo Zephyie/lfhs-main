@@ -29,7 +29,7 @@ const OR_KEY = envVal('OPENROUTER_API_KEY');
 const OR_MODELS = cleanModels(envVal('OPENROUTER_MODELS') || envVal('OPENROUTER_MODEL'), ['openrouter/free']);
 // Supabase is optional here: only used to share generated quizzes/revision sheets between serverless instances.
 const SB_URL = envVal('SUPABASE_URL').replace(/\/$/, '');
-const SB_KEY = envVal('SUPABASE_SERVICE_ROLE_KEY');
+const SB_KEY = envVal('SUPABASE_SECRET_KEY') || envVal('SUPABASE_SERVICE_ROLE_KEY');
 
 const MAX_TURNS = 12;          // legacy (no ctx)
 const CTX_TURNS = 8;           // with ctx: short history to save tokens
@@ -220,7 +220,7 @@ async function sb(method, path, body, extra) {
   if (!SB_URL || !SB_KEY) throw new Error('supabase not configured');
   const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 4000);
   try {
-    const res = await fetch(SB_URL + '/rest/v1/' + path, { method, headers: Object.assign({ apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' }, extra || {}), body: body ? JSON.stringify(body) : undefined, signal: ctl.signal });
+    const res = await fetch(SB_URL + '/rest/v1/' + path, { method, headers: Object.assign({ apikey: SB_KEY, 'Content-Type': 'application/json' }, SB_KEY.startsWith('sb_') ? {} : { Authorization: 'Bearer ' + SB_KEY }, extra || {}), body: body ? JSON.stringify(body) : undefined, signal: ctl.signal });
     const text = await res.text(); let data = null; try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
     if (!res.ok) throw new Error((data && data.message) || 'supabase ' + res.status);
     return data;

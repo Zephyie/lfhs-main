@@ -504,7 +504,36 @@ function acctCall(body,keepalive){
 function localData(){var d={};SYNC_KEYS.forEach(function(k){var v=store.getRaw(k,null);if(v!==null){try{d[k.slice(5)]=JSON.parse(v)}catch(e){}}});return d}
 function applyRemote(d){SYNC_KEYS.forEach(function(k){var n=k.slice(5);if(d&&d[n]!==undefined){try{localStorage.setItem(k,JSON.stringify(d[n]))}catch(e){}}});if(typeof gxLoad==='function'){if(typeof ictDone!=='undefined')ictDone=gxLoad('lfhs.ict.done');if(typeof ictSteps!=='undefined')ictSteps=gxLoad('lfhs.ict.steps');if(typeof crAsked!=='undefined')crAsked=gxLoad('lfhs.cr.ask')}}
 function hasLocal(){return SYNC_KEYS.some(function(k){return store.getRaw(k,null)!==null})}
-function clearSyncLocal(){SYNC_KEYS.forEach(function(k){store.remove(k)})}
+function clearSyncLocal(){SYNC_KEYS.forEach(function(k){store.remove(k)});store.remove('lfhs.syncBase');store.remove('lfhs.syncDirty')}
+/* Three-way merge: "base" is the last copy both sides agreed on, so additions AND deletions from either side survive. */
+function syncSame(a,b){return JSON.stringify(a)===JSON.stringify(b)}
+function syncObj(v){return !!v&&typeof v==='object'&&!Array.isArray(v)}
+function syncItemKey(x){return x&&typeof x==='object'?String(x.id||x.q||JSON.stringify(x)):String(x)}
+function syncMerge(base,local,remote){
+  if(syncSame(local,base))return remote===undefined?local:remote;
+  if(syncSame(remote,base)||remote===undefined)return local;
+  if(local===undefined)return remote;
+  if(Array.isArray(local)&&Array.isArray(remote)){
+    var b=new Map(),l=new Map(),out=new Map();
+    (Array.isArray(base)?base:[]).forEach(function(x){b.set(syncItemKey(x),x)});
+    local.forEach(function(x){l.set(syncItemKey(x),x)});
+    remote.forEach(function(x){var k=syncItemKey(x);if(!(b.has(k)&&!l.has(k)))out.set(k,x)});
+    local.forEach(function(x){var k=syncItemKey(x);if(!b.has(k)||!syncSame(b.get(k),x))out.set(k,x)});
+    return Array.from(out.values());
+  }
+  if(syncObj(local)&&syncObj(remote)){
+    var res={},bo=syncObj(base)?base:{};
+    Object.keys(Object.assign({},remote,local)).forEach(function(k){
+      var v;
+      if(!(k in local))v=(k in bo)?undefined:remote[k];
+      else if(!(k in remote))v=(k in bo)&&syncSame(local[k],bo[k])?undefined:local[k];
+      else v=syncMerge(bo[k],local[k],remote[k]);
+      if(v!==undefined)res[k]=v;
+    });
+    return res;
+  }
+  return local;
+}
 function setSession(s){AC.token=s.token;AC.username=s.username;AC.role=s.role;AC.isOwner=s.isOwner===true;AC.classAccount=s.classAccount===true;store.set('lfhs.session',{token:s.token,username:s.username,role:s.role,classAccount:AC.classAccount});updateAccountLabel();applyRole()}
 function clearSession(){AC.token=null;AC.username=null;AC.role=null;AC.isOwner=false;AC.classAccount=false;store.remove('lfhs.session');updateAccountLabel();applyRole()}
 function setSyncNote(msg){
@@ -552,21 +581,55 @@ function applyRole(){
 
 /* ---- sync: save every change to the account, a moment after the last change ---- */
 store.set=(function(orig){return function(k,v){orig.call(store,k,v);if(AC.token&&SYNC_KEYS.indexOf(k)!==-1)scheduleSync()}})(store.set);
-function scheduleSync(){AC.syncVersion++;AC.pending=true;setSyncNote('Saving...');clearTimeout(AC.timer);AC.timer=setTimeout(pushSync,1200)}
+function scheduleSync(){AC.syncVersion++;AC.pending=true;store.set('lfhs.syncDirty',AC.username);setSyncNote('Saving...');clearTimeout(AC.timer);AC.timer=setTimeout(pushSync,1200)}
+function retrySync(ms){clearTimeout(AC.timer);AC.timer=setTimeout(pushSync,ms)}
 function pushSync(keepalive){
-  clearTimeout(AC.timer);if(!AC.token)return Promise.resolve();
-  var tokenAtSend=AC.token,versionAtSend=AC.syncVersion;
-  return acctCall({action:'save',data:localData()},keepalive).then(function(r){
+  clearTimeout(AC.timer);AC.timer=null;if(!AC.token)return Promise.resolve();
+  if(AC.holding){retrySync(800);return Promise.resolve()}
+  if(AC.needsReconcile)return reconcileSync();
+  var tokenAtSend=AC.token,versionAtSend=AC.syncVersion,sent=localData();
+  return acctCall({action:'save',data:sent},keepalive===true).then(function(r){
     if(AC.token!==tokenAtSend)return;
     if(r.status===401){setSyncNote('Session ended');clearSession();showIntro();openAccount('Your session ended. Log in again to keep syncing.');return}
-    if(r.ok&&AC.syncVersion===versionAtSend){AC.pending=false;setSyncNote('All changes saved')}
+    if(r.ok)store.set('lfhs.syncBase',sent);
+    if(r.ok&&AC.syncVersion===versionAtSend){AC.pending=false;store.remove('lfhs.syncDirty');setSyncNote('All changes saved')}
     else{
       AC.pending=true;
+      if(!r.ok)AC.needsReconcile=true; /* the cloud may move on before the retry, so merge first */
       if(!r.ok)setSyncNote('Not saved yet — your changes remain on this device. Retrying…');
-      if(!AC.timer)AC.timer=setTimeout(pushSync,r.ok?1200:5000);
+      if(!AC.timer)retrySync(r.ok?1200:5000);
     }
   });
 }
+/* Pull the cloud copy. Changes made on this device that never uploaded are merged in, not overwritten. */
+function reconcileSync(){
+  if(AC.reconciling)return AC.reconciling;
+  var tokenAtStart=AC.token;
+  AC.reconciling=acctCall({action:'load'}).then(function(l){
+    AC.reconciling=null;
+    if(AC.token!==tokenAtStart)return;
+    if(!l.ok){setSyncNote('Could not load synced data. Your local data remains on this device.');retrySync(5000);return}
+    var remote=(l.data&&l.data.data)||{};
+    AC.needsReconcile=false;
+    if(Object.keys(remote).length===0&&hasLocal())return pushSync();
+    var before=JSON.stringify(localData());
+    var dirty=store.get('lfhs.syncDirty',null)===AC.username;
+    applyRemote(dirty?syncMerge(store.get('lfhs.syncBase',{}),localData(),remote):remote);
+    var done;
+    if(dirty){AC.pending=true;done=pushSync()}
+    else{store.set('lfhs.syncBase',remote);setSyncNote('Account data synced');done=Promise.resolve()}
+    return done.then(function(){
+      var startup=AC.startup;AC.startup=false;
+      if(!startup){if(JSON.stringify(localData())!==before)refreshAfterSync();return}
+      try{
+        if(JSON.stringify(localData())!==before&&!sessionStorage.getItem('lfhs.reloaded')){sessionStorage.setItem('lfhs.reloaded','1');location.reload()}
+        else sessionStorage.removeItem('lfhs.reloaded');
+      }catch(e){}
+    });
+  });
+  return AC.reconciling;
+}
+window.addEventListener('online',function(){if(AC.pending&&AC.token)pushSync()});
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&accBack&&accBack.classList.contains('show'))closeAccount()});
 document.addEventListener('visibilitychange',function(){if(document.hidden&&AC.pending&&AC.token)pushSync(true)});
 
@@ -813,20 +876,22 @@ function afterSignIn(s){
   var localBefore=localData();
   setSession(s);dismissIntro();closeAccount();
   store.remove('lfhs.guestAck');
+  AC.holding=true;AC.needsReconcile=false;
   acctCall({action:'load'}).then(function(l){
-    if(!l.ok){setSyncNote('Signed in, but cloud data could not be loaded. Your device data is still here.');return}
+    AC.holding=false;
+    if(!l.ok){AC.needsReconcile=true;store.set('lfhs.syncDirty',AC.username);setSyncNote('Signed in, but cloud data could not be loaded. Your device data is still here.');retrySync(5000);return}
     var remote=(l.data&&l.data.data)||{};
     if(migrateGuest){
       var merged=mergeGuestData(localBefore,remote);applyRemote(merged);
       return acctCall({action:'save',data:merged}).then(function(saved){
-        if(saved.ok){AC.pending=false;setSyncNote('Guest data merged and saved to your account');refreshAfterSync();toast('Signed in and synced')}
+        if(saved.ok){AC.pending=false;store.set('lfhs.syncBase',merged);store.remove('lfhs.syncDirty');setSyncNote('Guest data merged and saved to your account');refreshAfterSync();toast('Signed in and synced')}
         else{AC.pending=true;setSyncNote('Guest data is on this device but cloud save failed. Keep this tab open and retry.');AC.timer=setTimeout(pushSync,3000);}
       });
     }
     if(Object.keys(remote).length===0&&hasLocal()){
       return pushSync().then(function(){if(!AC.pending){refreshAfterSync();toast('Signed in and synced')}else setSyncNote('Your local data is preserved; cloud save will retry.');});
     }
-    applyRemote(remote);
+    applyRemote(remote);store.set('lfhs.syncBase',remote);
     refreshAfterSync();
     toast('Signed in as @'+(AC.username||'member'));
   });
@@ -842,25 +907,14 @@ function initAccount(){
   var s=store.get('lfhs.session',null);
   updateAccountLabel();applyRole();
   if(!s||!s.token)return;
-  AC.token=s.token;AC.username=s.username;AC.role=s.role;AC.isOwner=false;AC.classAccount=s.classAccount===true;updateAccountLabel();applyRole();
+  AC.needsReconcile=true;AC.startup=true;AC.token=s.token;AC.username=s.username;AC.role=s.role;AC.isOwner=false;AC.classAccount=s.classAccount===true;updateAccountLabel();applyRole();
   acctCall({action:'me'}).then(function(r){
     if(r.status===401){clearSession();showIntro();return}
     if(!r.ok){setSyncNote('Could not verify your account sync. Your local data remains on this device.');return}
     AC.username=r.data.username;AC.role=r.data.role;AC.isOwner=!!r.data.isOwner;AC.classAccount=r.data.classAccount===true;
     store.set('lfhs.session',{token:AC.token,username:AC.username,role:AC.role,classAccount:AC.classAccount});
     applyRole();updateAccountLabel();
-    return acctCall({action:'load'}).then(function(l){
-      if(!l.ok){setSyncNote('Could not load synced data. Your local data remains on this device.');return}
-      var remote=(l.data&&l.data.data)||{};
-      if(Object.keys(remote).length===0&&hasLocal()){pushSync();return}
-      var before=JSON.stringify(localData());
-      applyRemote(remote);
-      setSyncNote('Account data synced');
-      try{
-        if(JSON.stringify(localData())!==before&&!sessionStorage.getItem('lfhs.reloaded')){sessionStorage.setItem('lfhs.reloaded','1');location.reload()}
-        else sessionStorage.removeItem('lfhs.reloaded');
-      }catch(e){}
-    });
+    return reconcileSync();
   });
 }
 

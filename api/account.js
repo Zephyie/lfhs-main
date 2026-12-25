@@ -5,7 +5,7 @@
 import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
 
 const SUPABASE_URL = process.env.SUPABASE_URL || '';
-const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 const SESSION_DAYS = 30;
 const MAX_FAILS = 8;
 const MAX_USERNAME_FAILS = 16;
@@ -35,7 +35,7 @@ function isDisallowedFormContentType(req) {
 function sbConfig() {
   const ok = (v) => v && !String(v).startsWith('PASTE_');
   const url = ok(SUPABASE_URL) ? SUPABASE_URL : (process.env.SUPABASE_URL || '');
-  const key = ok(SUPABASE_SERVICE_KEY) ? SUPABASE_SERVICE_KEY : (process.env.SUPABASE_SERVICE_ROLE_KEY || '');
+  const key = ok(SUPABASE_SERVICE_KEY) ? SUPABASE_SERVICE_KEY : (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '');
   return {
     url: ok(url) ? url : '',
     key: ok(key) ? key : '',
@@ -48,7 +48,8 @@ async function sb(method, path, body, extra) {
   try {
     const res = await fetch(url.replace(/\/$/, '') + '/rest/v1/' + path, {
       method,
-      headers: Object.assign({ apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }, extra || {}),
+      // New sb_secret_ keys are not JWTs and go on the apikey header only; legacy keys also need Authorization.
+      headers: Object.assign({ apikey: key, 'Content-Type': 'application/json' }, key.startsWith('sb_') ? {} : { Authorization: 'Bearer ' + key }, extra || {}),
       body: body ? JSON.stringify(body) : undefined,
       signal: controller.signal,
     });

@@ -6,7 +6,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 
 const SUPABASE_URL = process.env.SUPABASE_URL || '';
-const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 const OWNER_USERNAME = String(process.env.OWNER_USERNAME || '').trim().toLowerCase();
 
 const KEY_CONTENT = 'content';
@@ -51,7 +51,7 @@ function parseBaseRev(raw) {
 function sbConfig() {
   const ok = (v) => v && !String(v).startsWith('PASTE_');
   const url = ok(SUPABASE_URL) ? SUPABASE_URL : (process.env.SUPABASE_URL || '');
-  const key = ok(SUPABASE_SERVICE_KEY) ? SUPABASE_SERVICE_KEY : (process.env.SUPABASE_SERVICE_ROLE_KEY || '');
+  const key = ok(SUPABASE_SERVICE_KEY) ? SUPABASE_SERVICE_KEY : (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '');
   return {
     url: ok(url) ? url : '',
     key: ok(key) ? key : '',
@@ -65,7 +65,8 @@ async function sb(method, path, body, extra) {
   try {
     const res = await fetch(url.replace(/\/$/, '') + '/rest/v1/' + path, {
       method,
-      headers: Object.assign({ apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }, extra || {}),
+      // New sb_secret_ keys are not JWTs and go on the apikey header only; legacy keys also need Authorization.
+      headers: Object.assign({ apikey: key, 'Content-Type': 'application/json' }, key.startsWith('sb_') ? {} : { Authorization: 'Bearer ' + key }, extra || {}),
       body: body ? JSON.stringify(body) : undefined,
       signal: controller.signal,
     });

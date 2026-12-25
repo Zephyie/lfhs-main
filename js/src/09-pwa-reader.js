@@ -543,7 +543,7 @@ function pdfStartActiveLoad(r,mySeq){
     if(mySeq!==PDFR.seq)return;
     var lib=res[0],bytes=res[1];
     pdfSetProgress(96,'Rendering pages…');
-    return lib.getDocument({data:bytes}).promise.then(function(doc){
+    return lib.getDocument({data:bytes,isEvalSupported:false}).promise.then(function(doc){
       if(mySeq!==PDFR.seq){try{doc.destroy()}catch(e){}return}
       PDFR.doc=doc;
       PDFR.total=doc.numPages||r.pages||1;
