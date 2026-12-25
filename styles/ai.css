@@ -177,3 +177,47 @@ body #tab-ai .chat-container.ai-full .ai-tools{left:max(.9rem,calc((100% - 940px
   body #tab-ai .ai-strip .ai-web{gap:.35rem;padding:0 .4rem 0 .6rem;font-size:.75rem;white-space:nowrap}
   body #tab-ai .ai-strip .ai-web svg{display:none}
 }
+
+/* ---------- collapsible & enlargeable reasoning panel (all models) ---------- */
+body #tab-ai .ai-think{margin:0 0 .75rem;border:1px solid var(--border);border-radius:12px;background:var(--surface-2);overflow:hidden;transition:border-color .2s var(--ease)}
+body #tab-ai .ai-think[open]{border-color:var(--border-strong)}
+body #tab-ai .ai-think-sum{display:flex;align-items:center;justify-content:space-between;gap:.6rem;min-height:38px;padding:.35rem .45rem .35rem .72rem;cursor:pointer;list-style:none;color:var(--text-muted);font-size:.8rem;font-weight:550;line-height:1.2;-webkit-user-select:none;user-select:none}
+body #tab-ai .ai-think-sum::-webkit-details-marker{display:none}
+body #tab-ai .ai-think-sum::marker{content:""}
+body #tab-ai .ai-think-sum:hover{color:var(--text-heading)}
+body #tab-ai .ai-think-lead{display:inline-flex;align-items:center;gap:.48rem;min-width:0}
+body #tab-ai .ai-think-lead i{flex:none;font-size:.76rem;color:var(--primary)}
+body #tab-ai .ai-think-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.ai-think-dot{flex:none;width:7px;height:7px;border-radius:50%;background:var(--primary);animation:aiPulse 1.2s ease-in-out infinite}
+body #tab-ai .ai-think-tools{display:inline-flex;align-items:center;gap:.2rem;flex:none}
+body #tab-ai .ai-think-enlarge{display:inline-grid;place-items:center;width:28px;height:28px;min-width:0;min-height:0;padding:0;border:0;border-radius:8px;background:transparent;color:var(--text-muted);font-size:.72rem;cursor:pointer;transition:background .15s var(--ease),color .15s var(--ease)}
+body #tab-ai .ai-think-enlarge:hover{background:var(--surface-3);color:var(--text-heading)}
+body #tab-ai .ai-think-chev{width:18px;text-align:center;font-size:.7rem;color:var(--text-muted);transition:transform .22s var(--ease)}
+body #tab-ai .ai-think[open] .ai-think-chev{transform:rotate(180deg)}
+body #tab-ai .ai-think-body{max-height:220px;overflow-y:auto;overscroll-behavior:contain;padding:.65rem .8rem .75rem;border-top:1px solid var(--border);background:var(--card-bg);-webkit-overflow-scrolling:touch}
+body #tab-ai .ai-think-text{margin:0;font-family:inherit;font-size:.82rem;line-height:1.58;color:var(--text-muted);white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* enlarged reasoning dialog (lives on document.body above full-screen chat) */
+body #aiThinkModal{z-index:1150}
+body #aiThinkModal .ai-think-modal{width:min(760px,100%);max-height:min(86dvh,820px);padding:0;gap:0;display:flex;flex-direction:column;overflow:hidden;border-radius:var(--r-lg)}
+.ai-think-mhead{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.85rem 1rem .85rem 1.15rem;border-bottom:1px solid var(--border);background:var(--surface-2);flex:none}
+.ai-think-mmeta{display:flex;align-items:center;gap:.65rem;min-width:0}
+.ai-think-mmeta>i{flex:none;font-size:.95rem;color:var(--primary)}
+.ai-think-mmeta h3{margin:0;font-size:1rem;font-weight:700;color:var(--text-heading);line-height:1.2}
+.ai-think-mmeta span{display:block;font-size:.74rem;color:var(--text-muted);margin-top:2px;font-variant-numeric:tabular-nums}
+.ai-think-macts{display:inline-flex;align-items:center;gap:.35rem;flex:none}
+body #aiThinkModal .ai-think-close{width:36px;height:36px;min-width:36px;min-height:36px}
+.ai-think-mbody{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:1.05rem 1.2rem 1.35rem;background:var(--card-bg);-webkit-overflow-scrolling:touch}
+.ai-think-mtext{margin:0;font-family:inherit;font-size:.92rem;line-height:1.66;color:var(--text-main);white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:720px){
+  body #tab-ai .ai-think-sum{min-height:42px}
+  body #tab-ai .ai-think-enlarge{width:34px;height:34px}
+  body #aiThinkModal .ai-think-modal{padding:0!important;max-height:90dvh!important;border-radius:22px 22px 14px 14px}
+  .ai-think-mhead{padding:.75rem .85rem .75rem 1rem}
+  .ai-think-mbody{padding:.9rem 1rem 1.2rem}
+  .ai-think-mtext{font-size:.88rem}
+}
+@media(prefers-reduced-motion:reduce){
+  .ai-think-dot{animation:none!important}
+  body #tab-ai .ai-think,body #tab-ai .ai-think-chev,body #tab-ai .ai-think-enlarge{transition:none!important}
+}

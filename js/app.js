@@ -1894,11 +1894,82 @@ function streamPaint(b,text){
 }
 function clearChat(){
   aiGen++;if(aiCtl){try{aiCtl.abort()}catch(e){}}aiCtl=null;
+  if(aiThinkModalTarget==='live')closeThinkModal();
+  activeLiveThink=null;
   isSending=false;setSendState(false,false);
   chatHistory=[];var n=aiQuickList().length;aiQuickIndex=n?(aiQuickIndex+4)%n:0;
   setAiMode(null);renderHero();setAiIdle();
 }
 var AI_ANS=[];
+var activeLiveThink=null;
+var aiThinkModalTarget=null;
+function formatThinkDur(ms){return Math.max(1,Math.round((ms||0)/1000))+'s'}
+function thinkSummaryHtml(label,live,enlargeVal){
+  return '<span class="ai-think-lead">'
+    +(live?'<span class="ai-think-dot" aria-hidden="true"></span>':'<i class="fa-solid fa-brain" aria-hidden="true"></i>')
+    +'<span class="ai-think-label">'+esc(label)+'</span></span>'
+    +'<span class="ai-think-tools">'
+    +'<button type="button" class="ai-think-enlarge" data-aithink-enlarge="'+esc(String(enlargeVal))+'" aria-label="Enlarge reasoning" title="Enlarge reasoning"><i class="fa-solid fa-up-right-and-down-left-from-center" aria-hidden="true"></i></button>'
+    +'<i class="fa-solid fa-chevron-down ai-think-chev" aria-hidden="true"></i></span>';
+}
+function thinkHtml(thought,idx,label,isOpen){
+  if(!thought)return '';
+  return '<details class="ai-think" data-ai-think'+(isOpen?' open':'')+'>'
+    +'<summary class="ai-think-sum">'+thinkSummaryHtml(label||'Thought process',false,idx)+'</summary>'
+    +'<div class="ai-think-body"><div class="ai-think-text">'+esc(thought)+'</div></div></details>';
+}
+function ensureThinkModal(){
+  var m=$('aiThinkModal');if(m)return m;
+  m=document.createElement('div');
+  m.id='aiThinkModal';
+  m.className='modal-back ai-think-back';
+  m.setAttribute('role','dialog');
+  m.setAttribute('aria-modal','true');
+  m.setAttribute('aria-labelledby','aiThinkModalTitle');
+  m.innerHTML='<div class="modal ai-think-modal">'
+    +'<div class="ai-think-mhead">'
+    +'<div class="ai-think-mmeta"><i class="fa-solid fa-brain" aria-hidden="true"></i><div><h3 id="aiThinkModalTitle">Reasoning</h3><span id="aiThinkModalSub"></span></div></div>'
+    +'<div class="ai-think-macts">'
+    +'<button type="button" class="btn btn-ghost btn-sm" id="aiThinkCopyBtn" aria-label="Copy reasoning"><i class="fa-regular fa-copy" aria-hidden="true"></i><span>Copy</span></button>'
+    +'<button type="button" class="icon-btn ai-think-close" id="aiThinkCloseBtn" aria-label="Close reasoning"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>'
+    +'</div></div>'
+    +'<div class="ai-think-mbody" id="aiThinkModalBody"><div class="ai-think-mtext" id="aiThinkModalText"></div></div></div>';
+  document.body.appendChild(m);
+  m.addEventListener('click',function(e){if(e.target===m)closeThinkModal()});
+  m.querySelector('#aiThinkCloseBtn').addEventListener('click',closeThinkModal);
+  m.querySelector('#aiThinkCopyBtn').addEventListener('click',function(){
+    var el=$('aiThinkModalText'),txt=el?el.textContent:'';if(!txt)return;
+    (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(txt):Promise.reject()).then(function(){toast('Reasoning copied')}).catch(function(){toast('Could not copy on this device')});
+  });
+  return m;
+}
+function openThinkModal(target){
+  var m=ensureThinkModal(),sub=$('aiThinkModalSub'),body=$('aiThinkModalBody'),txt=$('aiThinkModalText');
+  var src=(target==='live')?activeLiveThink:AI_ANS[Number(target)];
+  if(!src||!src.t)return;
+  aiThinkModalTarget=target;
+  if(sub)sub.textContent=src.tl||(target==='live'?'Thinking...':'Thought process');
+  if(txt)txt.textContent=src.t;
+  m.classList.add('show');
+  document.body.classList.add('modal-open');
+  if(body)body.scrollTop=0;
+  var cb=$('aiThinkCloseBtn');if(cb)cb.focus({preventScroll:true});
+}
+function syncLiveThinkModal(){
+  if(aiThinkModalTarget!=='live'||!activeLiveThink)return;
+  var m=$('aiThinkModal');if(!m||!m.classList.contains('show'))return;
+  var body=$('aiThinkModalBody'),txt=$('aiThinkModalText'),sub=$('aiThinkModalSub');
+  var stick=body?nearBottom(body):false;
+  if(sub)sub.textContent=activeLiveThink.tl||'Thinking...';
+  if(txt)txt.textContent=activeLiveThink.t||'';
+  if(body&&stick)body.scrollTop=body.scrollHeight;
+}
+function closeThinkModal(){
+  var m=$('aiThinkModal');
+  if(m)m.classList.remove('show');
+  aiThinkModalTarget=null;
+  if(!document.querySelector('.modal-back.show'))document.body.classList.remove('modal-open');
+}
 function aiCtx(extra){var c={cls:state.dashClass,action:'chat'};for(var k in extra)c[k]=extra[k];return c}
 function aiQuickList(){
   var out=[],seen={};
@@ -1940,6 +2011,8 @@ function chatStream(ctx,messages,h){
     function line(raw){
       raw=raw.trim();if(!raw)return;var ev;try{ev=JSON.parse(raw)}catch(x){return}
       if(ev.type==='status')h.status(ev);
+      else if(ev.type==='thought'){if(h.thought)h.thought(ev.text||'')}
+      else if(ev.type==='thought_reset'){if(h.thoughtReset)h.thoughtReset()}
       else if(ev.type==='delta')h.delta(ev.text||'');
       else if(ev.type==='done')h.done(ev.data);
       else if(ev.type==='error'){var e=new Error(ev.error||'The AI could not answer right now.');e.status=502;e.data={error:ev.error};throw e}
@@ -2012,14 +2085,73 @@ function sendMessage(opts){
   setAiStatus(webNow?'Searching the web...':'Working...',webNow?'web':'busy');
   setSendState(true,useStream);
   var ctx=aiCtx(action==='chat'?{web:aiWebOn}:{action:action,topic:topic,passage:opts.passage||''});if(strongNow)ctx.strong=true;
-  var acc='',queued=false,finished=false,lastProv='',h={};
+  var acc='',thoughtAcc='',thinkStart=0,thinkMs=0,thinkOpen=false,thinkTimer=0,queued=false,finished=false,lastProv='',h={};
   function alive(){return gen===aiGen}
+  function stopThinkTimer(){if(thinkTimer){clearInterval(thinkTimer);thinkTimer=0}}
+  function liveThinkLabel(){return thinkMs?('Thought for '+formatThinkDur(thinkMs)):thinkStart?('Thinking... '+formatThinkDur(Date.now()-thinkStart)):'Thinking...'}
+  function finalThinkLabel(){return thinkMs?('Thought for '+formatThinkDur(thinkMs)):(thinkStart?('Thought for '+formatThinkDur(Date.now()-thinkStart)):'Thought process')}
+  function ensureLiveThinkEl(){
+    var el=bubble.querySelector('.ai-think');
+    if(!el){
+      el=document.createElement('details');
+      el.className='ai-think';
+      el.setAttribute('data-ai-think','1');
+      if(thinkOpen)el.open=true;
+      el.innerHTML='<summary class="ai-think-sum">'+thinkSummaryHtml(liveThinkLabel(),!acc,'live')+'</summary><div class="ai-think-body"><div class="ai-think-text"></div></div>';
+      el.addEventListener('toggle',function(){thinkOpen=el.open});
+      bubble.insertBefore(el,bubble.firstChild);
+    }
+    return el;
+  }
+  function updateLiveThinkDom(){
+    if(!thoughtAcc)return;
+    var typing=bubble.querySelector('.ai-typing');if(typing)typing.remove();
+    bubble.classList.remove('pending');bubble.classList.add('streaming');
+    var el=ensureLiveThinkEl(),live=!acc;
+    el.setAttribute('data-live',live?'1':'0');
+    var sum=el.querySelector('.ai-think-sum');
+    if(sum){
+      var wasLive=sum.getAttribute('data-is-live');
+      var lbl=liveThinkLabel();
+      if(wasLive!==String(live)){
+        sum.setAttribute('data-is-live',String(live));
+        sum.innerHTML=thinkSummaryHtml(lbl,live,'live');
+      }else{
+        var labEl=sum.querySelector('.ai-think-label');if(labEl)labEl.textContent=lbl;
+      }
+    }
+    var box=el.querySelector('.ai-think-body'),txtEl=el.querySelector('.ai-think-text');
+    var stickBox=box&&el.open?nearBottom(box):false;
+    if(txtEl)txtEl.textContent=thoughtAcc;
+    if(box&&stickBox)box.scrollTop=box.scrollHeight;
+    activeLiveThink={gen:gen,t:thoughtAcc,tl:liveThinkLabel()};
+    syncLiveThinkModal();
+  }
   function dropHistory(){if(action==='chat'&&chatHistory.length&&chatHistory[chatHistory.length-1].role==='user')chatHistory.pop()}
-  function paint(){queued=false;if(alive()&&!finished){streamPaint(bubble,acc);scrollChat(false)}}
+  function paint(){
+    queued=false;if(!alive()||finished)return;
+    if(thoughtAcc)updateLiveThinkDom();
+    if(acc){
+      var typing=bubble.querySelector('.ai-typing');if(typing)typing.remove();
+      bubble.classList.remove('pending');bubble.classList.add('streaming');
+      var bodyEl=bubble.querySelector('.ai-body');
+      if(!bodyEl){bodyEl=document.createElement('div');bodyEl.className='ai-body';bubble.appendChild(bodyEl)}
+      var html=renderMarkdown(acc,false).replace(/(<\/(?:p|li|h4)>)(?![\s\S]*<\/(?:p|li|h4)>)/,'<span class="ai-caret" aria-hidden="true"></span>$1');
+      bodyEl.innerHTML=html;
+    }
+    scrollChat(false);
+  }
   function showReply(d){
-    if(!alive()||finished)return;finished=true;var stick=nearBottom($('chatMessages'));
+    if(!alive()||finished)return;finished=true;stopThinkTimer();var stick=nearBottom($('chatMessages'));
+    var fullThought=(d.thought&&String(d.thought).trim())||thoughtAcc.trim();
+    var tl=fullThought?finalThinkLabel():'';
     if(action==='chat')chatHistory.push({role:'model',text:d.reply});
-    var idx=AI_ANS.push({q:text,a:d.reply,s:(d.sources||[]).map(function(x){return {id:x.id,page:x.page}}),w:(d.webSources||[]).map(function(x){return {t:x.domain,u:x.url}})})-1;
+    var idx=AI_ANS.push({q:text,a:d.reply,t:fullThought,tl:tl,s:(d.sources||[]).map(function(x){return {id:x.id,page:x.page}}),w:(d.webSources||[]).map(function(x){return {t:x.domain,u:x.url}})})-1;
+    if(activeLiveThink&&activeLiveThink.gen===gen){
+      var wasLiveOpen=aiThinkModalTarget==='live';
+      activeLiveThink=null;
+      if(wasLiveOpen){if(fullThought){aiThinkModalTarget=String(idx);var ms=$('aiThinkModalSub'),mt=$('aiThinkModalText');if(ms)ms.textContent=tl;if(mt)mt.textContent=fullThought}else closeThinkModal()}
+    }
     var cites=d.web?{web:true,list:d.webSources||[]}:{list:d.sources||[]};
     var body=renderMarkdown(d.reply,d.grounded,cites);
     var more=d.grounded&&!d.web&&action==='chat'?'<button type="button" class="tx" data-aifollow="revision" data-q="'+esc(text)+'">Revision sheet</button>':'';
@@ -2029,17 +2161,17 @@ function sendMessage(opts){
       +(action==='chat'?'<button type="button" class="tx" data-aifollow="chat" data-q="Explain that again in simpler words">Simpler</button>':'')+more+'</div>';
     var suggest=d.web&&d.suggest?'<div class="ai-suggest"><iframe class="ai-suggest-frame" sandbox="allow-popups allow-popups-to-escape-sandbox" title="Google Search suggestions" referrerpolicy="no-referrer" loading="lazy"></iframe></div>':'';
     bubble.className='chat-bubble bot ai-answer';
-    bubble.innerHTML=aiNotes(d)+'<div class="ai-body">'+body+'</div>'+srcHtml(d)+suggest+acts;
+    bubble.innerHTML=aiNotes(d)+thinkHtml(fullThought,idx,tl,thinkOpen)+'<div class="ai-body">'+body+'</div>'+srcHtml(d)+suggest+acts;
     var fr=bubble.querySelector('.ai-suggest-frame');if(fr)fr.srcdoc=d.suggest;
     if(d.provider){lastProv=d.provider;$('chatStatus').title='via '+d.provider}
     if(stick)scrollChat(true);
   }
   function showNoEvidence(d){
-    if(!alive()||finished)return;finished=true;dropHistory();
+    if(!alive()||finished)return;finished=true;stopThinkTimer();activeLiveThink=null;if(aiThinkModalTarget==='live')closeThinkModal();dropHistory();
     bubble.className='chat-bubble bot ai-answer';bubble.innerHTML='<div class="ai-body"><p>'+esc(d.reply||'I could not find enough information in your materials.')+'</p></div>';
   }
   function showError(e){
-    if(!alive()||finished)return;finished=true;dropHistory();
+    if(!alive()||finished)return;finished=true;stopThinkTimer();activeLiveThink=null;if(aiThinkModalTarget==='live')closeThinkModal();dropHistory();
     var st=e&&e.status,d=e&&e.data;
     bubble.className='chat-bubble bot error';
     if(st===0){bubble.innerHTML='<i class="fa-solid fa-plug-circle-xmark" aria-hidden="true"></i> <strong>The AI helper is offline right now.</strong><br>You can still <a href="'+nhash(state.dashClass,'-','all')+'">browse Class '+state.dashClass+' resources</a> or use the search bar.';return}
@@ -2054,22 +2186,53 @@ function sendMessage(opts){
       setAiStatus(ev.grounded?'Reading your textbooks...':'Thinking...','busy');
     }
   };
-  h.delta=function(t){if(!alive()||finished)return;acc+=t;if(!queued){queued=true;(window.requestAnimationFrame||setTimeout)(paint)}};
+  h.thought=function(t){
+    if(!alive()||finished||!t)return;
+    if(!thinkStart){
+      thinkStart=Date.now();
+      thinkTimer=setInterval(function(){
+        if(!alive()||finished||acc){stopThinkTimer();return}
+        var lbl=liveThinkLabel();
+        var labEl=bubble.querySelector('.ai-think-label');if(labEl)labEl.textContent=lbl;
+        if(activeLiveThink&&activeLiveThink.gen===gen){activeLiveThink.tl=lbl;syncLiveThinkModal()}
+      },1000);
+    }
+    thoughtAcc+=t;
+    if(!queued){queued=true;(window.requestAnimationFrame||setTimeout)(paint)}
+  };
+  h.thoughtReset=function(){
+    if(!alive()||finished||acc)return;
+    stopThinkTimer();thoughtAcc='';thinkStart=0;thinkMs=0;
+    var el=bubble.querySelector('.ai-think');if(el)el.remove();
+    if(activeLiveThink&&activeLiveThink.gen===gen){activeLiveThink.t='';activeLiveThink.tl='Switching model...';syncLiveThinkModal()}
+    if(!bubble.querySelector('.ai-typing')){
+      bubble.classList.remove('streaming');bubble.classList.add('pending');
+      bubble.innerHTML='<div class="ai-typing" role="status"><span class="ai-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="ai-typing-label">Trying another model...</span></div>';
+    }
+  };
+  h.delta=function(t){
+    if(!alive()||finished)return;
+    if(thinkStart&&!thinkMs){thinkMs=Date.now()-thinkStart;stopThinkTimer()}
+    acc+=t;if(!queued){queued=true;(window.requestAnimationFrame||setTimeout)(paint)}
+  };
   h.done=function(d){if(d&&d.noEvidence)showNoEvidence(d);else if(d&&d.reply)showReply(d);else showError({status:502,data:{}})};
   h.ended=function(){};
   var run=useStream?chatStream(ctx,chatHistory,h):kbCall(ctx,action==='chat'?chatHistory:[{role:'user',text:topic}],webNow||strongNow?58000:0).then(h.done);
   run.catch(function(e){
     if(!alive()||finished)return;
     if(e&&e.name==='AbortError'){
+      stopThinkTimer();
       if(h.timedOut){showError({status:504,data:{error:'The AI took too long to answer. Please try again.'}});return}
-      if(acc){showReply({reply:acc,sources:[],grounded:false,stopped:true});return}
+      if(acc){showReply({reply:acc,thought:thoughtAcc,sources:[],grounded:false,stopped:true});return}
+      activeLiveThink=null;if(aiThinkModalTarget==='live')closeThinkModal();
       finished=true;bubble.remove();dropHistory();return;
     }
     showError(e&&e.status!=null?e:{status:0,data:{}});
   }).then(function(){
     if(!alive())return;
+    stopThinkTimer();
     if(!finished){ /* the stream closed without a final line: keep what arrived */
-      if(acc)showReply({reply:acc,sources:[],grounded:false,cut:true});else showError({status:502,data:{}});
+      if(acc)showReply({reply:acc,thought:thoughtAcc,sources:[],grounded:false,cut:true});else showError({status:502,data:{}});
     }
     isSending=false;aiCtl=null;setSendState(false,false);setAiIdle();if(lastProv&&$('chatStatus'))$('chatStatus').title='via '+lastProv;
     if(state.tab==='ai'&&!document.body.classList.contains('modal-open')&&!document.body.classList.contains('sheet-open')&&!document.querySelector('.modal-back.show,.pdf-modal-back.show')){
@@ -2136,7 +2299,8 @@ function showSavedAnswers(){
 document.addEventListener('click',function(e){
   var tools=$('aiTools');
   if(tools&&!tools.hidden&&!e.target.closest('#aiTools,#aiToolsBtn'))setAiTools(false);
-  var t=e.target.closest('#aiToolsBtn,#aiWebBtn,#aiStrongBtn,#aiModeX,[data-aiact],[data-open-src],[data-aicopy],[data-aisave],[data-aifollow],[data-aisaved-del],[data-aicopycode]');if(!t)return;
+  var t=e.target.closest('#aiToolsBtn,#aiWebBtn,#aiStrongBtn,#aiModeX,[data-aiact],[data-open-src],[data-aicopy],[data-aisave],[data-aifollow],[data-aisaved-del],[data-aicopycode],[data-aithink-enlarge]');if(!t)return;
+  if(t.dataset.aithinkEnlarge!==undefined){e.preventDefault();e.stopPropagation();openThinkModal(t.dataset.aithinkEnlarge);return}
   if(t.id==='aiToolsBtn'){setAiTools(tools.hidden);return}
   if(t.id==='aiWebBtn'){setAiWeb(!aiWebOn);if(aiWebOn)toast('Web search is on. Answers will come from the web, not your textbooks.');return}
   if(t.id==='aiStrongBtn'){setAiStrong(!aiStrongOn);if(aiStrongOn)toast('Strong reasoning is on. Answers think longer, so they take more time.');return}
@@ -2192,6 +2356,7 @@ document.addEventListener('click',function(e){
 });
 document.addEventListener('keydown',function(e){
   if(e.key!=='Escape')return;
+  var tm=$('aiThinkModal');if(tm&&tm.classList.contains('show')){closeThinkModal();return}
   var c=document.querySelector('.chat-container');
   if(!c||!c.classList.contains('ai-full'))return;
   if($('offlineProgressOverlay')||document.querySelector('.modal-back.show,.pdf-modal-back.show,.sheet:not([hidden]),.filter-bottom-sheet:not([hidden])'))return;
