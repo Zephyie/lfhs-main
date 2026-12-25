@@ -164,7 +164,7 @@ async function askGemini(job, deadline) {
     // Google advises leaving temperature at its default (1.0) on Gemini 3 models: lower values can cause looping and weaker reasoning, especially in maths.
     if (!gemini3Plus(model) && job.temperature != null) generationConfig.temperature = job.temperature;
     if (model.startsWith('gemini-2.5')) generationConfig.thinkingConfig = { thinkingBudget: 0 };
-    else if (gemini3Plus(model)) generationConfig.thinkingConfig = { thinkingLevel: 'low', ...(job.wantThoughts ? { includeThoughts: true } : {}) };
+    else if (gemini3Plus(model)) generationConfig.thinkingConfig = { thinkingLevel: job.strong ? 'medium' : 'low', ...(job.wantThoughts ? { includeThoughts: true } : {}) };
     const streaming = typeof job.onDelta === 'function';
     const req = {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_KEY },

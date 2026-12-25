@@ -64,10 +64,10 @@ test('non-streaming Gemini returns thought summaries separately from reply', asy
   assert.equal(out.body.thought, 'Gemini thinking summary.');
 });
 
-test('strong mode goes Helium (low + thoughts), active OpenRouter strong trio, gpt-oss-120b', async () => {
+test('strong mode goes Helium (medium + thoughts), active OpenRouter strong trio, gpt-oss-120b', async () => {
   const { seen } = await run(true, (m) => m === 'gemini-helium' || m === 'z-ai/glm-5.3:free', '3.3.3.3');
   assert.deepEqual(seen.map((s) => s.model), ['gemini-helium', 'z-ai/glm-5.3:free', 'openai/gpt-oss-120b']);
-  assert.equal(seen[0].body.generationConfig.thinkingConfig.thinkingLevel, 'low');
+  assert.equal(seen[0].body.generationConfig.thinkingConfig.thinkingLevel, 'medium');
   assert.equal(seen[0].body.generationConfig.thinkingConfig.includeThoughts, true);
   assert.equal('temperature' in seen[0].body.generationConfig, false);
   assert.deepEqual(seen[1].body.models, ['z-ai/glm-5.3:free', 'prime-intellect/intellect-4:free', 'google/gemma-4-31b-it:free']);
