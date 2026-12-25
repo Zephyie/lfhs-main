@@ -32,7 +32,7 @@ const OR_MODELS = ['google/gemma-4-26b-a4b-it:free', 'recursive/flint-v1.1:free'
 const STRONG_MODELS = { gemini: ['gemini-helium'], openrouter: ['z-ai/glm-5.3:free', 'prime-intellect/intellect-4:free', 'google/gemma-4-31b-it:free'], groq: ['openai/gpt-oss-120b'] };
 const STRONG_ORDER = ['gemini', 'openrouter', 'groq'];
 const STRONG_MS = 55000;          // whole request (vercel.json allows 60s)
-const FALLBACK_RESERVE_MS = 10000; // kept back so normal models can still answer if every strong model fails
+const FALLBACK_RESERVE_MS = 18000; // kept back so normal models can still answer if every strong model fails
 const gemini3Plus = (m) => /^gemini-(3|4|helium)/.test(m);
 // Supabase is optional here: only used to share generated quizzes/revision sheets between serverless instances.
 const SB_URL = envVal('SUPABASE_URL').replace(/\/$/, '');
@@ -171,7 +171,7 @@ async function askGemini(job, deadline) {
       body: JSON.stringify({ systemInstruction: { parts: [{ text: job.system }] }, contents: job.msgs.map((m) => ({ role: m.role, parts: [{ text: m.text }] })), generationConfig }),
     };
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:${streaming ? 'streamGenerateContent?alt=sse' : 'generateContent'}`;
-    const wait = job.strong ? 30000 : 8000;
+    const wait = job.strong ? 25000 : 8000;
     last = streaming ? await sendStream(url, req, wait, deadline, job, geminiPiece) : await send(url, req, wait, deadline);
     if (last.ok) return last;
     if (!TRANSIENT_STATUS.includes(last.status) && last.status !== 404 && last.status !== 400) return last;
@@ -191,7 +191,7 @@ async function askGroq(job, deadline) {
     const isQwen3 = /qwen3/i.test(model);
     const req = {
       method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + GROQ_KEY },
-      body: JSON.stringify({ model, ...(isOss ? { max_completion_tokens: job.strong ? 4000 : Math.max(job.maxTokens, 1400), reasoning_effort: job.strong ? 'high' : 'low', ...(job.wantThoughts ? { include_reasoning: true } : {}) } : isQwen3 ? (job.wantThoughts ? { max_completion_tokens: Math.max(job.maxTokens, 1400), reasoning_effort: job.strong ? 'high' : 'low', include_reasoning: true } : { max_completion_tokens: job.maxTokens, reasoning_effort: 'none' }) : { max_tokens: job.maxTokens }), temperature: job.temperature, ...(streaming ? { stream: true } : {}), messages: [{ role: 'system', content: job.system }].concat(job.msgs.map((m) => ({ role: m.role === 'model' ? 'assistant' : 'user', content: m.text }))) }),
+      body: JSON.stringify({ model, ...(isOss ? { max_completion_tokens: job.strong ? 4000 : Math.max(job.maxTokens, 2400), reasoning_effort: job.strong ? 'high' : 'low', ...(job.wantThoughts ? { include_reasoning: true } : {}) } : isQwen3 ? (job.wantThoughts ? { max_completion_tokens: Math.max(job.maxTokens, 1400), reasoning_effort: job.strong ? 'high' : 'low', include_reasoning: true } : { max_completion_tokens: job.maxTokens, reasoning_effort: 'none' }) : { max_tokens: job.maxTokens }), temperature: job.temperature, ...(streaming ? { stream: true } : {}), messages: [{ role: 'system', content: job.system }].concat(job.msgs.map((m) => ({ role: m.role === 'model' ? 'assistant' : 'user', content: m.text }))) }),
     };
     const url = 'https://api.groq.com/openai/v1/chat/completions';
     const wait = job.strong ? 20000 : 7000;

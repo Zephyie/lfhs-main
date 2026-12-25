@@ -652,7 +652,7 @@ function sendMessage(opts){
   };
   h.thoughtReset=function(){
     if(!alive()||finished||acc)return;
-    stopThinkTimer();thoughtAcc='';thinkStart=0;thinkMs=0;
+    stopThinkTimer();thoughtAcc='';thinkStart=0;thinkMs=0;thinkOpen=true;
     var el=bubble.querySelector('.ai-think');if(el)el.remove();
     if(activeLiveThink&&activeLiveThink.gen===gen){activeLiveThink.t='';activeLiveThink.tl='Switching model...';syncLiveThinkModal()}
     if(!bubble.querySelector('.ai-typing')){
