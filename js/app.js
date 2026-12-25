@@ -2056,7 +2056,6 @@ function aiNotes(d){
     else if(d.unsure)note('warn','fa-circle-question','I am not fully sure about this. Please check your textbook or ask a teacher.');
     else if(d.unverified&&!d.supplementary)note('warn','fa-triangle-exclamation','I could not tie this to a page. Please check your textbook.');
   }
-  if(d.strong)note('gen','fa-brain','Answered with Strong reasoning.');
   if(d.strongFallback)note('warn','fa-brain','Strong reasoning was unavailable just now, so a normal model answered.');
   if(d.cut)note('warn','fa-scissors','This reply was cut off. Say "continue" to get the rest.');
   if(d.stopped)note('gen','fa-circle-stop','You stopped this reply, so it may be incomplete.');
@@ -2085,7 +2084,7 @@ function sendMessage(opts){
   setAiStatus(webNow?'Searching the web...':'Working...',webNow?'web':'busy');
   setSendState(true,useStream);
   var ctx=aiCtx(action==='chat'?{web:aiWebOn}:{action:action,topic:topic,passage:opts.passage||''});if(strongNow)ctx.strong=true;
-  var acc='',thoughtAcc='',thinkStart=0,thinkMs=0,thinkOpen=false,thinkTimer=0,queued=false,finished=false,lastProv='',h={};
+  var acc='',thoughtAcc='',thinkStart=0,thinkMs=0,thinkOpen=true,thinkTimer=0,queued=false,finished=false,lastProv='',h={};
   function alive(){return gen===aiGen}
   function stopThinkTimer(){if(thinkTimer){clearInterval(thinkTimer);thinkTimer=0}}
   function liveThinkLabel(){return thinkMs?('Thought for '+formatThinkDur(thinkMs)):thinkStart?('Thinking... '+formatThinkDur(Date.now()-thinkStart)):'Thinking...'}
@@ -2161,7 +2160,7 @@ function sendMessage(opts){
       +(action==='chat'?'<button type="button" class="tx" data-aifollow="chat" data-q="Explain that again in simpler words">Simpler</button>':'')+more+'</div>';
     var suggest=d.web&&d.suggest?'<div class="ai-suggest"><iframe class="ai-suggest-frame" sandbox="allow-popups allow-popups-to-escape-sandbox" title="Google Search suggestions" referrerpolicy="no-referrer" loading="lazy"></iframe></div>':'';
     bubble.className='chat-bubble bot ai-answer';
-    bubble.innerHTML=aiNotes(d)+thinkHtml(fullThought,idx,tl,thinkOpen)+'<div class="ai-body">'+body+'</div>'+srcHtml(d)+suggest+acts;
+    bubble.innerHTML=aiNotes(d)+thinkHtml(fullThought,idx,tl,false)+'<div class="ai-body">'+body+'</div>'+srcHtml(d)+suggest+acts;
     var fr=bubble.querySelector('.ai-suggest-frame');if(fr)fr.srcdoc=d.suggest;
     if(d.provider){lastProv=d.provider;$('chatStatus').title='via '+d.provider}
     if(stick)scrollChat(true);

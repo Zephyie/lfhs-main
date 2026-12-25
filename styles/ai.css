@@ -195,6 +195,7 @@ body #tab-ai .ai-think-enlarge:hover{background:color-mix(in srgb,var(--surface-
 body #tab-ai .ai-think-chev{width:16px;text-align:center;font-size:.66rem;color:var(--text-muted);transition:transform .22s var(--ease)}
 body #tab-ai .ai-think[open] .ai-think-chev{transform:rotate(180deg)}
 body #tab-ai .ai-think-body{position:relative;max-height:240px;overflow-y:auto;overscroll-behavior:contain;padding:.35rem .8rem .75rem .75rem;border-top:0;background:transparent;-webkit-overflow-scrolling:touch;mask-image:linear-gradient(to bottom,#000 72%,transparent 100%);-webkit-mask-image:linear-gradient(to bottom,#000 72%,transparent 100%)}
+body #tab-ai .ai-think[data-live="1"] .ai-think-body{max-height:none;overflow:visible;mask-image:none;-webkit-mask-image:none}
 body #tab-ai .ai-think-text{margin:0;font-family:inherit;font-size:.8rem;line-height:1.58;color:var(--text-muted);opacity:.72;white-space:pre-wrap;overflow-wrap:anywhere}
 
 /* enlarged reasoning dialog (lives on document.body above full-screen chat) */
