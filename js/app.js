@@ -1749,6 +1749,7 @@ function toastWithAction(msg,label,action){
 
 /* ---------- AI assistant (v25): streaming replies, optional web search, honest labels, tappable citations ---------- */
 var chatHistory=[];var isSending=false;
+var aiStrongOn=false;   /* Strong reasoning switch: OFF by default, like web search */
 var aiWebOn=false;      /* Web search switch: OFF by default and not remembered (every visit starts with it off) */
 var aiMode=null;        /* 'revision' | 'important' | 'explain': the next message is a study-tool request */
 var aiCtl=null;         /* AbortController of the reply that is streaming (Stop button) */
@@ -1982,6 +1983,8 @@ function aiNotes(d){
     else if(d.unsure)note('warn','fa-circle-question','I am not fully sure about this. Please check your textbook or ask a teacher.');
     else if(d.unverified&&!d.supplementary)note('warn','fa-triangle-exclamation','I could not tie this to a page. Please check your textbook.');
   }
+  if(d.strong)note('gen','fa-brain','Answered with Strong reasoning.');
+  if(d.strongFallback)note('warn','fa-brain','Strong reasoning was unavailable just now, so a normal model answered.');
   if(d.cut)note('warn','fa-scissors','This reply was cut off. Say "continue" to get the rest.');
   if(d.stopped)note('gen','fa-circle-stop','You stopped this reply, so it may be incomplete.');
   return n.length?'<div class="ai-notes">'+n.join('')+'</div>':'';
@@ -2001,14 +2004,14 @@ function sendMessage(opts){
   var text=typed;if(!text)return;
   var topic=opts.topic||text;
   setAiTools(false);hideHero();
-  var gen=aiGen,useStream=action==='chat'&&hasStream(),webNow=action==='chat'&&aiWebOn;
+  var gen=aiGen,useStream=action==='chat'&&hasStream(),webNow=action==='chat'&&aiWebOn,strongNow=aiStrongOn&&action!=='important';
   isSending=true;
   appendBubble('user',text,false);if(!opts.text){input.value='';fitInput()}
   if(action==='chat')chatHistory.push({role:'user',text:text});
-  var bubble=newAnswerBubble(webNow?'Searching the web...':(action==='chat'?'Thinking...':(action==='explain'?'Reading your textbooks...':'Searching your textbooks...')));
+  var bubble=newAnswerBubble(webNow?'Searching the web...':strongNow?'Thinking it through...':(action==='chat'?'Thinking...':(action==='explain'?'Reading your textbooks...':'Searching your textbooks...')));
   setAiStatus(webNow?'Searching the web...':'Working...',webNow?'web':'busy');
   setSendState(true,useStream);
-  var ctx=aiCtx(action==='chat'?{web:aiWebOn}:{action:action,topic:topic,passage:opts.passage||''});
+  var ctx=aiCtx(action==='chat'?{web:aiWebOn}:{action:action,topic:topic,passage:opts.passage||''});if(strongNow)ctx.strong=true;
   var acc='',queued=false,finished=false,lastProv='',h={};
   function alive(){return gen===aiGen}
   function dropHistory(){if(action==='chat'&&chatHistory.length&&chatHistory[chatHistory.length-1].role==='user')chatHistory.pop()}
@@ -2054,7 +2057,7 @@ function sendMessage(opts){
   h.delta=function(t){if(!alive()||finished)return;acc+=t;if(!queued){queued=true;(window.requestAnimationFrame||setTimeout)(paint)}};
   h.done=function(d){if(d&&d.noEvidence)showNoEvidence(d);else if(d&&d.reply)showReply(d);else showError({status:502,data:{}})};
   h.ended=function(){};
-  var run=useStream?chatStream(ctx,chatHistory,h):kbCall(ctx,action==='chat'?chatHistory:[{role:'user',text:topic}],webNow?56000:0).then(h.done);
+  var run=useStream?chatStream(ctx,chatHistory,h):kbCall(ctx,action==='chat'?chatHistory:[{role:'user',text:topic}],webNow||strongNow?58000:0).then(h.done);
   run.catch(function(e){
     if(!alive()||finished)return;
     if(e&&e.name==='AbortError'){
@@ -2090,6 +2093,10 @@ function setAiMode(m){
   aiMode=m||null;var chip=$('aiMode'),lab=$('aiModeLabel'),inp=$('userInput');
   if(chip)chip.hidden=!aiMode;if(lab)lab.textContent=aiMode?AI_MODES[aiMode].label:'';
   if(inp){inp.placeholder=aiPlaceholder();if(aiMode)inp.focus({preventScroll:true})}
+}
+function setAiStrong(on){
+  aiStrongOn=!!on;var b=$('aiStrongBtn');
+  if(b){b.setAttribute('aria-checked',aiStrongOn?'true':'false');b.classList.toggle('on',aiStrongOn)}
 }
 function setAiWeb(on){
   aiWebOn=!!on;var b=$('aiWebBtn');
@@ -2129,9 +2136,10 @@ function showSavedAnswers(){
 document.addEventListener('click',function(e){
   var tools=$('aiTools');
   if(tools&&!tools.hidden&&!e.target.closest('#aiTools,#aiToolsBtn'))setAiTools(false);
-  var t=e.target.closest('#aiToolsBtn,#aiWebBtn,#aiModeX,[data-aiact],[data-open-src],[data-aicopy],[data-aisave],[data-aifollow],[data-aisaved-del],[data-aicopycode]');if(!t)return;
+  var t=e.target.closest('#aiToolsBtn,#aiWebBtn,#aiStrongBtn,#aiModeX,[data-aiact],[data-open-src],[data-aicopy],[data-aisave],[data-aifollow],[data-aisaved-del],[data-aicopycode]');if(!t)return;
   if(t.id==='aiToolsBtn'){setAiTools(tools.hidden);return}
   if(t.id==='aiWebBtn'){setAiWeb(!aiWebOn);if(aiWebOn)toast('Web search is on. Answers will come from the web, not your textbooks.');return}
+  if(t.id==='aiStrongBtn'){setAiStrong(!aiStrongOn);if(aiStrongOn)toast('Strong reasoning is on. Answers think longer, so they take more time.');return}
   if(t.id==='aiModeX'){setAiMode(null);return}
   if(t.dataset.aicopycode!==undefined){var pre=t.closest('pre'),cd=pre&&pre.querySelector('code');if(!cd)return;
     (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(cd.textContent):Promise.reject()).then(function(){toast('Code copied')}).catch(function(){toast('Could not copy on this device')});return}

@@ -24,9 +24,16 @@ const cleanModels = (raw, defaults) => {
 const GEMINI_KEY = envVal('GEMINI_API_KEY');
 const GEMINI_MODELS = cleanModels(envVal('GEMINI_MODELS'), ['gemini-3.5-flash-lite', 'gemini-3.8-flash']);
 const GROQ_KEY = envVal('GROQ_API_KEY');
-const GROQ_MODELS = cleanModels(envVal('GROQ_MODEL'), ['openai/gpt-oss-20b', 'openai/gpt-oss-120b']);
+const GROQ_MODELS = cleanModels(envVal('GROQ_MODEL'), ['openai/gpt-oss-20b', 'qwen/qwen3.8-27b']);
 const OR_KEY = envVal('OPENROUTER_API_KEY');
-const OR_MODELS = cleanModels(envVal('OPENROUTER_MODELS') || envVal('OPENROUTER_MODEL'), ['openrouter/free']);
+// Fixed in code on purpose, so an old OPENROUTER_MODELS value in Vercel cannot silently replace the list. OpenRouter accepts at most 3.
+const OR_MODELS = ['google/gemma-4-26b-a4b-it:free', 'recursive/flint-v1.1:free', 'openrouter/free'];
+// "Strong reasoning" switch: deeper thinking, different models, Gemini first.
+const STRONG_MODELS = { gemini: ['gemini-helium'], openrouter: ['z-ai/glm-5.3:free'], groq: ['openai/gpt-oss-120b'] };
+const STRONG_ORDER = ['gemini', 'openrouter', 'groq'];
+const STRONG_MS = 55000;          // whole request (vercel.json allows 60s)
+const FALLBACK_RESERVE_MS = 14000; // kept back so normal models can still answer if every strong model fails
+const gemini3Plus = (m) => /^gemini-(3|4|helium)/.test(m);
 // Supabase is optional here: only used to share generated quizzes/revision sheets between serverless instances.
 const SB_URL = envVal('SUPABASE_URL').replace(/\/$/, '');
 const SB_KEY = envVal('SUPABASE_SECRET_KEY') || envVal('SUPABASE_SERVICE_ROLE_KEY');
@@ -128,20 +135,21 @@ const spend = (job, name) => {
 
 async function askGemini(job, deadline) {
   let last = { ok: false, status: 0, data: {} };
-  for (const model of GEMINI_MODELS) {
+  for (const model of (job.strong ? STRONG_MODELS.gemini : GEMINI_MODELS)) {
     if (Date.now() > deadline || !spend(job, 'gemini')) break;
-    const generationConfig = { maxOutputTokens: job.maxTokens };
+    const generationConfig = { maxOutputTokens: job.strong ? 8192 : job.maxTokens }; // thinking tokens count as output
     // Google advises leaving temperature at its default (1.0) on Gemini 3 models: lower values can cause looping and weaker reasoning, especially in maths.
-    if (!model.startsWith('gemini-3') && job.temperature != null) generationConfig.temperature = job.temperature;
+    if (!gemini3Plus(model) && job.temperature != null) generationConfig.temperature = job.temperature;
     if (model.startsWith('gemini-2.5')) generationConfig.thinkingConfig = { thinkingBudget: 0 };
-    else if (model.startsWith('gemini-3')) generationConfig.thinkingConfig = { thinkingLevel: 'low' };
+    else if (gemini3Plus(model)) generationConfig.thinkingConfig = { thinkingLevel: job.strong ? 'high' : 'low' };
     const streaming = typeof job.onDelta === 'function';
     const req = {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_KEY },
       body: JSON.stringify({ systemInstruction: { parts: [{ text: job.system }] }, contents: job.msgs.map((m) => ({ role: m.role, parts: [{ text: m.text }] })), generationConfig }),
     };
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:${streaming ? 'streamGenerateContent?alt=sse' : 'generateContent'}`;
-    last = streaming ? await sendStream(url, req, 8000, deadline, job, geminiPiece) : await send(url, req, 8000, deadline);
+    const wait = job.strong ? 25000 : 8000;
+    last = streaming ? await sendStream(url, req, wait, deadline, job, geminiPiece) : await send(url, req, wait, deadline);
     if (last.ok) return last;
     if (!TRANSIENT_STATUS.includes(last.status) && last.status !== 404 && last.status !== 400) return last;
   }
@@ -152,16 +160,17 @@ const geminiCut = (d) => (d.__cut != null ? !!d.__cut : ((d.candidates || [])[0]
 
 async function askGroq(job, deadline) {
   let last = { ok: false, status: 0, data: {} };
-  for (const model of GROQ_MODELS) {
+  for (const model of (job.strong ? STRONG_MODELS.groq : GROQ_MODELS)) {
     if (Date.now() > deadline || !spend(job, 'groq')) break;
     const streaming = typeof job.onDelta === 'function';
     const isOss = /gpt-oss/i.test(model);
     const req = {
       method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + GROQ_KEY },
-      body: JSON.stringify({ model, ...(isOss ? { max_completion_tokens: Math.max(job.maxTokens, 1400), reasoning_effort: 'low' } : { max_tokens: job.maxTokens }), temperature: job.temperature, ...(streaming ? { stream: true } : {}), messages: [{ role: 'system', content: job.system }].concat(job.msgs.map((m) => ({ role: m.role === 'model' ? 'assistant' : 'user', content: m.text }))) }),
+      body: JSON.stringify({ model, ...(isOss ? { max_completion_tokens: job.strong ? 4000 : Math.max(job.maxTokens, 1400), reasoning_effort: job.strong ? 'high' : 'low' } : /qwen3/i.test(model) ? { max_completion_tokens: job.maxTokens, reasoning_effort: 'none' } : { max_tokens: job.maxTokens }), temperature: job.temperature, ...(streaming ? { stream: true } : {}), messages: [{ role: 'system', content: job.system }].concat(job.msgs.map((m) => ({ role: m.role === 'model' ? 'assistant' : 'user', content: m.text }))) }),
     };
     const url = 'https://api.groq.com/openai/v1/chat/completions';
-    last = streaming ? await sendStream(url, req, 7000, deadline, job, openAiPiece) : await send(url, req, 7000, deadline);
+    const wait = job.strong ? 20000 : 7000;
+    last = streaming ? await sendStream(url, req, wait, deadline, job, openAiPiece) : await send(url, req, wait, deadline);
     if (last.ok) return last;
     if (!TRANSIENT_STATUS.includes(last.status) && last.status !== 404 && last.status !== 400) return last;
   }
@@ -170,41 +179,55 @@ async function askGroq(job, deadline) {
 function askOpenRouter(job, deadline) {
   if (!spend(job, 'openrouter')) return Promise.resolve({ ok: false, status: 504, data: { message: 'attempt_budget' } });
   const streaming = typeof job.onDelta === 'function';
+  const models = job.strong ? STRONG_MODELS.openrouter : OR_MODELS;
+  const wait = job.strong ? 20000 : 6500;
   const req = {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + OR_KEY, 'HTTP-Referer': 'https://lfhs-site.vercel.app', 'X-Title': 'LFHS Academic Hub' },
-    body: JSON.stringify({ model: OR_MODELS[0], models: OR_MODELS, max_tokens: Math.max(job.maxTokens, 1400), reasoning: { effort: 'low', exclude: true }, temperature: job.temperature, ...(streaming ? { stream: true } : {}), messages: [{ role: 'system', content: job.system }].concat(job.msgs.map((m) => ({ role: m.role === 'model' ? 'assistant' : 'user', content: m.text }))) }),
+    body: JSON.stringify({ model: models[0], models, max_tokens: job.strong ? 6000 : Math.max(job.maxTokens, 1400), reasoning: { effort: job.strong ? 'high' : 'low', exclude: true }, temperature: job.temperature, ...(streaming ? { stream: true } : {}), messages: [{ role: 'system', content: job.system }].concat(job.msgs.map((m) => ({ role: m.role === 'model' ? 'assistant' : 'user', content: m.text }))) }),
   };
   const url = 'https://openrouter.ai/api/v1/chat/completions';
-  return streaming ? sendStream(url, req, 6500, deadline, job, openAiPiece) : send(url, req, 6500, deadline);
+  return streaming ? sendStream(url, req, wait, deadline, job, openAiPiece) : send(url, req, wait, deadline);
 }
 const canFailOver = (s) => TRANSIENT_STATUS.includes(s) || s === 400 || s === 401 || s === 403 || s === 404;
 const openAiReply = (d) => (d.__text != null ? String(d.__text).trim() : (((((d.choices || [])[0] || {}).message) || {}).content || '').trim());
 const openAiCut = (d) => (d.__cut != null ? !!d.__cut : ((d.choices || [])[0] || {}).finish_reason === 'length');
 
-function providerList(only) {
+function providerList(only, strong) {
   const isAuto = !only || only === 'auto'; const list = [];
   if (GROQ_KEY && (isAuto || only === 'groq')) list.push({ name: 'groq', run: askGroq, read: openAiReply, cut: openAiCut });
   if (GEMINI_KEY && (isAuto || only === 'gemini')) list.push({ name: 'gemini', run: askGemini, read: geminiReply, cut: geminiCut });
   if (OR_KEY && OR_MODELS.length && (isAuto || only === 'openrouter')) list.push({ name: 'openrouter', run: askOpenRouter, read: openAiReply, cut: openAiCut });
-  return list;
+  return strong ? list.sort((a, b) => STRONG_ORDER.indexOf(a.name) - STRONG_ORDER.indexOf(b.name)) : list;
+}
+
+// Strong reasoning first; if none of those models answers, fall back to the normal ones and say so.
+async function generateWithFallback(job, only, deadline) {
+  if (!job.strong) return generate(job, only, deadline);
+  let sent = false; const onDelta = job.onDelta;
+  if (onDelta) job.onDelta = (t) => { sent = true; onDelta(t); };
+  const first = await generate(job, only, deadline - FALLBACK_RESERVE_MS);
+  if (!first.error || sent) return { ...first, reasoning: 'strong' };
+  const second = await generate({ ...job, strong: false, onDelta }, only, deadline);
+  return { ...second, reasoning: 'normal', strongFallback: true };
 }
 
 // Runs one generation: providers in order, skipping ones whose circuit is open. Never loops forever.
 async function generate(job, only, deadline) {
   job.attempts = 0;
   job.providerAttempts = {};
-  const providers = providerList(only);
+  const providers = providerList(only, job.strong);
   if (!providers.length) return { error: { status: 503, message: 'AI is not configured yet.', retryable: false } };
   let lastErr = null; let skipped = 0;
   for (const p of providers) {
     if (Date.now() > deadline) break;
-    if (!breaker.canUse(p.name)) { skipped++; continue; }
+    const circuit = job.strong ? p.name + ':strong' : p.name; // a busy strong model must not block normal chat
+    if (!breaker.canUse(circuit)) { skipped++; continue; }
     const r = await p.run(job, deadline);
-    if (r.ok) { const reply = p.read(r.data); if (reply) { breaker.ok(p.name); return { reply, provider: p.name, cut: p.cut(r.data) }; } }
+    if (r.ok) { const reply = p.read(r.data); if (reply) { breaker.ok(circuit); return { reply, provider: p.name, cut: p.cut(r.data) }; } }
     const status = r.ok ? 502 : r.status;
     console.error('[chat]', p.name, 'failed with', status, JSON.stringify(r.data).slice(0, 200));
-    if (canFailOver(status)) breaker.fail(p.name);
+    if (canFailOver(status)) breaker.fail(circuit);
     if (!canFailOver(status)) return { error: { status: status === 400 ? 400 : 502, message: 'The AI could not answer right now. Please try again.', retryable: false, provider: p.name, upstream: status } };
     lastErr = { status, name: p.name, data: r.data };
   }
@@ -422,13 +445,13 @@ async function webViaGemini(msgs, system, deadline) {
   return null;
 }
 // Engine 2 (fallback): Groq's built-in browser search on a gpt-oss model. Same key as chat; no extra setup.
-async function webViaGroq(msgs, system, deadline) {
-  const own = GROQ_MODELS.filter((m) => /gpt-oss/i.test(m));
+async function webViaGroq(msgs, system, deadline, strong) {
+  const own = (strong ? STRONG_MODELS.groq : GROQ_MODELS).filter((m) => /gpt-oss/i.test(m));
   for (const model of (own.length ? own : ['openai/gpt-oss-20b']).slice(0, 2)) {
     if (Date.now() > deadline) break;
     const r = await send('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + GROQ_KEY },
-      body: JSON.stringify({ model, max_completion_tokens: 1600, reasoning_effort: 'low', tool_choice: 'required', tools: [{ type: 'browser_search' }],
+      body: JSON.stringify({ model, max_completion_tokens: strong ? 3000 : 1600, reasoning_effort: strong ? 'medium' : 'low', tool_choice: 'required', tools: [{ type: 'browser_search' }],
         messages: [{ role: 'system', content: system }].concat(msgs.map((m) => ({ role: m.role === 'model' ? 'assistant' : 'user', content: m.text }))) }),
     }, 30000, deadline);
     if (r.ok) {
@@ -448,7 +471,7 @@ async function webAnswer(out, msgs, ctx, auto, ip) {
   const deadline = Date.now() + 45000; const system = webSystem(ctx.cls);
   let r = null;
   if (GEMINI_KEY && breaker.canUse('web:gemini')) r = await webViaGemini(msgs, system, deadline);
-  if (!r && GROQ_KEY && breaker.canUse('web:groq')) r = await webViaGroq(msgs, system, deadline);
+  if (!r && GROQ_KEY && breaker.canUse('web:groq')) r = await webViaGroq(msgs, system, deadline, ctx.strong);
   if (!r) return out.done({ reply: WEB_DOWN, provider: 'none', grounded: false, supplementary: false, sources: [], web: true, webFailed: true });
   let unsure = r.text.includes(UNSURE_MARK); const reply = stripMarks(r.text).trim();
   if (!unsure && looksUnsure(reply)) unsure = true;
@@ -496,14 +519,15 @@ async function ask(res, body, ctx, only, deadline, opts = {}) {
   }
   out.emit({ type: 'status', stage: 'writing', grounded: gate.ok, passages: kept.length });
   if (out.streaming) { job.onDelta = deltaPipe(out).push; job.closed = opts.closed; }
-  const gen = await generate(job, only, deadline);
+  job.strong = ctx.strong;
+  const gen = await generateWithFallback(job, only, deadline);
   if (gen.error) return out.fail(gen.error);
 
   // 3) honest labelling, checked in code
   let reply = gen.reply; const general = reply.includes(GENERAL_MARK); let unsure = reply.includes(UNSURE_MARK);
   reply = stripMarks(reply).trim();
   if (!unsure && looksUnsure(reply)) unsure = true;
-  const extra = { unsure, cut: !!gen.cut };
+  const extra = { unsure, cut: !!gen.cut, strong: gen.reasoning === 'strong', strongFallback: !!gen.strongFallback };
   if (!gate.ok || general) return out.done({ reply, provider: gen.provider, grounded: false, supplementary: general, sources: [], ...extra });
   const c = checkCitations(reply, sources.length);
   return out.done({ reply: c.text, provider: gen.provider, grounded: true, supplementary: false, sources: sources.map((s) => ({ ...s, cited: c.used.includes(s.n) })), unverified: c.used.length === 0, ...extra });
@@ -600,21 +624,22 @@ async function study(res, body, ctx, only, deadline) {
     job = { system: base + ' Explain in short steps with a simple example if the excerpts have one. Cite excerpt numbers like [1].', msgs: [{ role: 'user', text: 'EXCERPTS:\n' + context + '\n\nExplain this passage from my textbook in simple steps:\n"' + String(ctx.passage || topic).slice(0, 1200) + '"' }], maxTokens: 700, temperature: 0.3 };
   }
 
+  job.strong = ctx.strong;
   let key = null;
   if (cacheable && !ctx.passage && topic.length <= 80) {
-    key = cacheKey({ type: cacheable, cls, subj, chapter: ctx.chapter, topic, count: 0, qtype: '', version: kbVersion(cls) });
+    key = cacheKey({ type: ctx.strong ? cacheable + '-strong' : cacheable, cls, subj, chapter: ctx.chapter, topic, count: 0, qtype: '', version: kbVersion(cls) });
     const hit = await cacheGet(key); if (hit) return res.status(200).json({ ...hit, cached: true });
   }
-  const run = () => generate(job, only, deadline);
+  const run = () => generateWithFallback(job, only, deadline);
   const out = await (key ? dedupe(key, run) : run());
   if (out.error) return fail(res, out.error);
 
   let payload;
   {
     const c = checkCitations(out.reply, sources.length);
-    payload = { reply: c.text, sources: sources.map((s) => ({ ...s, cited: c.used.includes(s.n) })), unverified: c.used.length === 0, grounded: true, provider: out.provider };
+    payload = { reply: c.text, sources: sources.map((s) => ({ ...s, cited: c.used.includes(s.n) })), unverified: c.used.length === 0, grounded: true, provider: out.provider, strong: out.reasoning === 'strong', strongFallback: !!out.strongFallback };
   }
-  if (key && !payload.unverified) await cacheSet(key, payload); // awaited: serverless functions can freeze right after the response
+  if (key && !payload.unverified && !payload.strongFallback) await cacheSet(key, payload); // awaited: serverless functions can freeze right after the response
   return res.status(200).json(payload);
 }
 
@@ -631,7 +656,7 @@ function cleanCtx(c) {
   const chapter = Number.isInteger(Number(c.chapter)) && Number(c.chapter) > 0 && Number(c.chapter) < 40 ? Number(c.chapter) : null;
   return { cls, subj, subjLabel: label, subjUnsupported: !!(label.trim() && !subj && !/^(all|-)?$/i.test(label.trim()) && !/^science$/i.test(label.trim())), chapter,
     action: actions.includes(c.action) ? c.action : 'chat', topic: String(c.topic || '').slice(0, 200), passage: typeof c.passage === 'string' ? c.passage.slice(0, 1500) : '',
-    count: Number(c.count) || 0, qtype: c.qtype === 'short' ? 'short' : 'mcq', web: c.web === true };
+    count: Number(c.count) || 0, qtype: c.qtype === 'short' ? 'short' : 'mcq', web: c.web === true, strong: c.strong === true };
 }
 
 export default async function handler(req, res) {
@@ -639,7 +664,7 @@ export default async function handler(req, res) {
   // GET /api/chat?status=1 : deploy check (no secrets: only whether things are configured and what the library holds)
   if (req.method === 'GET' && req.query && req.query.status) {
     const kb = kbStatus();
-    return res.status(200).json({ ok: true, providers: { groq: !!GROQ_KEY, openrouter: !!(OR_KEY && OR_MODELS.length), gemini: !!GEMINI_KEY }, webSearch: !!(GEMINI_KEY || GROQ_KEY), sharedCache: !!(SB_URL && SB_KEY),
+    return res.status(200).json({ ok: true, models: { normal: { groq: GROQ_MODELS, gemini: GEMINI_MODELS, openrouter: OR_MODELS }, strong: STRONG_MODELS }, providers: { groq: !!GROQ_KEY, openrouter: !!(OR_KEY && OR_MODELS.length), gemini: !!GEMINI_KEY }, webSearch: !!(GEMINI_KEY || GROQ_KEY), sharedCache: !!(SB_URL && SB_KEY),
       library: kb ? { built: kb.built, totals: kb.totals, shards: Object.keys(kb.shards) } : null });
   }
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
@@ -654,7 +679,7 @@ export default async function handler(req, res) {
   const ctx = cleanCtx(body.ctx);
   const only = req.query && req.query.provider;
   if (only && only !== 'auto' && ['gemini', 'groq', 'openrouter'].indexOf(only) === -1) return res.status(400).json({ error: 'Unknown AI provider.', retryable: false });
-  const deadline = Date.now() + 24000;
+  const deadline = Date.now() + (ctx && ctx.strong ? STRONG_MS : 24000);
 
   if (ctx && ctx.action === 'chat') {
     const streaming = body.stream === true; let closed = false;

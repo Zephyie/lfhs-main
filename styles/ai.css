@@ -171,3 +171,9 @@ body #tab-ai .chat-container.ai-full .ai-tools{left:max(.9rem,calc((100% - 940px
   body #tab-ai .chat-bubble,.ai-hero>*,.ai-dots i,.ai-dot,.ai-caret{animation:none!important}
   .ai-sw::after,.ai-web,#sendBtn{transition:none!important}
 }
+/* keep Web search and Strong reasoning side by side on phones */
+@media(max-width:480px){
+  body #tab-ai .ai-strip{gap:.35rem}
+  body #tab-ai .ai-strip .ai-web{gap:.35rem;padding:0 .4rem 0 .6rem;font-size:.75rem;white-space:nowrap}
+  body #tab-ai .ai-strip .ai-web svg{display:none}
+}
