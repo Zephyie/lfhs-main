@@ -36,11 +36,12 @@ test('normal fallback order: qwen, gemini lite, gemini flash, then the three Ope
   assert.deepEqual(seen[4].body.models, ['google/gemma-4-26b-a4b-it:free', 'recursive/flint-v1.1:free', 'openrouter/free']);
 });
 
-test('strong mode goes Helium, GLM, gpt-oss-120b with high reasoning', async () => {
+test('strong mode goes Helium (medium), OpenRouter strong trio, gpt-oss-120b', async () => {
   const { seen } = await run(true, (m) => m === 'gemini-helium' || m === 'z-ai/glm-5.3:free', '3.3.3.3');
   assert.deepEqual(seen.map((s) => s.model), ['gemini-helium', 'z-ai/glm-5.3:free', 'openai/gpt-oss-120b']);
-  assert.equal(seen[0].body.generationConfig.thinkingConfig.thinkingLevel, 'high');
+  assert.equal(seen[0].body.generationConfig.thinkingConfig.thinkingLevel, 'medium');
   assert.equal('temperature' in seen[0].body.generationConfig, false);
+  assert.deepEqual(seen[1].body.models, ['z-ai/glm-5.3:free', 'nvidia/nemotron-3-ultra-550b-a55b:free', 'prime-intellect/intellect-4:free']);
   assert.equal(seen[1].body.reasoning.effort, 'high');
   assert.equal(seen[2].body.reasoning_effort, 'high');
 });

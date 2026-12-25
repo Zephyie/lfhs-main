@@ -29,7 +29,7 @@ const OR_KEY = envVal('OPENROUTER_API_KEY');
 // Fixed in code on purpose, so an old OPENROUTER_MODELS value in Vercel cannot silently replace the list. OpenRouter accepts at most 3.
 const OR_MODELS = ['google/gemma-4-26b-a4b-it:free', 'recursive/flint-v1.1:free', 'openrouter/free'];
 // "Strong reasoning" switch: deeper thinking, different models, Gemini first.
-const STRONG_MODELS = { gemini: ['gemini-helium'], openrouter: ['z-ai/glm-5.3:free'], groq: ['openai/gpt-oss-120b'] };
+const STRONG_MODELS = { gemini: ['gemini-helium'], openrouter: ['z-ai/glm-5.3:free', 'nvidia/nemotron-3-ultra-550b-a55b:free', 'prime-intellect/intellect-4:free'], groq: ['openai/gpt-oss-120b'] };
 const STRONG_ORDER = ['gemini', 'openrouter', 'groq'];
 const STRONG_MS = 55000;          // whole request (vercel.json allows 60s)
 const FALLBACK_RESERVE_MS = 14000; // kept back so normal models can still answer if every strong model fails
@@ -141,7 +141,7 @@ async function askGemini(job, deadline) {
     // Google advises leaving temperature at its default (1.0) on Gemini 3 models: lower values can cause looping and weaker reasoning, especially in maths.
     if (!gemini3Plus(model) && job.temperature != null) generationConfig.temperature = job.temperature;
     if (model.startsWith('gemini-2.5')) generationConfig.thinkingConfig = { thinkingBudget: 0 };
-    else if (gemini3Plus(model)) generationConfig.thinkingConfig = { thinkingLevel: job.strong ? 'high' : 'low' };
+    else if (gemini3Plus(model)) generationConfig.thinkingConfig = { thinkingLevel: job.strong ? 'medium' : 'low' };
     const streaming = typeof job.onDelta === 'function';
     const req = {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_KEY },
