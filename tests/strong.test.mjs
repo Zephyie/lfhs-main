@@ -57,6 +57,13 @@ test('normal fallback order: qwen (low + reasoning), gemini lite, gemini flash (
   assert.equal(out.body.thought, 'Provider reasoning.');
 });
 
+test('non-streaming Gemini returns thought summaries separately from reply', async () => {
+  const { out } = await run(true, () => false, '6.6.6.6');
+  assert.equal(out.body.provider, 'gemini');
+  assert.equal(out.body.reply, 'Answer.');
+  assert.equal(out.body.thought, 'Gemini thinking summary.');
+});
+
 test('strong mode goes Helium (low + thoughts), active OpenRouter strong trio, gpt-oss-120b', async () => {
   const { seen } = await run(true, (m) => m === 'gemini-helium' || m === 'z-ai/glm-5.3:free', '3.3.3.3');
   assert.deepEqual(seen.map((s) => s.model), ['gemini-helium', 'z-ai/glm-5.3:free', 'openai/gpt-oss-120b']);
@@ -105,11 +112,4 @@ test('streaming separates thought chunks, resets on empty-answer failover, and p
   assert.equal(done.data.provider, 'openrouter');
   assert.equal(done.data.reply, 'Final answer.');
   assert.equal(done.data.thought, 'OpenRouter step 1. Step 2.');
-});
-
-test('non-streaming Gemini returns thought summaries separately from reply', async () => {
-  const { out } = await run(true, () => false, '6.6.6.6');
-  assert.equal(out.body.provider, 'gemini');
-  assert.equal(out.body.reply, 'Answer.');
-  assert.equal(out.body.thought, 'Gemini thinking summary.');
 });
