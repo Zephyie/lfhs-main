@@ -1778,7 +1778,7 @@ var AI_MODES={
 function aiClassLabel(){return 'Class '+state.dashClass}
 function aiPlaceholder(){return aiMode?AI_MODES[aiMode].ph:(aiWebOn?'Search the web for...':'Ask your question...')}
 function setAiStatus(txt,dot){var s=$('chatStatus'),d=$('aiDot');if(s)s.textContent=txt;if(d)d.setAttribute('data-state',dot||'ready')}
-function setAiIdle(){setAiStatus(aiClassLabel()+(aiWebOn?' \u00b7 web search on':' \u00b7 textbooks first'),aiWebOn?'web':'ready');var s=$('chatStatus');if(s)s.removeAttribute('title')}
+function setAiIdle(){setAiStatus('',aiWebOn?'web':'ready');var s=$('chatStatus');if(s)s.removeAttribute('title')}
 function askAiAbout(promptText){
   location.hash='#ai';
   if(isSending){toast('Please wait for the current AI reply to finish.');return}
@@ -2271,12 +2271,14 @@ function setAiMode(m){
   if(chip)chip.hidden=!aiMode;if(lab)lab.textContent=aiMode?AI_MODES[aiMode].label:'';
   if(inp){inp.placeholder=aiPlaceholder();if(aiMode)inp.focus({preventScroll:true})}
 }
+/* the switches live in the + menu, so a dot on + shows when one is on */
+function aiMarkTools(){var b=$('aiToolsBtn');if(!b)return;var on=aiWebOn||aiStrongOn||!!window.LFHS_HINT;b.classList.toggle('has-on',on);b.setAttribute('aria-label',on?'Study tools (some options on)':'Study tools')}
 function setAiStrong(on){
-  aiStrongOn=!!on;var b=$('aiStrongBtn');
+  aiStrongOn=!!on;var b=$('aiStrongBtn');aiMarkTools();
   if(b){b.setAttribute('aria-checked',aiStrongOn?'true':'false');b.classList.toggle('on',aiStrongOn)}
 }
 function setAiWeb(on){
-  aiWebOn=!!on;var b=$('aiWebBtn');
+  aiWebOn=!!on;var b=$('aiWebBtn');aiMarkTools();
   if(b){b.setAttribute('aria-checked',aiWebOn?'true':'false');b.classList.toggle('on',aiWebOn)}
   var inp=$('userInput');if(inp)inp.placeholder=aiPlaceholder();
   if(!isSending)setAiIdle();
@@ -7072,13 +7074,36 @@ function stPlan(cls,examISO,todayISO){
   });
 }
 function stToday(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+/* calendar files must use CRLF and lines of at most 75 bytes, or some phone apps refuse them */
+function stFold(line){
+  var out='',size=0,enc=new TextEncoder();
+  Array.from(line).forEach(function(ch){var n=enc.encode(ch).length;if(size+n>73){out+='\r\n ';size=1}out+=ch;size+=n});
+  return out;
+}
 function stIcs(tasks){
-  var clean=function(s){return String(s).replace(/[\\;,]/g,function(c){return '\\'+c}).replace(/\r?\n/g,' ')};
-  var out=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//LFHS Academic Hub//EN'];
-  tasks.filter(function(t){return t.due&&!t.done}).forEach(function(t){
-    out.push('BEGIN:VEVENT','UID:'+t.id+'@lfhs-site','DTSTAMP:'+new Date().toISOString().replace(/[-:]|\.\d{3}/g,''),'DTSTART;VALUE=DATE:'+t.due.replace(/-/g,''),'SUMMARY:'+clean(t.title),'END:VEVENT');
+  var clean=function(s){return String(s).replace(/[\\;,]/g,function(c){return '\\'+c}).replace(/[\r\n]+/g,' ')};
+  var day=function(iso,add){var d=new Date(iso+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+add);return d.toISOString().slice(0,10).replace(/-/g,'')};
+  var stamp=new Date().toISOString().replace(/[-:]|\.\d{3}/g,'');
+  var out=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//LFHS Academic Hub//EN','CALSCALE:GREGORIAN','METHOD:PUBLISH'];
+  stDated(tasks).forEach(function(t){
+    out.push('BEGIN:VEVENT','UID:'+t.id+'@lfhs-site.vercel.app','DTSTAMP:'+stamp,'DTSTART;VALUE=DATE:'+day(t.due,0),'DTEND;VALUE=DATE:'+day(t.due,1),'SUMMARY:'+clean(t.title),'TRANSP:TRANSPARENT','END:VEVENT');
   });
-  out.push('END:VCALENDAR');return out.join('\r\n');
+  out.push('END:VCALENDAR');return out.map(stFold).join('\r\n')+'\r\n';
+}
+function stDated(tasks){return tasks.filter(function(t){return /^\d{4}-\d{2}-\d{2}$/.test(t.due||'')&&!t.done})}
+/* phones: hand the file straight to the share sheet so a calendar app can take it; otherwise download it */
+function stExportCalendar(){
+  var tasks=getTasks();
+  if(!stDated(tasks).length){toast('No dated tasks yet. Tap "Make my plan" first.');return}
+  var text=stIcs(tasks),name='lfhs-study-plan.ics';
+  try{
+    var file=new File([text],name,{type:'text/calendar'});
+    if(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:[file]})){
+      navigator.share({files:[file],title:'LFHS study plan'}).catch(function(e){if(!e||e.name!=='AbortError')stDownload(name,'text/calendar;charset=utf-8',text)});
+      return;
+    }
+  }catch(e){}
+  stDownload(name,'text/calendar;charset=utf-8',text);
 }
 function stDownload(name,type,text){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:type}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},4000)}
 
@@ -7192,11 +7217,11 @@ function initStudy(){
     else if(t.dataset.stPick!==undefined&&ST_REVIEW&&ST_REVIEW.pick===null){ST_REVIEW.pick=Number(t.dataset.stPick);stReview(ST_REVIEW.id,ST_REVIEW.pick===ST_REVIEW.item.answer);$('studyBody').innerHTML=stRenderReview()}
     else if(t.hasAttribute('data-st-next')){ST_REVIEW=null;$('studyBody').innerHTML=stRenderReview()}
     else if(t.hasAttribute('data-st-plan'))stMakePlan();
-    else if(t.hasAttribute('data-st-ics'))stDownload('lfhs-study-plan.ics','text/calendar',stIcs(getTasks()));
+    else if(t.hasAttribute('data-st-ics'))stExportCalendar();
     else if(t.hasAttribute('data-st-export'))stDownload('lfhs-my-data.json','application/json',JSON.stringify(localData(),null,2));
     else if(t.hasAttribute('data-st-install')&&ST_INSTALL){ST_INSTALL.prompt();ST_INSTALL=null;t.remove()}
     else if(t.hasAttribute('data-st-night')){var on=$('pdfModal').classList.toggle('pdf-night');t.setAttribute('aria-pressed',on?'true':'false')}
-    else if(t.hasAttribute('data-aihint')){window.LFHS_HINT=!window.LFHS_HINT;t.setAttribute('aria-pressed',window.LFHS_HINT?'true':'false');t.classList.toggle('on',window.LFHS_HINT);setAiTools(false);toast(window.LFHS_HINT?'Hint first is on. The AI will guide you before giving answers.':'Hint first is off.')}
+    else if(t.hasAttribute('data-aihint')){window.LFHS_HINT=!window.LFHS_HINT;t.setAttribute('aria-pressed',window.LFHS_HINT?'true':'false');t.classList.toggle('on',window.LFHS_HINT);aiMarkTools();setAiTools(false);toast(window.LFHS_HINT?'Hint first is on. The AI will guide you before giving answers.':'Hint first is off.')}
     else if(t.dataset.dashClass)setTimeout(stRenderHome,0);
   });
   if($('quizSubj'))$('quizSubj').addEventListener('change',stTopicList);

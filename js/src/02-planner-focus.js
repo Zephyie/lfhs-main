@@ -214,7 +214,7 @@ var AI_MODES={
 function aiClassLabel(){return 'Class '+state.dashClass}
 function aiPlaceholder(){return aiMode?AI_MODES[aiMode].ph:(aiWebOn?'Search the web for...':'Ask your question...')}
 function setAiStatus(txt,dot){var s=$('chatStatus'),d=$('aiDot');if(s)s.textContent=txt;if(d)d.setAttribute('data-state',dot||'ready')}
-function setAiIdle(){setAiStatus(aiClassLabel()+(aiWebOn?' \u00b7 web search on':' \u00b7 textbooks first'),aiWebOn?'web':'ready');var s=$('chatStatus');if(s)s.removeAttribute('title')}
+function setAiIdle(){setAiStatus('',aiWebOn?'web':'ready');var s=$('chatStatus');if(s)s.removeAttribute('title')}
 function askAiAbout(promptText){
   location.hash='#ai';
   if(isSending){toast('Please wait for the current AI reply to finish.');return}
@@ -707,12 +707,14 @@ function setAiMode(m){
   if(chip)chip.hidden=!aiMode;if(lab)lab.textContent=aiMode?AI_MODES[aiMode].label:'';
   if(inp){inp.placeholder=aiPlaceholder();if(aiMode)inp.focus({preventScroll:true})}
 }
+/* the switches live in the + menu, so a dot on + shows when one is on */
+function aiMarkTools(){var b=$('aiToolsBtn');if(!b)return;var on=aiWebOn||aiStrongOn||!!window.LFHS_HINT;b.classList.toggle('has-on',on);b.setAttribute('aria-label',on?'Study tools (some options on)':'Study tools')}
 function setAiStrong(on){
-  aiStrongOn=!!on;var b=$('aiStrongBtn');
+  aiStrongOn=!!on;var b=$('aiStrongBtn');aiMarkTools();
   if(b){b.setAttribute('aria-checked',aiStrongOn?'true':'false');b.classList.toggle('on',aiStrongOn)}
 }
 function setAiWeb(on){
-  aiWebOn=!!on;var b=$('aiWebBtn');
+  aiWebOn=!!on;var b=$('aiWebBtn');aiMarkTools();
   if(b){b.setAttribute('aria-checked',aiWebOn?'true':'false');b.classList.toggle('on',aiWebOn)}
   var inp=$('userInput');if(inp)inp.placeholder=aiPlaceholder();
   if(!isSending)setAiIdle();

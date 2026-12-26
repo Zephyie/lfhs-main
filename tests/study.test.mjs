@@ -41,3 +41,14 @@ test('server keeps the new study data when saving', () => {
   const s = fs.readFileSync(new URL('../api/account.js', import.meta.url), 'utf8');
   for (const k of ['out.chapters', 'out.pdfPages', 'out.mistakes', "body.action === 'clientError'"]) assert.ok(s.includes(k), k);
 });
+
+test('calendar file is well formed: CRLF, short lines, start and end on every event', () => {
+  const { ctx } = load();
+  ctx.TextEncoder = TextEncoder;
+  const ics = ctx.stIcs([{ id: 'a', title: 'Revise: Liberty, Equality, Fraternity; ' + 'ഗണിതം '.repeat(20), due: '2027-02-28' }, { id: 'b', title: 'no date' }]);
+  assert.ok(ics.endsWith('END:VCALENDAR\r\n'));
+  assert.ok(ics.split('\r\n').every((l) => Buffer.byteLength(l) <= 75));
+  assert.equal(ics.replace(/\r\n/g, '').includes('\n'), false);
+  assert.equal(ics.match(/BEGIN:VEVENT/g).length, 1);
+  assert.match(ics, /DTSTART;VALUE=DATE:20270228\r\nDTEND;VALUE=DATE:20270301/);
+});

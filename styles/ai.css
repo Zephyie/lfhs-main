@@ -222,3 +222,22 @@ body #aiThinkModal .ai-think-close{width:36px;height:36px;min-width:36px;min-hei
   .ai-think-dot{animation:none!important}
   body #tab-ai .ai-think,body #tab-ai .ai-think-sum,body #tab-ai .ai-think-chev,body #tab-ai .ai-think-enlarge{transition:none!important}
 }
+
+/* v31: centred title, switches inside the + menu */
+body #tab-ai .chat-header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:.5rem}
+body #tab-ai .chat-header #aiFullBtn{grid-column:1;grid-row:1;justify-self:start}
+body #tab-ai .chat-header .chat-header-info{grid-column:2;grid-row:1;justify-content:center;text-align:center;min-width:0}
+body #tab-ai .chat-header #chatNewBtn{grid-column:3;grid-row:1;justify-self:end}
+body #tab-ai .chat-title{font-size:1.3rem;line-height:1.25;letter-spacing:-.01em;white-space:nowrap}
+body #tab-ai .chat-status:empty{display:none}
+body #tab-ai .ai-strip:not(:has(#aiMode:not([hidden]))){display:none}
+body #tab-ai #aiTools .ai-web{display:flex;align-items:center;justify-content:flex-start;gap:.6rem;width:100%;min-height:44px;font-size:.9rem;white-space:nowrap}
+body #tab-ai #aiTools .ai-web svg{display:block;width:16px;height:16px;flex:none}
+body #tab-ai #aiTools .ai-web .ai-sw{margin-left:auto}
+body #tab-ai #aiTools .ai-web[hidden]{display:none}
+body #tab-ai #aiTools [data-aihint].on{color:var(--primary,#4f46d8)}
+body #tab-ai .ai-tools-btn{position:relative}
+body #tab-ai .ai-tools-btn.has-on::after{content:"";position:absolute;top:6px;right:6px;width:9px;height:9px;border-radius:50%;background:var(--primary,#4f46d8)}
+/* the status dot hangs beside the title so the words themselves sit dead centre */
+body #tab-ai .chat-header .chat-header-info{position:relative}
+body #tab-ai .chat-header .chat-header-info .ai-dot{position:absolute;left:-16px;top:50%;margin-top:-4px}
