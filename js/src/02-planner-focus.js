@@ -41,7 +41,7 @@ function updateFocusDisplay(){
     startBtn.classList.toggle('btn-ghost',FOCUS.running);
   }
   if(FOCUS.running){
-    document.title=formatFocusTime(secRem)+' · Focus · LFHS Academic Hub';
+    document.title=formatFocusTime(secRem)+' · Focus · LFHS Hub';
   }
 }
 
@@ -56,7 +56,7 @@ function focusTick(){
     FOCUS.running=false;
     if(typeof stopFocusSound === 'function') stopFocusSound();
     updateFocusDisplay();
-    document.title=(state.tab==='home'?'Dashboard':TITLES[state.tab])+' - LFHS Academic Hub';
+    document.title=state.tab==='home'?HOME_TITLE:(TITLES[state.tab]||'Subjects')+' - LFHS Hub';
     playFocusChime();
     haptic();
     var stats=store.get('lfhs.focusStats',{sessions:0,minutes:0,lastDate:''});
@@ -89,7 +89,7 @@ function startFocus(){
     FOCUS.running=false;
     if(typeof stopFocusSound === 'function') stopFocusSound();
     updateFocusDisplay();
-    document.title=(state.tab==='home'?'Dashboard':TITLES[state.tab])+' - LFHS Academic Hub';
+    document.title=state.tab==='home'?HOME_TITLE:(TITLES[state.tab]||'Subjects')+' - LFHS Hub';
   }else{
     if(FOCUS.min===0&&FOCUS.sec===0)resetFocus();
     FOCUS.running=true;
@@ -111,7 +111,7 @@ function resetFocus(){
   var m=activeBtn?Number(activeBtn.dataset.min)||25:25;
   FOCUS.min=m;FOCUS.sec=0;FOCUS.total=m*60;
   updateFocusDisplay();
-  document.title=(state.tab==='home'?'Dashboard':TITLES[state.tab])+' - LFHS Academic Hub';
+  document.title=state.tab==='home'?HOME_TITLE:(TITLES[state.tab]||'Subjects')+' - LFHS Hub';
 }
 
 function setFocusMode(minVal){
@@ -125,7 +125,7 @@ function setFocusMode(minVal){
   if(typeof stopFocusSound === 'function') stopFocusSound();
   FOCUS.min=minVal;FOCUS.sec=0;FOCUS.total=minVal*60;
   updateFocusDisplay();
-  document.title=(state.tab==='home'?'Dashboard':TITLES[state.tab])+' - LFHS Academic Hub';
+  document.title=state.tab==='home'?HOME_TITLE:(TITLES[state.tab]||'Subjects')+' - LFHS Hub';
 }
 
 function initFocusTimer(){
