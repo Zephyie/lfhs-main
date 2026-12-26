@@ -565,6 +565,7 @@ async function ask(res, body, ctx, only, deadline, opts = {}) {
     job.closed = opts.closed;
   }
   job.strong = ctx.strong;
+  if (ctx.hint) job.system += '\n\nHINT FIRST MODE: do not give the final answer yet. Give one short hint or the first step, then ask the student to try. Give the full answer only if they ask for it or have already tried.';
   job.wantThoughts = true;
   const gen = await generateWithFallback(job, only, deadline);
   if (gen.error) return out.fail(gen.error);
@@ -705,7 +706,7 @@ function cleanCtx(c) {
   const chapter = Number.isInteger(Number(c.chapter)) && Number(c.chapter) > 0 && Number(c.chapter) < 40 ? Number(c.chapter) : null;
   return { cls, subj, subjLabel: label, subjUnsupported: !!(label.trim() && !subj && !/^(all|-)?$/i.test(label.trim()) && !/^science$/i.test(label.trim())), chapter,
     action: actions.includes(c.action) ? c.action : 'chat', topic: String(c.topic || '').slice(0, 200), passage: typeof c.passage === 'string' ? c.passage.slice(0, 1500) : '',
-    count: Number(c.count) || 0, qtype: c.qtype === 'short' ? 'short' : 'mcq', web: c.web === true, strong: c.strong === true };
+    count: Number(c.count) || 0, qtype: c.qtype === 'short' ? 'short' : 'mcq', web: c.web === true, strong: c.strong === true, hint: c.hint === true };
 }
 
 export default async function handler(req, res) {

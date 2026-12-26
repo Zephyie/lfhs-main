@@ -421,7 +421,7 @@ function closeThinkModal(){
   aiThinkModalTarget=null;
   if(!document.querySelector('.modal-back.show'))document.body.classList.remove('modal-open');
 }
-function aiCtx(extra){var c={cls:state.dashClass,action:'chat'};for(var k in extra)c[k]=extra[k];return c}
+function aiCtx(extra){var c={cls:state.dashClass,action:'chat'};for(var k in extra)c[k]=extra[k];if(window.LFHS_HINT&&c.action==='chat')c.hint=true;return c}
 function aiQuickList(){
   var out=[],seen={};
   try{(window.LFHS_PDFS||[]).forEach(function(p){

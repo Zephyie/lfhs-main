@@ -300,6 +300,19 @@ const cleanData = (d, opts = {}) => {
       lastDate: validDate(str(d.focusStats.lastDate, 10)),
     };
   }
+  // chapter confidence, last-read pages and the mistake notebook
+  const plain = (v) => v && typeof v === 'object' && !Array.isArray(v);
+  if (plain(d.chapters)) out.chapters = Object.fromEntries(Object.entries(d.chapters).slice(0, 300).filter(([k, v]) => k.length <= 100 && ['learning', 'sure'].includes(v)));
+  if (plain(d.pdfPages)) out.pdfPages = Object.fromEntries(Object.entries(d.pdfPages).slice(-60).filter(([k, v]) => k.length <= 60 && Number.isInteger(v) && v > 1 && v < 5000));
+  if (Array.isArray(d.mistakes)) {
+    out.mistakes = d.mistakes.slice(-100).map((m) => {
+      if (!m || typeof m !== 'object' || !Array.isArray(m.options)) return null;
+      const id = str(m.id, 40), q = str(m.q, 400), answer = Math.floor(Number(m.answer));
+      if (!id || !q || !(answer >= 0 && answer < 6)) return null;
+      return { id, q, answer, cls: str(String(m.cls), 3), subj: str(m.subj, 40), topic: str(m.topic, 120), options: m.options.slice(0, 6).map((o) => str(o, 200)),
+        explain: str(m.explain, 600), box: Math.max(0, Math.min(2, Math.floor(Number(m.box) || 0))), due: Number(m.due) > 0 ? Number(m.due) : 0 };
+    }).filter(Boolean);
+  }
   // Spaced-repetition flashcard library (bounded to keep account payloads small).
   if (Array.isArray(d.flashcards)) {
     out.flashcards = d.flashcards.slice(-30).map((c) => {
@@ -411,6 +424,18 @@ export default async function handler(req, res) {
   const ip = clientIp(req);
 
   try {
+    if (body.action === 'clientError') {
+      const hour = Math.floor(Date.now() / 3600000);
+      const bucket = 'rl:err:' + sha(ip) + ':' + hour;
+      const used = Number((await kvGet(bucket)) || 0);
+      if (used < 10) {
+        await kvSet(bucket, used + 1, 3600);
+        const clip = (v, n) => String(v || '').slice(0, n);
+        await kvSet('err:' + Date.now() + ':' + sha(ip).slice(0, 6), JSON.stringify({ message: clip(body.message, 200), at: clip(body.at, 80), page: clip(body.page, 40) }), 14 * 86400);
+      }
+      return res.status(200).json({ ok: true });
+    }
+
     if (body.action === 'register') {
       const username = cleanName(body.username);
       if (!validName(username)) return res.status(400).json({ error: 'Username: 3 to 20 letters, numbers, dots or underscores.' });
@@ -431,6 +456,8 @@ export default async function handler(req, res) {
     }
 
     if (body.action === 'login') {
+      // Housekeeping: expired sessions and rate-limit rows are otherwise never removed.
+      try { await sb('DELETE', 'kv?expires_at=lt.' + encodeURIComponent(new Date().toISOString()), null, { Prefer: 'return=minimal' }); } catch (e) { /* never block a login */ }
       if (await lockedGlobal(ip)) return res.status(429).json({ error: 'Too many wrong attempts. Try again in 15 minutes.' });
       const username = cleanName(body.username);
       if (await lockedUser(ip, username)) return res.status(429).json({ error: 'Too many wrong attempts. Try again in 15 minutes.' });
@@ -697,19 +724,23 @@ export default async function handler(req, res) {
 
     if (body.action === 'load') {
       const cleaned = cleanData(sessionUser.data, { refreshTimestamp: false });
-      return res.status(200).json({ ok: true, data: cleaned, updatedAt: cleaned.updatedAt || (sessionUser.data && sessionUser.data.updatedAt) || null });
+      return res.status(200).json({ ok: true, data: cleaned, rev: sessionUser.dataRev || 0, updatedAt: cleaned.updatedAt || (sessionUser.data && sessionUser.data.updatedAt) || null });
     }
 
     if (body.action === 'save') {
       const data = cleanData(body.data, { refreshTimestamp: true });
       if (JSON.stringify(data).length > MAX_DATA_CHARS) return res.status(413).json({ error: 'Too much data to save.' });
       if (!sessionUser || !sessionUser.hash) return res.status(404).json({ error: 'Account not found.' });
+      // Another device saved since this one last read: send it back to merge instead of overwriting.
+      const rev = sessionUser.dataRev || 0;
+      if (typeof body.baseRev === 'number' && body.baseRev !== rev) return res.status(409).json({ error: 'Your data changed on another device.', rev });
       const nextUser = Object.assign({}, sessionUser, {
         ver: sessionUser.ver || 1,
         data,
+        dataRev: rev + 1,
       });
       await kvSet('user:' + s.u, JSON.stringify(nextUser));
-      return res.status(200).json({ ok: true, updatedAt: data.updatedAt });
+      return res.status(200).json({ ok: true, updatedAt: data.updatedAt, rev: rev + 1 });
     }
 
     if (body.action === 'changePassword') {

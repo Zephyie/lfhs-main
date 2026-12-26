@@ -506,7 +506,7 @@ function updateDashTasks(){
 }
 
 var state={tab:'home',sourceMode:'pdfs',cls:'10',subj:'-',type:'all',ready:false,dashClass:(function(){var c=store.get('lfhs.class','10');return CLASSES.indexOf(c)!==-1?c:'10'})(),paperType:'all',paperSubject:'all',paperYear:'all',paperAnswers:'all',savedFilter:'all',taskFilter:'open'};
-var TABS=['home','notes','papers','planner','coding','careers','ai','saved','connect','creators','quiz','universe','about'];
+var TABS=['home','notes','papers','planner','coding','careers','ai','saved','connect','creators','quiz','universe','about','study'];
 var TITLES={home:'Dashboard',notes:'Study Resources',papers:'Question Bank',planner:'Study Planner',coding:'PictoBlox & ICT',careers:'Career & Colleges',ai:'AI Study Assistant',saved:'Saved Resources',connect:'School Socials',creators:'Creators',quiz:'Quiz Me',universe:'Antigravity Universe',about:'About Us'};
 function nhash(c,s,t){return '#notes/'+c+'/'+(s||'-')+'/'+(t||'all')}
 function syncSourceModeUI(){
@@ -894,6 +894,7 @@ function itemPaperType(r){
   return '';
 }
 
+var PAPER_PAGE=10,paperOpen={},paperAll={};
 function renderPapers(){
   syncSourceModeUI();
   var wantPdf=(state.sourceMode==='pdfs');
@@ -992,12 +993,19 @@ function renderPapers(){
   }
   var filteredIds={};items.forEach(function(r){filteredIds[r.id]=true});
   $('paperJump').innerHTML=GROUPS.map(function(g){return '<a class="chip" href="#papers/'+g.id+'"><i class="fa-solid '+g.icon+'"></i> '+g.title+'</a>'}).join('');
+  var filtering=state.paperType!=='all'||state.paperSubject!=='all'||state.paperYear!=='all'||state.paperAnswers!=='all';
+  var shown=0;
   var body=GROUPS.map(function(g){
-    var ids=g.ids.filter(function(id){return filteredIds[id]});
+    var ids=g.ids.filter(function(id){return filteredIds[id]&&BYID[id]});
     if(!ids.length)return '';
-    return '<section class="group" id="grp-'+g.id+'">'
-      +'<div class="group-head"><h3><i class="fa-solid '+g.icon+'"></i> '+g.title+'</h3><span class="pill">'+ids.length+'</span><p>'+g.sub+'</p></div>'
-      +'<div class="resource-grid">'+ids.map(function(id){return BYID[id]}).filter(Boolean).map(resourceCard).join('')+'</div></section>';
+    var first=shown++===0;
+    var open=paperOpen[g.id]!==undefined?paperOpen[g.id]:(filtering||first);
+    var limit=paperAll[g.id]?ids.length:PAPER_PAGE;
+    return '<section class="group paper-group" id="grp-'+g.id+'">'
+      +'<div class="group-head"><h3><button type="button" class="grp-toggle" data-grp-toggle="'+g.id+'" aria-expanded="'+(open?'true':'false')+'"><i class="fa-solid '+g.icon+'"></i> <span>'+g.title+'</span><span class="pill">'+ids.length+'</span><i class="fa-solid fa-chevron-down grp-caret" aria-hidden="true"></i></button></h3><p>'+g.sub+'</p></div>'
+      +(open?'<div class="resource-grid">'+ids.slice(0,limit).map(function(id){return BYID[id]}).map(resourceCard).join('')+'</div>'
+        +(ids.length>limit?'<button type="button" class="btn btn-outline grp-more" data-grp-more="'+g.id+'">Show '+(ids.length-limit)+' more</button>':''):'')
+      +'</section>';
   }).join('');
   var resetBtn='<p style="margin-top:.7rem;"><button class="btn btn-outline" type="button" data-paper-reset>Reset filters</button></p>';
   $('papersBody').innerHTML=body||'<div class="empty"><i class="fa-solid fa-filter-circle-xmark"></i><p>No papers match those filters.</p>'+resetBtn+'</div>';
@@ -1163,10 +1171,14 @@ var SECTIONS=[
 ];
 var SEARCH_SUGGESTIONS=['Physics','Class 10 Maths','2026 model exam','PictoBlox','Career','Textbook','Answer key'];
 var COMMON_ALIASES={'math':'mathematics','maths':'mathematics','phy':'physics','chem':'chemistry','bio':'biology','sst':'social science','ss':'social science','sci':'science','x':'10','ix':'9','viii':'8','sslc':'10','10th':'10','9th':'9','8th':'8'};
+var ML_ALIASES={'ഭൗതികശാസ്ത്രം':'physics','രസതന്ത്രം':'chemistry','ജീവശാസ്ത്രം':'biology','ഗണിതം':'mathematics','ഗണിതശാസ്ത്രം':'mathematics','സാമൂഹ്യശാസ്ത്രം':'social science','ഇംഗ്ലീഷ്':'english','ഹിന്ദി':'hindi','മലയാളം':'malayalam'};
+Object.assign(COMMON_ALIASES,{'pyq':'previous','pyqs':'previous','qp':'question'},ML_ALIASES);
 function normalizeToken(t){t=String(t||'').toLowerCase();return has(COMMON_ALIASES,t)?COMMON_ALIASES[t]:t}
+/* "electricity" should find "Electric Energy": try the word, then the word without a common ending */
+function stemToken(t){var m=/^([a-z]{5,}?)(?:ity|ism|ation|ations|ing|ical|es|s)$/.exec(t);return m?m[1]:t}
 function tokenHit(hay,t){
   if(/^\d{1,2}$/.test(t))return new RegExp('(^|[^0-9])'+t+'([^0-9]|$)').test(hay);
-  return hay.indexOf(t)!==-1;
+  return hay.indexOf(t)!==-1||hay.indexOf(stemToken(t))!==-1;
 }
 function searchItems(){
   var res=ALL.map(function(r){
@@ -1195,6 +1207,7 @@ function runSearch(q){
         if(title===t)score+=30;
         else if(title.indexOf(t+' ')===0)score+=16;
         else if(title.indexOf(t)!==-1)score+=8;
+        else if(title.indexOf(stemToken(t))!==-1)score+=12;
         else if(tokenHit(it.hay,t))score+=3;
       });
       if(it.isPdf)score+=4;
@@ -1284,7 +1297,7 @@ function route(){
   clearSearch();
   document.querySelectorAll('.tab-content').forEach(function(s){s.classList.toggle('active',s.id==='tab-'+tab)});
   if(typeof onAiTabShown==='function')onAiTabShown(tab==='ai');
-  var navTab=tab==='papers'?'notes':tab;
+  var navTab=tab==='papers'||tab==='study'?'notes':tab;
   document.querySelectorAll('[data-tab]').forEach(function(a){if(a.dataset.tab===navTab)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   var papersOn=tab==='papers'||(tab==='notes'&&state.type==='papers');
   document.querySelectorAll('[data-seg]').forEach(function(a){
@@ -1296,7 +1309,7 @@ function route(){
   $('moreBtn').classList.toggle('on-tab',['home','notes','papers','planner','ai'].indexOf(tab)===-1);
   if(tab==='home')renderDashboard();
   else if(tab==='notes')renderNotes();
-  else if(tab==='papers'){renderPapers();if(parts[1]&&$('grp-'+parts[1])){$('grp-'+parts[1]).scrollIntoView();return}}
+  else if(tab==='papers'){if(parts[1])paperOpen[parts[1]]=true;renderPapers();if(parts[1]&&$('grp-'+parts[1])){$('grp-'+parts[1]).scrollIntoView();return}}
   else if(tab==='planner')renderPlanner();
   else if(tab==='saved')renderSaved();
   else if(tab==='quiz'){initQuiz();if(QZ.pendingTopic)launchPendingTopic();if(FC.pendingReview)launchDueReview()}
@@ -1494,6 +1507,8 @@ document.addEventListener('click',function(e){
   var ps=e.target.closest('[data-paper-subject]');if(ps){state.paperSubject=ps.dataset.paperSubject;renderPapers();return}
   var py=e.target.closest('[data-paper-year]');if(py){state.paperYear=py.dataset.paperYear;renderPapers();return}
   var pa=e.target.closest('[data-paper-answers]');if(pa){state.paperAnswers=pa.dataset.paperAnswers;renderPapers();return}
+  var grp=e.target.closest('[data-grp-toggle]');if(grp){var gid=grp.getAttribute('data-grp-toggle');paperOpen[gid]=grp.getAttribute('aria-expanded')!=='true';renderPapers();var nb=document.querySelector('[data-grp-toggle="'+gid+'"]');if(nb)nb.focus({preventScroll:true});return}
+  var more=e.target.closest('[data-grp-more]');if(more){paperAll[more.getAttribute('data-grp-more')]=true;renderPapers();return}
   if(e.target.closest('[data-paper-reset]')){state.paperType='all';state.paperSubject='all';state.paperYear='all';state.paperAnswers='all';renderPapers();toast('Filters reset');return}
   var sf=e.target.closest('[data-saved-filter]');if(sf){state.savedFilter=sf.dataset.savedFilter;renderSaved();return}
   var tt=e.target.closest('[data-task-toggle]');if(tt){toggleTaskDone(tt.dataset.taskToggle);renderPlanner();updateDashTasks();return}
@@ -1970,7 +1985,7 @@ function closeThinkModal(){
   aiThinkModalTarget=null;
   if(!document.querySelector('.modal-back.show'))document.body.classList.remove('modal-open');
 }
-function aiCtx(extra){var c={cls:state.dashClass,action:'chat'};for(var k in extra)c[k]=extra[k];return c}
+function aiCtx(extra){var c={cls:state.dashClass,action:'chat'};for(var k in extra)c[k]=extra[k];if(window.LFHS_HINT&&c.action==='chat')c.hint=true;return c}
 function aiQuickList(){
   var out=[],seen={};
   try{(window.LFHS_PDFS||[]).forEach(function(p){
@@ -2862,7 +2877,7 @@ $('noticeExit').addEventListener('click',exitCreator);
 $('noticeMore').addEventListener('click',function(){CS.showAll=!CS.showAll;renderNoticeBoard()});
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&creatorBack&&creatorBack.classList.contains('show'))requestClose()});
 /* ===== Accounts: log in on any device, sync study data, guest mode, creator access ===== */
-var SYNC_KEYS=['lfhs.tasks','lfhs.progress','lfhs.saved','lfhs.recent','lfhs.recentSearch','lfhs.class','lfhs.theme','lfhs.palette','lfhs.focusStats','lfhs.flashcards','lfhs.quizHistory','lfhs.mockExams','lfhs.aiSaved','lfhs.updSeen','lfhs.ict.done','lfhs.ict.steps','lfhs.cr.ask'];
+var SYNC_KEYS=['lfhs.tasks','lfhs.progress','lfhs.saved','lfhs.recent','lfhs.recentSearch','lfhs.class','lfhs.theme','lfhs.palette','lfhs.focusStats','lfhs.flashcards','lfhs.quizHistory','lfhs.mockExams','lfhs.aiSaved','lfhs.updSeen','lfhs.ict.done','lfhs.ict.steps','lfhs.cr.ask','lfhs.chapters','lfhs.mistakes','lfhs.pdfPages'];
 var AC={token:null,username:null,role:null,isOwner:false,classAccount:false,timer:null,pending:false,last:'',statusIssue:'',syncVersion:0};
 function acctCall(body,keepalive){
   var h={'Content-Type':'application/json'};if(AC.token)h.Authorization='Bearer '+AC.token;
@@ -2873,7 +2888,7 @@ function acctCall(body,keepalive){
 function localData(){var d={};SYNC_KEYS.forEach(function(k){var v=store.getRaw(k,null);if(v!==null){try{d[k.slice(5)]=JSON.parse(v)}catch(e){}}});return d}
 function applyRemote(d){SYNC_KEYS.forEach(function(k){var n=k.slice(5);if(d&&d[n]!==undefined){try{localStorage.setItem(k,JSON.stringify(d[n]))}catch(e){}}});if(typeof gxLoad==='function'){if(typeof ictDone!=='undefined')ictDone=gxLoad('lfhs.ict.done');if(typeof ictSteps!=='undefined')ictSteps=gxLoad('lfhs.ict.steps');if(typeof crAsked!=='undefined')crAsked=gxLoad('lfhs.cr.ask')}}
 function hasLocal(){return SYNC_KEYS.some(function(k){return store.getRaw(k,null)!==null})}
-function clearSyncLocal(){SYNC_KEYS.forEach(function(k){store.remove(k)});store.remove('lfhs.syncBase');store.remove('lfhs.syncDirty')}
+function clearSyncLocal(){SYNC_KEYS.forEach(function(k){store.remove(k)});store.remove('lfhs.syncBase');store.remove('lfhs.syncDirty');store.remove('lfhs.syncRev')}
 /* Three-way merge: "base" is the last copy both sides agreed on, so additions AND deletions from either side survive. */
 function syncSame(a,b){return JSON.stringify(a)===JSON.stringify(b)}
 function syncObj(v){return !!v&&typeof v==='object'&&!Array.isArray(v)}
@@ -2957,10 +2972,11 @@ function pushSync(keepalive){
   if(AC.holding){retrySync(800);return Promise.resolve()}
   if(AC.needsReconcile)return reconcileSync();
   var tokenAtSend=AC.token,versionAtSend=AC.syncVersion,sent=localData();
-  return acctCall({action:'save',data:sent},keepalive===true).then(function(r){
+  return acctCall({action:'save',data:sent,baseRev:store.get('lfhs.syncRev',undefined)},keepalive===true).then(function(r){
     if(AC.token!==tokenAtSend)return;
+    if(r.status===409){AC.needsReconcile=true;return reconcileSync()}
     if(r.status===401){setSyncNote('Session ended');clearSession();showIntro();openAccount('Your session ended. Log in again to keep syncing.');return}
-    if(r.ok)store.set('lfhs.syncBase',sent);
+    if(r.ok){store.set('lfhs.syncBase',sent);if(r.data&&typeof r.data.rev==='number')store.set('lfhs.syncRev',r.data.rev)}
     if(r.ok&&AC.syncVersion===versionAtSend){AC.pending=false;store.remove('lfhs.syncDirty');setSyncNote('All changes saved')}
     else{
       AC.pending=true;
@@ -2979,6 +2995,7 @@ function reconcileSync(){
     if(AC.token!==tokenAtStart)return;
     if(!l.ok){setSyncNote('Could not load synced data. Your local data remains on this device.');retrySync(5000);return}
     var remote=(l.data&&l.data.data)||{};
+    if(l.data&&typeof l.data.rev==='number')store.set('lfhs.syncRev',l.data.rev);
     AC.needsReconcile=false;
     if(Object.keys(remote).length===0&&hasLocal())return pushSync();
     var before=JSON.stringify(localData());
@@ -3228,6 +3245,10 @@ function mergeGuestData(local,remote){
   out.quizHistory=Object.keys(quizzes).map(function(k){return quizzes[k]}).sort(function(a,b){return Number(a.date||0)-Number(b.date||0)}).slice(-5);
   var aiSeen={},aiAll=(Array.isArray(remote.aiSaved)?remote.aiSaved:[]).concat(Array.isArray(local.aiSaved)?local.aiSaved:[]);
   out.aiSaved=aiAll.filter(function(x){if(!x||!x.q||aiSeen[x.q])return false;aiSeen[x.q]=1;return true}).slice(-30);
+  out.chapters=Object.assign({},local.chapters,remote.chapters);
+  out.pdfPages=Object.assign({},remote.pdfPages,local.pdfPages);
+  var mist={};(local.mistakes||[]).concat(remote.mistakes||[]).forEach(function(m){if(m&&m.id)mist[m.id]=m});
+  out.mistakes=Object.keys(mist).map(function(k){return mist[k]}).slice(-100);
   var uSeen={};out.updSeen=(Array.isArray(remote.updSeen)?remote.updSeen:[]).concat(Array.isArray(local.updSeen)?local.updSeen:[]).filter(function(id){if(!id||uSeen[id])return false;uSeen[id]=1;return true}).slice(0,80);
   return out;
 }
@@ -3252,15 +3273,16 @@ function afterSignIn(s){
     var remote=(l.data&&l.data.data)||{};
     if(migrateGuest){
       var merged=mergeGuestData(localBefore,remote);applyRemote(merged);
-      return acctCall({action:'save',data:merged}).then(function(saved){
-        if(saved.ok){AC.pending=false;store.set('lfhs.syncBase',merged);store.remove('lfhs.syncDirty');setSyncNote('Guest data merged and saved to your account');refreshAfterSync();toast('Signed in and synced')}
+      return acctCall({action:'save',data:merged,baseRev:l.data.rev}).then(function(saved){
+        if(saved.status===409){AC.needsReconcile=true;store.set('lfhs.syncDirty',AC.username);return reconcileSync()}
+        if(saved.ok){if(saved.data&&typeof saved.data.rev==='number')store.set('lfhs.syncRev',saved.data.rev);AC.pending=false;store.set('lfhs.syncBase',merged);store.remove('lfhs.syncDirty');setSyncNote('Guest data merged and saved to your account');refreshAfterSync();toast('Signed in and synced')}
         else{AC.pending=true;setSyncNote('Guest data is on this device but cloud save failed. Keep this tab open and retry.');AC.timer=setTimeout(pushSync,3000);}
       });
     }
     if(Object.keys(remote).length===0&&hasLocal()){
       return pushSync().then(function(){if(!AC.pending){refreshAfterSync();toast('Signed in and synced')}else setSyncNote('Your local data is preserved; cloud save will retry.');});
     }
-    applyRemote(remote);store.set('lfhs.syncBase',remote);
+    applyRemote(remote);store.set('lfhs.syncBase',remote);if(typeof l.data.rev==='number')store.set('lfhs.syncRev',l.data.rev);
     refreshAfterSync();
     toast('Signed in as @'+(AC.username||'member'));
   });
@@ -6985,3 +7007,210 @@ function gxCar(){
 var gxBaseCoding=renderCoding;renderCoding=function(){gxBaseCoding();gxIct()};
 var gxBaseCareers=careersInit;careersInit=function(){gxBaseCareers();gxCar()};
 gxIct();gxCar();
+/* ===== Study companion: subject and chapter pages, mistake notebook, revision plan, resume reading =====
+   Loaded after the other sections and hooks into them without changing their behaviour. */
+var ST_CHAPTERS={
+  '10':{physics:['Sound Waves','Lens','World of Colours and Vision','Magnetic Effect of Electric Current','Electric Energy','Electromagnetic Induction','Mechanical Advantage in Action'],
+    chemistry:['Organic Nomenclature and Isomerism','Chemical Reactions of Organic Compounds','Periodic Table and Electronic Configuration','Gas Laws and Mole Concept','Electrochemistry','Metals','Some Compounds of Industrial Importance'],
+    biology:['Genetics of Life','Paths of Evolution','Behind Sensations','Chemoreception in Organisms','Immunity and Healthcare','Biology and Technology'],
+    maths:['Arithmetic Sequences','Circles and Angles','Mathematics of Chance','Second Degree Equations','Trigonometry','Coordinates','Tangents','Circles and Lines','Geometry and Algebra','Solids','Statistics'],
+    ss:['Humanism','Liberty, Equality, Fraternity','Public Opinion in Democracy','Mass Movement for Freedom','Democracy: An Indian Experience','Know the Indian Social System','Weather and Climate','Climate Regions and Climate Change','Money and Economy','Sustainability']},
+  '9':{physics:['Refraction of Light','Equations of Motion','Laws of Motion','Gravitation','Sound'],chemistry:['Structure of Atom','Periodic Table','Chemical Bonding','Redox Reactions'],
+    biology:['To Life Processes','Digestion','Respiration and Excretion','Behind Movements'],maths:['Pairs of Equations','New Numbers','Parallel Lines','Multiplication Identities','Irrational Multiplication','Similar Triangles','Negative Numbers','Circle Measures','Real Numbers'],
+    ss:['Stone Age','Early States','Land Grants','Distribution of Power','Roof of the World','Expansive Plain','Plateau','Human Resources']},
+  '8':{maths:['Equal Triangles','Square Identities','Polygons','Solutions of Equations','New Numbers','Bisectors','Ratio','Circles'],
+    ss:['Europe on the World Map','Invasion and Resistance','National Movement','Movements of the Earth','Basic Economic Problems','Constitution of India','Resource Utilisation','Media and Social Reflections','Democracy: Meaning and Scope']}
+};
+var ST_SUBJ=[['physics','Physics','fa-bolt','#2563eb'],['chemistry','Chemistry','fa-flask','#b45309'],['biology','Biology','fa-dna','#15803d'],['maths','Mathematics','fa-square-root-variable','#7c3aed'],['ss','Social Science','fa-globe','#be123c']];
+var ST_QUIZ={physics:'Physics',chemistry:'Chemistry',biology:'Biology',maths:'Maths',ss:'Social Science'};
+var ST_STATUS=[['new','Not started'],['learning','Learning'],['sure','Confident']];
+var ST_DAY=86400000,ST_GAPS=[1,3,7];
+
+function stGet(k,d){var v=store.get(k,d);return v&&typeof v==='object'?v:d}
+function stKey(cls,subj,title){return cls+':'+subj+':'+title}
+function stStatus(k){return stGet('lfhs.chapters',{})[k]||'new'}
+function stSetStatus(k,v){var m=Object.assign({},stGet('lfhs.chapters',{}));if(v==='new')delete m[k];else m[k]=v;store.set('lfhs.chapters',m)}
+function stChapters(cls,subj){return ((ST_CHAPTERS[cls]||{})[subj])||[]}
+function stProgress(cls,subj){var l=stChapters(cls,subj);if(!l.length)return 0;var s=0;l.forEach(function(t){var v=stStatus(stKey(cls,subj,t));s+=v==='sure'?1:v==='learning'?0.5:0});return Math.round(s/l.length*100)}
+function stSubj(id){return ST_SUBJ.filter(function(s){return s[0]===id})[0]}
+
+/* ---- mistake notebook: wrong answers come back after 1, 3 and 7 days ---- */
+function stMistakes(){var l=store.get('lfhs.mistakes',[]);return Array.isArray(l)?l:[]}
+function stDue(now){return stMistakes().filter(function(m){return (m.due||0)<=(now||Date.now())})}
+function stMistakeId(q){var h=0,s=String(q);for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return 'm'+(h>>>0).toString(36)}
+function stAddMistakes(quiz,answers,now){
+  now=now||Date.now();var list=stMistakes().slice();
+  quiz.items.forEach(function(it,i){
+    if(answers[i]===it.answer)return;
+    var id=stMistakeId(it.q),old=list.filter(function(m){return m.id===id})[0];
+    var rec={id:id,cls:String(quiz.cls),subj:quiz.subj||'',topic:String(quiz.topic||'').replace(/ \(Retry\)$/,''),q:it.q,options:it.options,answer:it.answer,explain:it.explain||'',box:0,due:now+ST_DAY};
+    if(old)list[list.indexOf(old)]=rec;else list.push(rec);
+  });
+  store.set('lfhs.mistakes',list.slice(-100));
+}
+function stReview(id,right,now){
+  now=now||Date.now();var list=stMistakes().slice();
+  list.forEach(function(m,i){
+    if(m.id!==id)return;
+    var box=right?(m.box||0)+1:0;
+    list[i]=box>=ST_GAPS.length?null:Object.assign({},m,{box:box,due:now+ST_GAPS[box]*ST_DAY});
+  });
+  store.set('lfhs.mistakes',list.filter(Boolean));
+}
+
+/* ---- revision plan: unfinished chapters spread over the days before the exam ---- */
+function stPlan(cls,examISO,todayISO){
+  var start=new Date(todayISO+'T00:00:00'),end=new Date(examISO+'T00:00:00');
+  var days=Math.round((end-start)/ST_DAY)-3;if(!(days>0))return [];
+  var queues=ST_SUBJ.map(function(s){return stChapters(cls,s[0]).filter(function(t){return stStatus(stKey(cls,s[0],t))!=='sure'}).map(function(t){return {subj:s[0],title:t}})});
+  var all=[],more=true;
+  for(var i=0;more;i++){more=false;queues.forEach(function(q){if(q[i]){all.push(q[i]);more=true}})}
+  return all.map(function(c,n){
+    var d=new Date(start.getTime()+Math.floor(n*days/all.length)*ST_DAY);
+    var iso=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+    return {id:'rp-'+stMistakeId(stKey(cls,c.subj,c.title)),title:'Revise: '+c.title,subj:c.subj,due:iso,done:false,createdAt:Date.now()+n};
+  });
+}
+function stToday(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function stIcs(tasks){
+  var clean=function(s){return String(s).replace(/[\\;,]/g,function(c){return '\\'+c}).replace(/\r?\n/g,' ')};
+  var out=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//LFHS Academic Hub//EN'];
+  tasks.filter(function(t){return t.due&&!t.done}).forEach(function(t){
+    out.push('BEGIN:VEVENT','UID:'+t.id+'@lfhs-site','DTSTAMP:'+new Date().toISOString().replace(/[-:]|\.\d{3}/g,''),'DTSTART;VALUE=DATE:'+t.due.replace(/-/g,''),'SUMMARY:'+clean(t.title),'END:VEVENT');
+  });
+  out.push('END:VCALENDAR');return out.join('\r\n');
+}
+function stDownload(name,type,text){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:type}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},4000)}
+
+/* ---- pages ---- */
+function stRing(p,color){return '<span class="st-ring" style="--p:'+p+';--c:'+color+'" role="img" aria-label="'+p+'% covered"><b>'+p+'%</b></span>'}
+function stSubjectGrid(cls){
+  return '<div class="st-grid">'+ST_SUBJ.map(function(s){
+    var n=stChapters(cls,s[0]).length;
+    return '<a class="st-tile" style="--c:'+s[3]+'" href="'+(n?'#study/'+cls+'/'+s[0]:nhash(cls,s[0],'all'))+'"><i class="fa-solid '+s[2]+'"></i><span><strong>'+s[1]+'</strong><small>'+(n?n+' chapters':'Resources')+'</small></span>'+(n?stRing(stProgress(cls,s[0]),s[3]):'')+'</a>';
+  }).join('')+'</div>';
+}
+var ST_REVIEW=null;
+function stRenderReview(){
+  var due=stDue();
+  if(!ST_REVIEW||!stMistakes().some(function(m){return m.id===ST_REVIEW.id}))ST_REVIEW=due[0]?{id:due[0].id,pick:null,item:due[0]}:null;
+  var h='<div class="section-header"><h2 class="page-title">Mistake notebook</h2><p>Questions you got wrong come back after 1, 3 and 7 days.</p></div>';
+  if(!ST_REVIEW){
+    var n=stMistakes().length;
+    return h+'<div class="empty"><i class="fa-solid fa-circle-check"></i><p>'+(n?'Nothing is due right now. '+n+' waiting for later.':'No mistakes saved yet. Take a quiz and wrong answers will appear here.')+'</p><a class="btn btn-primary" href="#quiz">Take a quiz</a></div>';
+  }
+  var m=ST_REVIEW.item,p=ST_REVIEW.pick;
+  return h+'<p class="st-count">'+due.length+' due</p><div class="st-card"><p class="st-meta">Class '+esc(m.cls)+' · '+esc(m.subj)+' · '+esc(m.topic)+'</p><h3>'+esc(m.q)+'</h3><div class="st-opts">'
+    +(m.options||[]).map(function(o,i){var c=p===null?'':i===m.answer?' right':i===p?' wrong':'';return '<button type="button" class="st-opt'+c+'" data-st-pick="'+i+'"'+(p===null?'':' disabled')+'>'+esc(o)+'</button>'}).join('')
+    +'</div>'+(p===null?'':'<p class="st-why" role="status">'+(p===m.answer?'Correct. ':'Not quite. ')+esc(m.explain)+'</p><button type="button" class="btn btn-primary" data-st-next>Next</button>')+'</div>';
+}
+function renderStudy(parts){
+  var box=$('studyBody');if(!box)return;
+  if(parts[1]==='review'){box.innerHTML=stRenderReview();return}
+  var cls=CLASSES.indexOf(parts[1])!==-1?parts[1]:state.dashClass,s=stSubj(parts[2]);
+  var seg='<div class="st-classes" role="group" aria-label="Class">'+['8','9','10'].map(function(c){return '<a class="st-chip'+(c===cls?' active':'')+'" href="#study/'+c+(s?'/'+s[0]:'')+'">Class '+c+'</a>'}).join('')+'</div>';
+  if(!s){box.innerHTML='<div class="section-header"><h2 class="page-title">Subjects</h2><p>Pick a subject to see its chapters.</p></div>'+seg+stSubjectGrid(cls);return}
+  var list=stChapters(cls,s[0]);
+  box.innerHTML='<a class="st-back" href="#study/'+cls+'"><i class="fa-solid fa-arrow-left"></i> Subjects</a><div class="section-header st-head" style="--c:'+s[3]+'"><h2 class="page-title">'+s[1]+'</h2>'+stRing(stProgress(cls,s[0]),s[3])+'</div>'+seg
+    +'<p><a class="btn btn-outline btn-sm" href="'+nhash(cls,s[0],'all')+'">All '+s[1]+' files</a></p>'
+    +(list.length?'<ol class="st-list">'+list.map(function(t){
+      var k=stKey(cls,s[0],t),v=stStatus(k),a=' data-cls="'+cls+'" data-subj="'+s[0]+'" data-title="'+esc(t)+'"';
+      return '<li class="st-card"><h3>'+esc(t)+'</h3><div class="st-status" role="group" aria-label="How well do you know '+esc(t)+'">'+ST_STATUS.map(function(x){return '<button type="button" class="st-chip'+(x[0]===v?' active':'')+'" aria-pressed="'+(x[0]===v)+'" data-st-status="'+x[0]+'" data-key="'+esc(k)+'">'+x[1]+'</button>'}).join('')+'</div>'
+        +'<div class="st-actions"><button type="button" class="btn btn-outline btn-sm" data-st-act="pages"'+a+'><i class="fa-solid fa-book-open"></i> Textbook</button><button type="button" class="btn btn-outline btn-sm" data-st-act="quiz"'+a+'><i class="fa-solid fa-circle-question"></i> Quiz</button><button type="button" class="btn btn-outline btn-sm" data-st-act="ask"'+a+'><i class="fa-solid fa-robot"></i> Ask AI</button></div></li>';
+    }).join('')+'</ol>':'<div class="empty"><p>No chapter list for this class yet. Use the files link above.</p></div>');
+}
+function stSetClass(c){if(CLASSES.indexOf(c)!==-1&&state.dashClass!==c){state.dashClass=c;store.set('lfhs.class',c)}}
+function stAct(kind,cls,subj,title){
+  stSetClass(cls);
+  if(kind==='pages'){location.hash='#search?q='+encodeURIComponent(title);setTimeout(function(){var b=document.querySelector('[data-ts-run]');if(b)b.click()},350)}
+  else if(kind==='quiz'){location.hash='#quiz';setTimeout(function(){var b=document.querySelector('[data-quiz-cls="'+cls+'"]');if(b)b.click();QZ.cls=cls;$('quizSubj').value=ST_QUIZ[subj];$('quizTopic').value=title;stTopicList()},80)}
+  else{location.hash='#ai';setTimeout(function(){var i=$('userInput');if(i){i.value='Explain the chapter "'+title+'" from Class '+cls+' '+stSubj(subj)[1]+' simply, with the key points.';i.dispatchEvent(new Event('input',{bubbles:true}));i.focus()}},80)}
+}
+function stTopicList(){
+  var dl=$('quizTopicList');if(!dl||!$('quizSubj'))return;
+  var subj=Object.keys(ST_QUIZ).filter(function(k){return ST_QUIZ[k]===$('quizSubj').value})[0];
+  dl.innerHTML=stChapters(String((typeof QZ!=='undefined'&&QZ.cls)||state.dashClass),subj).map(function(t){return '<option value="'+esc(t)+'">'}).join('');
+}
+
+/* ---- home panel ---- */
+var ST_INSTALL=null;
+function stRenderHome(){
+  var box=$('studyHome');if(!box)return;
+  var cls=state.dashClass,pages=stGet('lfhs.pdfPages',{}),recent=store.get('lfhs.recent',[]);
+  var last=(Array.isArray(recent)?recent:[]).map(function(id){return BYID[id]}).filter(function(r){return r&&r.isPdf})[0];
+  var today=stToday(),tasks=getTasks().filter(function(t){return !t.done&&t.due&&t.due<=today}).slice(0,3),due=stDue().length,h='';
+  if(last)h+='<a class="st-next" href="#pdf/'+esc(last.id)+'"><i class="fa-solid fa-book-open-reader"></i><span><small>Continue reading</small><strong>'+esc(last.title)+'</strong>'+(pages[last.id]>1?'<small>Page '+pages[last.id]+'</small>':'')+'</span></a>';
+  if(due)h+='<a class="st-next" href="#study/review"><i class="fa-solid fa-rotate-left"></i><span><small>Mistake notebook</small><strong>'+due+' question'+(due===1?'':'s')+' to try again</strong></span></a>';
+  if(tasks.length)h+='<a class="st-next" href="#planner"><i class="fa-solid fa-list-check"></i><span><small>Due today</small><strong>'+tasks.map(function(t){return esc(t.title)}).join(' · ')+'</strong></span></a>';
+  box.innerHTML=h+'<div class="st-row"><h3>Class '+cls+' subjects</h3><a href="#study/'+cls+'">All chapters</a></div>'+stSubjectGrid(cls)+(ST_INSTALL?'<button type="button" class="btn btn-outline btn-sm" data-st-install><i class="fa-solid fa-mobile-screen"></i> Add to home screen</button>':'');
+}
+function stExamDate(){
+  try{var e=cur().countdown.filter(function(x){return /sslc|public|annual/i.test(x.title)&&x.date>stToday()})[0];if(e)return e.date}catch(x){}
+  return '2027-03-01';
+}
+function stRenderPlanner(){
+  var box=$('revisionPlan');if(!box||box.firstChild)return;
+  box.innerHTML='<details class="st-card"><summary><strong>Build a revision plan</strong></summary><p class="st-meta">Spreads chapters you have not marked Confident over the days before your exam. Running it again replaces unfinished plan tasks.</p><div class="st-actions"><label>Class <select id="rpCls"><option>10</option><option>9</option><option>8</option></select></label><label>Exam date <input type="date" id="rpDate" value="'+stExamDate()+'"></label></div><div class="st-actions"><button type="button" class="btn btn-primary btn-sm" data-st-plan>Make my plan</button><button type="button" class="btn btn-outline btn-sm" data-st-ics>Add to phone calendar</button></div></details>';
+  $('rpCls').value=state.dashClass;
+}
+function stMakePlan(){
+  var plan=stPlan($('rpCls').value,$('rpDate').value,stToday());
+  if(!plan.length){toast('Pick an exam date at least four days away, with some chapters left.');return}
+  var keep=getTasks().filter(function(t){return !(String(t.id).indexOf('rp-')===0&&!t.done)});
+  var have={};keep.forEach(function(t){have[t.id]=1});
+  setTasks(keep.concat(plan.filter(function(t){return !have[t.id]})));
+  if(typeof renderPlanner==='function')renderPlanner();
+  toast(plan.length+' chapters added to your planner.');
+}
+
+/* ---- wiring ---- */
+function stRoute(){
+  var p=(location.hash||'#home').slice(1).split('/');
+  if(p[0]==='study')renderStudy(p);
+  else if(p[0]==='home'||p[0]==='')stRenderHome();
+  else if(p[0]==='planner')stRenderPlanner();
+  else if(p[0]==='quiz')stTopicList();
+  if(p[1]!=='review')ST_REVIEW=null;
+}
+function initStudy(){
+  var origSave=saveQuizHistory;
+  saveQuizHistory=function(q,answers,score){origSave(q,answers,score);try{stAddMistakes(q,answers)}catch(e){}};
+  /* reopen a file on the page where it was left */
+  var openId='',openedAt=0,origOpen=openPdfViewer,origPage=pdfUpdatePageUI;
+  openPdfViewer=function(id,page){openId=id;openedAt=Date.now();return origOpen(id,page||stGet('lfhs.pdfPages',{})[id])};
+  var saveTimer=null;
+  pdfUpdatePageUI=function(p){
+    origPage(p);
+    if(!openId||Date.now()-openedAt<2500)return;
+    clearTimeout(saveTimer);var id=openId;
+    saveTimer=setTimeout(function(){var m=Object.assign({},stGet('lfhs.pdfPages',{}));if(p>1)m[id]=p;else delete m[id];Object.keys(m).slice(0,-60).forEach(function(k){delete m[k]});store.set('lfhs.pdfPages',m)},800);
+  };
+  document.addEventListener('click',function(e){
+    var t=e.target.closest('[data-st-status],[data-st-act],[data-st-pick],[data-st-next],[data-st-plan],[data-st-ics],[data-st-export],[data-st-install],[data-st-night],[data-aihint],[data-dash-class]');if(!t)return;
+    if(t.dataset.stStatus){stSetStatus(t.dataset.key,t.dataset.stStatus);var y=window.scrollY;stRoute();window.scrollTo(0,y)}
+    else if(t.dataset.stAct)stAct(t.dataset.stAct,t.dataset.cls,t.dataset.subj,t.dataset.title);
+    else if(t.dataset.stPick!==undefined&&ST_REVIEW&&ST_REVIEW.pick===null){ST_REVIEW.pick=Number(t.dataset.stPick);stReview(ST_REVIEW.id,ST_REVIEW.pick===ST_REVIEW.item.answer);$('studyBody').innerHTML=stRenderReview()}
+    else if(t.hasAttribute('data-st-next')){ST_REVIEW=null;$('studyBody').innerHTML=stRenderReview()}
+    else if(t.hasAttribute('data-st-plan'))stMakePlan();
+    else if(t.hasAttribute('data-st-ics'))stDownload('lfhs-study-plan.ics','text/calendar',stIcs(getTasks()));
+    else if(t.hasAttribute('data-st-export'))stDownload('lfhs-my-data.json','application/json',JSON.stringify(localData(),null,2));
+    else if(t.hasAttribute('data-st-install')&&ST_INSTALL){ST_INSTALL.prompt();ST_INSTALL=null;t.remove()}
+    else if(t.hasAttribute('data-st-night')){var on=$('pdfModal').classList.toggle('pdf-night');t.setAttribute('aria-pressed',on?'true':'false')}
+    else if(t.hasAttribute('data-aihint')){window.LFHS_HINT=!window.LFHS_HINT;t.setAttribute('aria-pressed',window.LFHS_HINT?'true':'false');t.classList.toggle('on',window.LFHS_HINT);setAiTools(false);toast(window.LFHS_HINT?'Hint first is on. The AI will guide you before giving answers.':'Hint first is off.')}
+    else if(t.dataset.dashClass)setTimeout(stRenderHome,0);
+  });
+  if($('quizSubj'))$('quizSubj').addEventListener('change',stTopicList);
+  window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();ST_INSTALL=e;stRenderHome()});
+  window.addEventListener('hashchange',stRoute);
+  /* on phones the header tucks away while reading down and returns on scrolling up */
+  var lastY=0;
+  window.addEventListener('scroll',function(){var y=window.scrollY;if(Math.abs(y-lastY)<8)return;document.body.classList.toggle('hdr-hide',y>lastY&&y>160);lastY=y},{passive:true});
+  stRoute();
+}
+/* tell the server about broken screens (a few per visit, no personal data) */
+var ST_ERRORS=0;
+window.addEventListener('error',function(e){
+  if(ST_ERRORS>=3||!e.message)return;ST_ERRORS++;
+  try{fetch('/api/account',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'clientError',message:String(e.message).slice(0,200),at:String(e.filename||'').split('/').pop()+':'+(e.lineno||0),page:(location.hash||'').split('?')[0].slice(0,40)})}).catch(function(){})}catch(x){}
+});
+initStudy();

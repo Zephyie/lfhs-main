@@ -2133,6 +2133,7 @@ body.ab-open .ab-exit{display:inline-flex}
     <a class="nav-btn" data-tab="notes" href="#notes"><i class="fa-solid fa-book-open" aria-hidden="true"></i> Notes &amp; Papers</a>
     <a class="nav-btn" data-tab="planner" href="#planner"><i class="fa-solid fa-list-check" aria-hidden="true"></i> Study Planner <span id="plannerCount" class="nav-count" hidden>0</span></a>
     <a class="nav-btn" data-tab="ai" href="#ai"><i class="fa-solid fa-robot" aria-hidden="true"></i> AI Study Assistant</a>
+    <a class="nav-btn" data-tab="study" href="#study"><i class="fa-solid fa-layer-group" aria-hidden="true"></i> Chapters</a>
     <a class="nav-btn" data-tab="quiz" href="#quiz"><i class="fa-solid fa-circle-question" aria-hidden="true"></i> Quiz Me</a>
     <a class="nav-btn" data-tab="saved" href="#saved"><i class="fa-solid fa-star" aria-hidden="true"></i> Saved <span id="savedCount" class="nav-count" hidden>0</span></a>
     <span class="nav-section-label">Explore</span>
@@ -2195,6 +2196,7 @@ body.ab-open .ab-exit{display:inline-flex}
         </div>
         <p class="dash-storage-status" id="dashStorageStatus" aria-live="polite"></p>
       </div>
+      <div id="studyHome" class="st-home"></div>
 
       <div class="cm-strip rv" aria-label="Quick facts">
         <div><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i><strong>Classes 8 to 10</strong><span>Kerala SCERT syllabus</span></div>
@@ -2370,11 +2372,14 @@ body.ab-open .ab-exit{display:inline-flex}
       <div id="papersBody"></div>
     </section>
 
+    <section id="tab-study" class="tab-content" aria-label="Subjects and chapters"><div id="studyBody"></div></section>
+
     <section id="tab-planner" class="tab-content" aria-label="Study planner">
       <div class="section-header">
         <h2 class="page-title">Study Planner</h2>
         <p id="plannerSyncNote" class="page-sub">A simple to-do list for your study tasks. Saved on this device only.</p>
       </div>
+      <div id="revisionPlan"></div>
       <!-- Focus / Pomodoro Study Timer -->
       <div class="focus-card" id="focusCard">
         <div class="focus-header">
@@ -2485,10 +2490,11 @@ body.ab-open .ab-exit{display:inline-flex}
           </div>
           <div style="flex:1 1 220px;">
             <label class="control-label" for="quizTopic">Topic or chapter</label>
-            <input id="quizTopic" type="text" maxlength="120" placeholder="e.g. Electricity, Quadratic equations" style="width:100%;min-height:42px;padding:.5rem .85rem;border:1px solid var(--border);border-radius:var(--r-md);background:var(--bg);color:var(--text-heading);font-size:16px;">
+            <input id="quizTopic" list="quizTopicList" type="text" maxlength="120" placeholder="e.g. Electricity, Quadratic equations" style="width:100%;min-height:42px;padding:.5rem .85rem;border:1px solid var(--border);border-radius:var(--r-md);background:var(--bg);color:var(--text-heading);font-size:16px;">
           </div>
           <button id="quizStart" class="btn btn-primary" type="submit"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Generate quiz</button>
         </div>
+        <datalist id="quizTopicList"></datalist>
         <p id="quizTopicErr" class="quiz-inline-err" role="alert" hidden></p>
       </form>
       <div id="quizOut" style="margin-top:1.4rem" aria-live="polite"></div>
@@ -2646,6 +2652,7 @@ body.ab-open .ab-exit{display:inline-flex}
             <button type="button" class="ai-tool" data-aiact="important"><i class="fa-solid fa-circle-question" aria-hidden="true"></i> Past questions</button>
             <button type="button" class="ai-tool" data-aiact="explain"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Explain a passage</button>
             <button type="button" class="ai-tool" data-aiact="saved"><i class="fa-regular fa-bookmark" aria-hidden="true"></i> Saved answers</button>
+            <button type="button" class="ai-tool" data-aihint aria-pressed="false"><i class="fa-solid fa-lightbulb" aria-hidden="true"></i> Hint first</button>
             <label class="ai-tools-lang">Voice language <select id="voiceLang" class="chat-voice-lang" aria-label="Voice recognition language" title="Choose the language to recognize"><option value="en-IN">English</option><option value="ml-IN">മലയാളം</option><option value="hi-IN">हिन्दी</option></select></label>
           </div>
           <div class="chat-input-area">
@@ -2664,6 +2671,7 @@ body.ab-open .ab-exit{display:inline-flex}
         <h2 class="page-title">Saved Resources</h2>
         <p id="savedSyncNote" class="page-sub">Tap the star on any resource to keep it here. Saved on this device only.</p>
       </div>
+      <p><button type="button" class="btn btn-outline btn-sm" data-st-export><i class="fa-solid fa-download"></i> Download my study data</button></p>
       <div class="chip-row" style="margin-bottom:.75rem;" id="savedFilters"></div>
       <div id="savedGrid" class="resource-grid"></div>
     </section>
@@ -2779,7 +2787,7 @@ body.ab-open .ab-exit{display:inline-flex}
       <a href="https://www.aplusblog.in/" target="_blank" rel="noopener noreferrer">A+ Blog</a>
       <a href="#about">About Us</a>
       <a href="#creators">Creators</a>
-      <span style="opacity:.6;font-size:.75rem">v25</span>
+      <span style="opacity:.6;font-size:.75rem">v30</span>
     </div>
   </div>
 </footer>
@@ -2893,7 +2901,8 @@ body.ab-open .ab-exit{display:inline-flex}
         <button class="btn btn-ghost btn-sm" type="button" id="pdfZoomOut" aria-label="Zoom out"><i class="fa-solid fa-magnifying-glass-minus" aria-hidden="true"></i></button>
         <span class="pdf-zoom-val" id="pdfZoomVal">Fit</span>
         <button class="btn btn-ghost btn-sm" type="button" id="pdfZoomIn" aria-label="Zoom in"><i class="fa-solid fa-magnifying-glass-plus" aria-hidden="true"></i></button>
-        <button class="btn btn-ghost btn-sm" type="button" id="pdfZoomFit" title="Fit width">Fit</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-st-night aria-pressed="false" aria-label="Night reading mode" title="Night reading mode"><i class="fa-solid fa-moon" aria-hidden="true"></i></button>
+        <button class="btn btn-ghost btn-sm" type="button" id="pdfZoomFit" title="Fit width">Width</button>
       </div>
     </div>
     <div class="pdf-body" id="pdfBody">

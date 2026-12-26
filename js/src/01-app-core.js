@@ -505,7 +505,7 @@ function updateDashTasks(){
 }
 
 var state={tab:'home',sourceMode:'pdfs',cls:'10',subj:'-',type:'all',ready:false,dashClass:(function(){var c=store.get('lfhs.class','10');return CLASSES.indexOf(c)!==-1?c:'10'})(),paperType:'all',paperSubject:'all',paperYear:'all',paperAnswers:'all',savedFilter:'all',taskFilter:'open'};
-var TABS=['home','notes','papers','planner','coding','careers','ai','saved','connect','creators','quiz','universe','about'];
+var TABS=['home','notes','papers','planner','coding','careers','ai','saved','connect','creators','quiz','universe','about','study'];
 var TITLES={home:'Dashboard',notes:'Study Resources',papers:'Question Bank',planner:'Study Planner',coding:'PictoBlox & ICT',careers:'Career & Colleges',ai:'AI Study Assistant',saved:'Saved Resources',connect:'School Socials',creators:'Creators',quiz:'Quiz Me',universe:'Antigravity Universe',about:'About Us'};
 function nhash(c,s,t){return '#notes/'+c+'/'+(s||'-')+'/'+(t||'all')}
 function syncSourceModeUI(){
@@ -893,6 +893,7 @@ function itemPaperType(r){
   return '';
 }
 
+var PAPER_PAGE=10,paperOpen={},paperAll={};
 function renderPapers(){
   syncSourceModeUI();
   var wantPdf=(state.sourceMode==='pdfs');
@@ -991,12 +992,19 @@ function renderPapers(){
   }
   var filteredIds={};items.forEach(function(r){filteredIds[r.id]=true});
   $('paperJump').innerHTML=GROUPS.map(function(g){return '<a class="chip" href="#papers/'+g.id+'"><i class="fa-solid '+g.icon+'"></i> '+g.title+'</a>'}).join('');
+  var filtering=state.paperType!=='all'||state.paperSubject!=='all'||state.paperYear!=='all'||state.paperAnswers!=='all';
+  var shown=0;
   var body=GROUPS.map(function(g){
-    var ids=g.ids.filter(function(id){return filteredIds[id]});
+    var ids=g.ids.filter(function(id){return filteredIds[id]&&BYID[id]});
     if(!ids.length)return '';
-    return '<section class="group" id="grp-'+g.id+'">'
-      +'<div class="group-head"><h3><i class="fa-solid '+g.icon+'"></i> '+g.title+'</h3><span class="pill">'+ids.length+'</span><p>'+g.sub+'</p></div>'
-      +'<div class="resource-grid">'+ids.map(function(id){return BYID[id]}).filter(Boolean).map(resourceCard).join('')+'</div></section>';
+    var first=shown++===0;
+    var open=paperOpen[g.id]!==undefined?paperOpen[g.id]:(filtering||first);
+    var limit=paperAll[g.id]?ids.length:PAPER_PAGE;
+    return '<section class="group paper-group" id="grp-'+g.id+'">'
+      +'<div class="group-head"><h3><button type="button" class="grp-toggle" data-grp-toggle="'+g.id+'" aria-expanded="'+(open?'true':'false')+'"><i class="fa-solid '+g.icon+'"></i> <span>'+g.title+'</span><span class="pill">'+ids.length+'</span><i class="fa-solid fa-chevron-down grp-caret" aria-hidden="true"></i></button></h3><p>'+g.sub+'</p></div>'
+      +(open?'<div class="resource-grid">'+ids.slice(0,limit).map(function(id){return BYID[id]}).map(resourceCard).join('')+'</div>'
+        +(ids.length>limit?'<button type="button" class="btn btn-outline grp-more" data-grp-more="'+g.id+'">Show '+(ids.length-limit)+' more</button>':''):'')
+      +'</section>';
   }).join('');
   var resetBtn='<p style="margin-top:.7rem;"><button class="btn btn-outline" type="button" data-paper-reset>Reset filters</button></p>';
   $('papersBody').innerHTML=body||'<div class="empty"><i class="fa-solid fa-filter-circle-xmark"></i><p>No papers match those filters.</p>'+resetBtn+'</div>';
@@ -1162,10 +1170,14 @@ var SECTIONS=[
 ];
 var SEARCH_SUGGESTIONS=['Physics','Class 10 Maths','2026 model exam','PictoBlox','Career','Textbook','Answer key'];
 var COMMON_ALIASES={'math':'mathematics','maths':'mathematics','phy':'physics','chem':'chemistry','bio':'biology','sst':'social science','ss':'social science','sci':'science','x':'10','ix':'9','viii':'8','sslc':'10','10th':'10','9th':'9','8th':'8'};
+var ML_ALIASES={'ഭൗതികശാസ്ത്രം':'physics','രസതന്ത്രം':'chemistry','ജീവശാസ്ത്രം':'biology','ഗണിതം':'mathematics','ഗണിതശാസ്ത്രം':'mathematics','സാമൂഹ്യശാസ്ത്രം':'social science','ഇംഗ്ലീഷ്':'english','ഹിന്ദി':'hindi','മലയാളം':'malayalam'};
+Object.assign(COMMON_ALIASES,{'pyq':'previous','pyqs':'previous','qp':'question'},ML_ALIASES);
 function normalizeToken(t){t=String(t||'').toLowerCase();return has(COMMON_ALIASES,t)?COMMON_ALIASES[t]:t}
+/* "electricity" should find "Electric Energy": try the word, then the word without a common ending */
+function stemToken(t){var m=/^([a-z]{5,}?)(?:ity|ism|ation|ations|ing|ical|es|s)$/.exec(t);return m?m[1]:t}
 function tokenHit(hay,t){
   if(/^\d{1,2}$/.test(t))return new RegExp('(^|[^0-9])'+t+'([^0-9]|$)').test(hay);
-  return hay.indexOf(t)!==-1;
+  return hay.indexOf(t)!==-1||hay.indexOf(stemToken(t))!==-1;
 }
 function searchItems(){
   var res=ALL.map(function(r){
@@ -1194,6 +1206,7 @@ function runSearch(q){
         if(title===t)score+=30;
         else if(title.indexOf(t+' ')===0)score+=16;
         else if(title.indexOf(t)!==-1)score+=8;
+        else if(title.indexOf(stemToken(t))!==-1)score+=12;
         else if(tokenHit(it.hay,t))score+=3;
       });
       if(it.isPdf)score+=4;
@@ -1283,7 +1296,7 @@ function route(){
   clearSearch();
   document.querySelectorAll('.tab-content').forEach(function(s){s.classList.toggle('active',s.id==='tab-'+tab)});
   if(typeof onAiTabShown==='function')onAiTabShown(tab==='ai');
-  var navTab=tab==='papers'?'notes':tab;
+  var navTab=tab==='papers'||tab==='study'?'notes':tab;
   document.querySelectorAll('[data-tab]').forEach(function(a){if(a.dataset.tab===navTab)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   var papersOn=tab==='papers'||(tab==='notes'&&state.type==='papers');
   document.querySelectorAll('[data-seg]').forEach(function(a){
@@ -1295,7 +1308,7 @@ function route(){
   $('moreBtn').classList.toggle('on-tab',['home','notes','papers','planner','ai'].indexOf(tab)===-1);
   if(tab==='home')renderDashboard();
   else if(tab==='notes')renderNotes();
-  else if(tab==='papers'){renderPapers();if(parts[1]&&$('grp-'+parts[1])){$('grp-'+parts[1]).scrollIntoView();return}}
+  else if(tab==='papers'){if(parts[1])paperOpen[parts[1]]=true;renderPapers();if(parts[1]&&$('grp-'+parts[1])){$('grp-'+parts[1]).scrollIntoView();return}}
   else if(tab==='planner')renderPlanner();
   else if(tab==='saved')renderSaved();
   else if(tab==='quiz'){initQuiz();if(QZ.pendingTopic)launchPendingTopic();if(FC.pendingReview)launchDueReview()}
@@ -1493,6 +1506,8 @@ document.addEventListener('click',function(e){
   var ps=e.target.closest('[data-paper-subject]');if(ps){state.paperSubject=ps.dataset.paperSubject;renderPapers();return}
   var py=e.target.closest('[data-paper-year]');if(py){state.paperYear=py.dataset.paperYear;renderPapers();return}
   var pa=e.target.closest('[data-paper-answers]');if(pa){state.paperAnswers=pa.dataset.paperAnswers;renderPapers();return}
+  var grp=e.target.closest('[data-grp-toggle]');if(grp){var gid=grp.getAttribute('data-grp-toggle');paperOpen[gid]=grp.getAttribute('aria-expanded')!=='true';renderPapers();var nb=document.querySelector('[data-grp-toggle="'+gid+'"]');if(nb)nb.focus({preventScroll:true});return}
+  var more=e.target.closest('[data-grp-more]');if(more){paperAll[more.getAttribute('data-grp-more')]=true;renderPapers();return}
   if(e.target.closest('[data-paper-reset]')){state.paperType='all';state.paperSubject='all';state.paperYear='all';state.paperAnswers='all';renderPapers();toast('Filters reset');return}
   var sf=e.target.closest('[data-saved-filter]');if(sf){state.savedFilter=sf.dataset.savedFilter;renderSaved();return}
   var tt=e.target.closest('[data-task-toggle]');if(tt){toggleTaskDone(tt.dataset.taskToggle);renderPlanner();updateDashTasks();return}
