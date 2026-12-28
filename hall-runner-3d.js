@@ -427,11 +427,27 @@
     scene.environment = new T.PMREMGenerator(R).fromScene(sky).texture; scene.environmentIntensity = 0.45;
     build(); setupHide(); resize();
   }
+  // 3D plays full screen in landscape; 2D goes back to how it was.
+  let fsOurs = false;
+  function immersive(want) {
+    const d = document, root = d.documentElement;
+    const tell = locked => { if (parent !== window) parent.postMessage({ lfhs: 'immersive', on: want, locked }, '*'); };
+    if (!want) {
+      try { screen.orientation.unlock(); } catch (_) {}
+      if (fsOurs && d.fullscreenElement) d.exitFullscreen().catch(() => {});
+      fsOurs = false; return tell(false);
+    }
+    const lock = () => { try { screen.orientation.lock('landscape').then(() => tell(true), () => tell(false)); } catch (_) { tell(false); } };
+    if (d.fullscreenElement || !root.requestFullscreen) return lock();
+    // a restored 3D view has no tap yet, so the browser refuses: try again on the first one
+    root.requestFullscreen({ navigationUI: 'hide' }).then(() => { fsOurs = true; lock(); }, () => { addEventListener('pointerup', () => { if (on) immersive(true); }, { once: true, capture: true }); lock(); });
+  }
   async function toggle(want = !on) {
     const g = window.game;
+    immersive(want);
     if (want && !R) {
       btn.textContent = 'Loading…';
-      try { await init(); } catch (err) { console.warn(err); R = null; btn.textContent = '3D view'; g.showToast('3D could not load on this device or connection.'); return; }
+      try { await init(); } catch (err) { console.warn(err); R = null; btn.textContent = '3D view'; g.showToast('3D could not load on this device or connection.'); immersive(false); return; }
     }
     on = want; document.body.classList.toggle('mode3d', on); btn.textContent = on ? '2D view' : '3D view'; save('lfhs_view', on ? 3 : 2);
     if (on) { yaw = g.player.angle || yaw; pitch = 0; dive = 0; } else if (document.pointerLockElement) document.exitPointerLock();
