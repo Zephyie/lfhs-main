@@ -742,6 +742,14 @@
   #dialogue-panel { padding: 14px 15px 12px; bottom: max(16px, env(safe-area-inset-bottom, 12px)); }
   #dlg-text { font-size: 14px; min-height: 44px; }
 }
+  body.touch-on .skill-orb { display: none; }
+  #btn-main-menu[hidden] { display: none; }
+  @media (max-height: 520px) {
+    #settings-shell .settings-sidebar { overflow-y: auto; padding-top: 8px; padding-bottom: 8px; gap: 4px; }
+    #settings-shell .nav-tab { padding-top: 4px; padding-bottom: 4px; }
+    #settings-shell .sidebar-footer { gap: 4px; padding-top: 4px; }
+    #settings-shell .sidebar-footer button { padding-top: 5px; padding-bottom: 5px; flex-shrink: 0; }
+  }
 </style>
 </head>
 <body>
@@ -1022,6 +1030,7 @@
       <div class="sidebar-footer">
         <button class="primary-btn" id="btn-resume">Resume</button>
         <button class="pill-btn" id="btn-reset">Reset World</button>
+        <button class="pill-btn" id="btn-main-menu">Return to main menu</button>
       </div>
     </aside>
 
@@ -6671,6 +6680,7 @@ import { VRMAnimationLoaderPlugin, createVRMAnimationClip, VRMLookAtQuaternionPr
     let touchEnabled = isTouchDevice;
     function syncTouchControls() {
       touchControlsEl.classList.toggle('active', touchEnabled && mode === 'playing' && !photoMode);
+      document.body.classList.toggle('touch-on', touchEnabled); // touch already has its own E and Q buttons
     }
     syncTouchControls();
     document.getElementById('tog-touch').classList.toggle('on', touchEnabled);
@@ -7895,6 +7905,7 @@ import { VRMAnimationLoaderPlugin, createVRMAnimationClip, VRMLookAtQuaternionPr
 
     function startGame() {
       if (mode !== 'title') return;
+      window.lfhsImmersive?.(true);
       audio.init(); audio.playPortalSwell();
       introStartPos.copy(camera.position); introStartLook.set(0, 17, -6);
       spawnBurstParticles(player.x, player.y + 3, player.z, 0xecd08c, 34, 9);
@@ -7905,9 +7916,22 @@ import { VRMAnimationLoaderPlugin, createVRMAnimationClip, VRMLookAtQuaternionPr
     function toggleSettings() {
       gamePaused = !gamePaused;
       settingsModal.classList.toggle('hidden', !gamePaused);
+      document.getElementById('btn-main-menu').hidden = mode === 'title';
       if (gamePaused && document.pointerLockElement) document.exitPointerLock();
       if (gamePaused) { keys.clear(); mouseDragging = false; audio.setGliderWind(0); }
     }
+
+    function returnToMenu() {
+      if (mode === 'title') return;
+      saveGameState(true);
+      if (gamePaused) toggleSettings();
+      if (document.pointerLockElement) document.exitPointerLock();
+      keys.clear(); mouseDragging = false; audio.setGliderWind(0);
+      mode = 'title'; hudEl.classList.remove('visible'); syncTouchControls();
+      [titleOverlay, introDock, introVignette].forEach(el => el.classList.remove('hidden'));
+      window.lfhsImmersive?.(false);
+    }
+    document.getElementById('btn-main-menu').addEventListener('click', returnToMenu);
 
     function toggleMute() {
       audio.init(); audio.setMuted(!audio.muted);
@@ -9209,17 +9233,21 @@ import { VRMAnimationLoaderPlugin, createVRMAnimationClip, VRMLookAtQuaternionPr
 })();
 </script>
 <script>
-/* LFHS: start full screen in landscape; inside the hub, offer a way back from the title screen. */
+/* LFHS: full screen + landscape only while in the world; inside the hub, a way back from the title screen. */
 (function () {
-  var start = document.getElementById('btn-start-game'), hub = window.parent !== window;
-  if (!start) return;
-  start.addEventListener('click', function () {
+  var hub = window.parent !== window;
+  window.lfhsImmersive = function (on) {
     var root = document.documentElement;
-    function lock() { try { screen.orientation.lock('landscape').catch(function () {}); } catch (e) {} }
-    try { if (hub && parent.document.fullscreenElement) return; } catch (e) {}
+    function tell(locked) { if (hub) parent.postMessage({ lfhs: 'immersive', on: on, locked: locked }, '*'); }
+    if (!on) {
+      try { screen.orientation.unlock(); } catch (e) {}
+      try { if (document.fullscreenElement) document.exitFullscreen().catch(function () {}); } catch (e) {}
+      return tell(false);
+    }
+    function lock() { try { screen.orientation.lock('landscape').then(function () { tell(true); }, function () { tell(false); }); } catch (e) { tell(false); } }
     if (document.fullscreenElement || !root.requestFullscreen) return lock();
     root.requestFullscreen({ navigationUI: 'hide' }).then(lock, lock);
-  });
+  };
   if (hub) {
     var back = document.createElement('button');
     back.type = 'button'; back.textContent = 'Back to LFHS';
