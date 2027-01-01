@@ -151,14 +151,16 @@
     b.style.pointerEvents = 'none'; document.body.appendChild(b); pop = b;
     var sword = b.firstChild, cx = b.offsetLeft + 38, cy = b.offsetTop + 38;
     function arm() { b.style.pointerEvents = ''; b.style.transition = ''; b.classList.add('hit'); popT = setTimeout(function () { hidePop(false); }, CFG.popMs); }
-    if (!b.animate || matchMedia('(prefers-reduced-motion:reduce)').matches) { b.classList.add('on', 'done'); b.insertAdjacentHTML('beforeend', DAGGER); arm(); return; }
+    if (!b.animate) { b.classList.add('on', 'done'); b.insertAdjacentHTML('beforeend', DAGGER); arm(); return; }
     // Only transform and opacity are animated, so the phone's GPU does the work.
     var pads = probe(), st = fx = { els: [], raf: 0 }, left = Math.max(22, parseFloat(pads.l) || 0) + 38, right = innerWidth - Math.max(22, parseFloat(pads.r) || 0) - 38;
     var slides = [['gun', left], ['book', right]].map(function (o) {
       var n = document.createElement('div'); n.className = 'lfhs-egg-pop lfhs-ae-mover'; n.innerHTML = ICONS[o[0]];
       n.style.cssText = 'left:' + (o[1] - 38) + 'px;top:' + (cy - 38) + 'px;right:auto;bottom:auto;opacity:1;transform:none;transition:none;animation:none;pointer-events:none';
       document.body.appendChild(n); st.els.push(n);
-      return n.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(' + (cx - o[1]) + 'px)' }], { duration: 800, delay: 150, easing: 'cubic-bezier(.45,0,.25,1)', fill: 'both' });
+      n.animate([{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'scale(1.08)', offset: .75 }, { opacity: 1, transform: 'scale(1)' }], { duration: 380, easing: 'ease-out' });
+      return n.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(' + (cx - o[1]) + 'px)' }],
+        { duration: Math.min(1200, 750 + Math.abs(cx - o[1]) / 2), delay: 1050, easing: 'cubic-bezier(.45,0,.25,1)', fill: 'forwards' });
     });
     slides[1].onfinish = function () {
       if (fx !== st) return;
@@ -180,12 +182,13 @@
       document.body.appendChild(cv); st.els.push(cv);
       var halo = document.createElement('canvas'), hg = halo.getContext('2d'), gr = hg.createRadialGradient(32, 32, 0, 32, 32, 32);   // drawn once, reused
       halo.width = halo.height = 64; gr.addColorStop(0, 'rgba(224,242,254,1)'); gr.addColorStop(.35, 'rgba(96,165,250,.5)'); gr.addColorStop(1, 'rgba(59,130,246,0)'); hg.fillStyle = gr; hg.fillRect(0, 0, 64, 64);
+      var bloom = document.createElement('canvas'), bg = bloom.getContext('2d'), queue = [];
       var mid = W / 2, top = cy - 99, bolts = [], bits = [], hit = 0, last = 0, slow = 16, owed = 0, struck = 0, icon = null;
-      var COLORS = ['#e0f2fe', '#7dd3fc', '#fbbf24', '#a78bfa'];
+      var COLORS = ['#ffffff', '#e5e7eb', '#cbd5e1', '#9ca3af', '#f1f5f9', '#b8c2cc'];   // silver, white, greys
       fall.onfinish = function () { if (fx === st) hit = -1; };
       function jag(x1, y1, x2, y2, rough) {
         var p = [[x1, y1], [x2, y2]];
-        for (var d = rough; d > 2.5; d *= .52) for (var i = p.length - 1; i > 0; i--) {
+        for (var d = rough; d > 4; d *= .54) for (var i = p.length - 1; i > 0; i--) {
           var u = p[i - 1], v = p[i], len = Math.hypot(v[0] - u[0], v[1] - u[1]) || 1, o = (Math.random() - .5) * d;
           p.splice(i, 0, [(u[0] + v[0]) / 2 - (v[1] - u[1]) / len * o, (u[1] + v[1]) / 2 + (v[0] - u[0]) / len * o]);
         }
@@ -196,16 +199,34 @@
         bolts.push({ p: p, w: w, born: now, life: life });
         for (var i = 1; i <= (low ? forks >> 1 : forks); i++) { var q = p[p.length * i / (forks + 1) | 0]; bolt(q[0], q[1], q[0] + (Math.random() - .5) * 110, q[1] + 30 + Math.random() * 60, w * .45, now + 40, life * .7, 0); }
       }
-      function stroke(p, n, w, a) {
-        g.beginPath(); for (var i = 0; i < n; i++) g[i ? 'lineTo' : 'moveTo'](p[i][0], p[i][1]);
-        if (!low) { g.globalAlpha = a * .16; g.strokeStyle = '#2563eb'; g.lineWidth = w * 7; g.stroke(); }
-        g.globalAlpha = a * .6; g.strokeStyle = '#60a5fa'; g.lineWidth = w * 2.8; g.stroke();
-        g.globalAlpha = a; g.strokeStyle = '#f8fafc'; g.lineWidth = w; g.stroke();
+      function stroke(p, n, w, a) { queue.push({ p: p, n: n, w: w, a: Math.max(0, Math.min(1, a)) }); }
+      function trace(c, q) {                               // n may be fractional: the tip glides between points
+        var p = q.p, n = Math.min(q.n, p.length), whole = Math.floor(n);
+        c.beginPath(); c.moveTo(p[0][0], p[0][1]);
+        for (var i = 1; i < whole; i++) c.lineTo(p[i][0], p[i][1]);
+        if (whole < p.length && n > whole) { var u = p[whole - 1], v = p[whole], f = n - whole; c.lineTo(u[0] + (v[0] - u[0]) * f, u[1] + (v[1] - u[1]) * f); }
+        c.stroke();
+      }
+      function flush() {
+        if (!queue.length) return;
+        var sc = low ? .18 : .25, bw = Math.ceil(W * sc), bh = Math.ceil(H * sc);
+        if (bloom.width !== bw || bloom.height !== bh) { bloom.width = bw; bloom.height = bh; }
+        bg.setTransform(1, 0, 0, 1, 0, 0); bg.clearRect(0, 0, bw, bh); bg.setTransform(sc, 0, 0, sc, 0, 0); bg.lineJoin = bg.lineCap = 'round'; bg.globalCompositeOperation = 'lighter';
+        queue.forEach(function (q) {
+          bg.globalAlpha = q.a * .35; bg.strokeStyle = '#1d4ed8'; bg.lineWidth = q.w * 11; trace(bg, q);
+          bg.globalAlpha = q.a * .75; bg.strokeStyle = '#3b82f6'; bg.lineWidth = q.w * 5; trace(bg, q);
+        });
+        g.globalAlpha = 1; g.imageSmoothingEnabled = true; g.drawImage(bloom, 0, 0, bw, bh, 0, 0, bw / sc, bh / sc);
+        queue.forEach(function (q) {
+          g.globalAlpha = q.a * .8; g.strokeStyle = '#93c5fd'; g.lineWidth = q.w * 2.2; trace(g, q);
+          g.globalAlpha = q.a; g.strokeStyle = '#ffffff'; g.lineWidth = q.w * .9; trace(g, q);
+        });
+        queue.length = 0;
       }
       function light(x, y, r, a) { g.globalAlpha = a; g.drawImage(halo, x - r, y - r, r * 2, r * 2); }
-      function arc(now, r, turn, a) {                     // a ripple of current circling the bubble, moving continuously
-        var p = [], n = low ? 14 : 22;
-        for (var i = 0; i <= n; i++) { var k = turn + i / n * 2.1, q = r + Math.sin(i * 2.3 + now / 45) * 4 + Math.sin(i * 5.1 - now / 70) * 2.5; p.push([mid + Math.cos(k) * q, cy + Math.sin(k) * q]); }
+      function arc(now, r, turn, a) {                     // current circling the bubble, moving continuously
+        var p = [], n = low ? 22 : 34;
+        for (var i = 0; i <= n; i++) { var k = turn + i / n * 2.2, q = r + (Math.sin(i * .9 + now / 70) * 3.5 + Math.sin(i * 2.1 - now / 110) * 2) * Math.sin(Math.PI * i / n); p.push([mid + Math.cos(k) * q, cy + Math.sin(k) * q]); }
         stroke(p, p.length, 1.1, a);
       }
       function frame(now) {
@@ -215,15 +236,15 @@
         slow += (step - slow) * .1; if (slow > 28) low = true;
         g.clearRect(0, 0, W, H);
         if (hit < 0) {                                     // impact
-          hit = now; bolt(mid, 0, mid, cy - 90, 3.2, now, 420, 3); bolt(mid - 80, 0, mid - 6, cy - 38, 1.8, now + 60, 320, 1); bolt(mid + 80, 0, mid + 6, cy - 38, 1.8, now + 110, 320, 1);
-          for (var i = 0, n = low ? 5 : 8; i < n; i++) { var a = i / n * 6.283 + .3; bolt(mid + Math.cos(a) * 36, cy + Math.sin(a) * 36, mid + Math.cos(a) * (80 + Math.random() * 40), cy + Math.sin(a) * (80 + Math.random() * 30), 1.5, now, 480, 0); }
+          hit = now; bolt(mid, 0, mid, cy - 90, 3.2, now, 620, 3); bolt(mid - 80, 0, mid - 6, cy - 38, 1.8, now + 60, 520, 1); bolt(mid + 80, 0, mid + 6, cy - 38, 1.8, now + 110, 520, 1);
+          for (var i = 0, n = low ? 5 : 8; i < n; i++) { var a = i / n * 6.283 + .3; bolt(mid + Math.cos(a) * 36, cy + Math.sin(a) * 36, mid + Math.cos(a) * (80 + Math.random() * 40), cy + Math.sin(a) * (80 + Math.random() * 30), 1.5, now, 600, 0); }
           try { navigator.vibrate && navigator.vibrate(40); } catch (e) {}
         }
         var t = hit ? now - hit : -1;
         g.globalCompositeOperation = 'lighter';
         if (!hit) {                                        // falling: two strikes chase the pommel
           var ft = Number(fall.currentTime) - 180, y = top - (cy + 130) * (1 - Math.pow(Math.min(1, Math.max(0, ft) / 520), 1.7));
-          if (ft > 60 + struck * 170 && struck < 2) { struck++; bolt(mid + (struck === 1 ? -55 : 55), 0, mid, Math.max(20, y + 60), 2, now, 260, 1); }
+          if (ft > 60 + struck * 170 && struck < 2) { struck++; bolt(mid + (struck === 1 ? -55 : 55), 0, mid, Math.max(20, y + 60), 2, now, 380, 1); }
           if (ft > 0) light(mid, y + 16, 34, .7);
         } else {
           if (t < 400) { var f = 1 - t / 400; light(mid, cy, 40 + 80 * (1 - f * f), f); g.globalAlpha = f; g.strokeStyle = '#bfdbfe'; g.lineWidth = 4 * f + .5; g.beginPath(); g.arc(mid, cy, 38 + 80 * (1 - f * f * f), 0, 6.283); g.stroke(); }
@@ -232,15 +253,18 @@
         bolts = bolts.filter(function (p) { return now - p.born < p.life; });
         bolts.forEach(function (p) {
           var age = now - p.born; if (age < 0) return;
-          var u = age / p.life, n = Math.max(2, Math.ceil(p.p.length * Math.min(1, age / 80)));   // races down, flickers once, fades
-          stroke(p.p, n, p.w * (1 - u * .4), (1 - u * u) * (age > 110 && age < 160 ? .35 : 1));
+          var lead = 110, grow = Math.min(1, age / lead);   // dim leader feels its way down, bright return stroke, one soft restrike, afterglow
+          var a = age < lead ? .35 + .3 * grow : Math.exp(-(age - lead) / 190) + .55 * Math.exp(-Math.pow((age - lead - 150) / 35, 2));
+          a *= Math.min(1, (p.life - age) / 90);
+          stroke(p.p, Math.max(1.01, p.p.length * grow), p.w * (age < lead ? .6 : 1.15 - .5 * age / p.life), a);
         });
+        flush();
         g.globalCompositeOperation = 'source-over';
         if (t >= 500 && t < 2100) {                        // dissolve from hilt to tip
           var k = (t - 500) / 1600, front = k * 181, half = front > 35 && front < 58 ? 27 : 8;
           sword.style.clipPath = 'inset(' + k * 100 + '% -20px -20px -20px)';
           light(mid, top + front, half + 14, .8);
-          for (owed += dt * (low ? 140 : 300); owed >= 1; owed--) bits.push({ x: mid + (Math.random() - .5) * half * 2, y: top + front + Math.random() * 5, vx: (Math.random() - .5) * 90, vy: -10 - Math.random() * 55, born: now, life: 800 + Math.random() * 500, s: 1.5 + Math.random() * 2.5, c: Math.random() * 4 | 0 });
+          for (owed += dt * (low ? 320 : 850); owed >= 1; owed--) bits.push({ x: mid + (Math.random() - .5) * half * 2, y: top + front + Math.random() * 5, vx: (Math.random() - .5) * 140, vy: 5 - Math.random() * 85, born: now, life: 900 + Math.random() * 700, s: 1 + Math.random() * 2.4, c: Math.random() * 6 | 0, glint: Math.random() < (low ? .02 : .04) });
         }
         if (t >= 2100) sword.style.opacity = 0;
         if (t >= 1900 && !icon) {                          // the kris forms from the dust
@@ -251,10 +275,11 @@
         bits.forEach(function (p) {                        // drift, then get drawn into the bubble
           var age = (now - p.born) / p.life, pull = Math.max(0, age - .25) * 14, drag = Math.pow(.95, dt * 30);
           p.vx = (p.vx + (mid - p.x) * pull * dt) * drag; p.vy = (p.vy + (cy - p.y) * pull * dt) * drag; p.x += p.vx * dt; p.y += p.vy * dt;
-          g.globalAlpha = 1 - age * age; g.fillStyle = COLORS[p.c]; g.fillRect(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s);
+          g.globalAlpha = (1 - age * age) * (.75 + .25 * Math.sin(now / 60 + p.born + p.s * 9)); g.fillStyle = COLORS[p.c]; g.fillRect(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s);
+          if (p.glint) { g.fillRect(p.x - p.s * 2.2, p.y - .4, p.s * 4.4, .8); g.fillRect(p.x - .4, p.y - p.s * 2.2, .8, p.s * 4.4); }
         });
         g.globalAlpha = 1;
-        if (t > 2700) finish();
+        if (t > 2700 && !bits.length) finish();
       }
       st.raf = requestAnimationFrame(frame);
     }
