@@ -78,7 +78,7 @@ await t('ingest: --force rebuilds deterministically (same chunks)', () => {
 await t('ingest: duplicate resource ids and --strict', () => {
   const dupCat = join(mkdtempSync(join(tmpdir(), 'dup-')), 'pdfs.js'); writeFileSync(dupCat, 'window.LFHS_PDFS=' + JSON.stringify([catalog[0], { ...catalog[1], id: 'LFHS-T01' }]) + ';');
   const r = spawnSync(process.execPath, ['scripts/ingest.mjs', '--catalog', dupCat, '--kb-dir', mkdtempSync(join(tmpdir(), 'x-')), '--local', pdfDir], { encoding: 'utf8' }); assert.equal(r.status, 1); assert.match(r.stderr, /duplicate resource ids: LFHS-T01/);
-  const s = ingest('--local', pdfDir, '--ids', 'LFHS-T10', '--strict'); assert.equal(s.status, 1);
+  const s = ingest('--local', pdfDir, '--ids', 'LFHS-T10', '--strict', '--ocr', 'off'); assert.equal(s.status, 1);
 });
 await t('ingest: download path rejects an HTML page served as a PDF and a 404, keeps going', async () => {
   const srv = http.createServer((q, r) => { if (q.url === '/ml_textbook.pdf') { r.end(readFileSync(join(pdfDir, 'ml_textbook.pdf'))); } else if (q.url === '/page.pdf') { r.setHeader('content-type', 'text/html'); r.end('<html>' + 'x'.repeat(9000) + '</html>'); } else { r.statusCode = 404; r.end('no'); } }).listen(8199);

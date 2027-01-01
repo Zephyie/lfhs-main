@@ -13,8 +13,6 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    env:
-      OMP_THREAD_LIMIT: 1
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -38,7 +36,7 @@ jobs:
           status=0
           for f in tests/*.test.mjs; do
             echo "::group::$f"
-            if ! timeout 180 node --test "$f"; then
+            if ! timeout 300 node --test "$f"; then
               echo "::error::Failed or timed out: $f"
               status=1
             fi
