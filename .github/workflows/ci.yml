@@ -34,4 +34,14 @@ jobs:
       - name: Verify project integrity
         run: node scripts/verify.mjs
       - name: Tests
-        run: node --test --test-reporter=spec --test-timeout=180000 tests/*.test.mjs
+        run: |
+          status=0
+          for f in tests/*.test.mjs; do
+            echo "::group::$f"
+            if ! timeout 180 node --test "$f"; then
+              echo "::error::Failed or timed out: $f"
+              status=1
+            fi
+            echo "::endgroup::"
+          done
+          exit $status
