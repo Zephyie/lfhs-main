@@ -42,9 +42,10 @@
       '.lfhs-egg-pop.lfhs-ae-pop{right:auto;left:calc(50% - 38px)}' +
       '.lfhs-ae-blade{position:absolute;left:8.6px;top:-62px;width:57px;height:181px;pointer-events:none;opacity:0;will-change:transform}' +
       '.lfhs-egg-pop .lfhs-ae-blade svg{width:100%;height:100%;animation:none;filter:none}' +
-      '.lfhs-egg-pop.lfhs-ae-pop,.lfhs-egg-pop.lfhs-ae-mover{-webkit-backdrop-filter:none;backdrop-filter:none}' +
+      '.lfhs-egg-pop.lfhs-ae-pop:not(.done),.lfhs-egg-pop.lfhs-ae-mover{-webkit-backdrop-filter:none;backdrop-filter:none}' +
       '.lfhs-ae-pop::before,.lfhs-ae-pop::after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;z-index:1}' +
       '.lfhs-ae-pop::after{background:radial-gradient(circle at 30% 24%,rgba(255,255,255,.5),transparent 30%),radial-gradient(circle,rgba(56,189,248,.04) 40%,rgba(99,102,241,.5));box-shadow:inset 0 0 12px rgba(186,230,253,.65)}' +
+      '.lfhs-ae-pop.done::before,.lfhs-ae-pop.done::after{display:none}.lfhs-ae-pop.done .lfhs-ae-blade{display:none}' +
       '.lfhs-ae-pop.hit::before{background:radial-gradient(13px 4px at 50% 3%,#fff,transparent),radial-gradient(13px 4px at 50% 97%,#fff,transparent)}' +
       '.lfhs-egg-pop.on{opacity:1;transform:none;animation:lfhsegg-pulse 2.2s .7s infinite}' +
       '.lfhs-egg-pop.on:active{transform:scale(.92)}' +
@@ -135,6 +136,12 @@
     cancelAnimationFrame(f.raf); f.els.forEach(function (n) { n.remove(); });
   }
   // The final bubble is an ordinary pop (same size, height, timeout, Esc); only the short intro is drawn around it.
+  // wavy kris, drawn in the same flat outlined style as the book and gun
+  var DAGGER = '<svg viewBox="0 0 64 64" aria-hidden="true"><g transform="translate(32 32) rotate(42) scale(1.4 1.08) translate(-33 -32)" stroke="#0f172a" stroke-width="2.4" stroke-linejoin="round">' +
+    '<path d="M32 1C39 7 31 11 36 17S34 26 38 31S37 37 40 40H23C27 37 29 34 27 29S31 22 27 17S33 8 32 1Z" fill="#e2e8f0"/>' +
+    '<path d="M32 7C35 11 29 15 32 20S31 28 33 32S32 36 32 38" fill="none" stroke="#64748b" stroke-width="1.8" stroke-linecap="round"/>' +
+    '<path d="M19 39C26 42 36 39 47 36L43 45L23 47Z" fill="#fbbf24"/>' +
+    '<path d="M28 46H37C36 53 40 55 46 55C45 63 33 65 29 57C28 54 28 50 28 46Z" fill="#b45309"/></g></svg>';
   function aether() {
     if (ov || fx) return; css(); hidePop(true);
     var b = document.createElement('button');
@@ -144,7 +151,7 @@
     b.style.pointerEvents = 'none'; document.body.appendChild(b); pop = b;
     var sword = b.firstChild, cx = b.offsetLeft + 38, cy = b.offsetTop + 38;
     function arm() { b.style.pointerEvents = ''; b.style.transition = ''; b.classList.add('hit'); popT = setTimeout(function () { hidePop(false); }, CFG.popMs); }
-    if (!b.animate || matchMedia('(prefers-reduced-motion:reduce)').matches) { sword.style.opacity = 1; b.classList.add('on'); arm(); return; }
+    if (!b.animate || matchMedia('(prefers-reduced-motion:reduce)').matches) { b.classList.add('on', 'done'); b.insertAdjacentHTML('beforeend', DAGGER); arm(); return; }
     // Only transform and opacity are animated, so the phone's GPU does the work.
     var pads = probe(), st = fx = { els: [], raf: 0 }, left = Math.max(22, parseFloat(pads.l) || 0) + 38, right = innerWidth - Math.max(22, parseFloat(pads.r) || 0) - 38;
     var slides = [['gun', left], ['book', right]].map(function (o) {
@@ -160,8 +167,98 @@
       sword.style.opacity = 1;
       var fall = sword.animate([{ transform: 'translateY(' + -(cy + 130) + 'px)' }, { transform: 'translateY(0)', offset: .84 }, { transform: 'translateY(-5px)', offset: .92 }, { transform: 'translateY(0)' }],
         { duration: 620, delay: 180, easing: 'cubic-bezier(.5,0,.75,.75)', fill: 'backwards' });
-      fall.onfinish = function () { if (fx !== st) return; killFx(); arm(); };
+      storm(fall);
     };
+    // Lightning and dust on one narrow canvas. Bolt shapes are built once and only fade, so they look smooth.
+    // No canvas blur or per-frame gradients; weaker or struggling phones get a lighter tier.
+    function storm(fall) {
+      var cv = document.createElement('canvas'), g = cv.getContext('2d'), W = 260, H = cy + 110;
+      if (!g) { fall.onfinish = finish; return; }
+      var low = (navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4, dpr = low ? 1 : Math.min(1.5, devicePixelRatio || 1);
+      cv.width = W * dpr; cv.height = H * dpr; g.scale(dpr, dpr); g.lineJoin = g.lineCap = 'round';
+      cv.style.cssText = 'position:fixed;top:0;left:' + (cx - W / 2) + 'px;width:' + W + 'px;height:' + H + 'px;pointer-events:none;z-index:2147482999';
+      document.body.appendChild(cv); st.els.push(cv);
+      var halo = document.createElement('canvas'), hg = halo.getContext('2d'), gr = hg.createRadialGradient(32, 32, 0, 32, 32, 32);   // drawn once, reused
+      halo.width = halo.height = 64; gr.addColorStop(0, 'rgba(224,242,254,1)'); gr.addColorStop(.35, 'rgba(96,165,250,.5)'); gr.addColorStop(1, 'rgba(59,130,246,0)'); hg.fillStyle = gr; hg.fillRect(0, 0, 64, 64);
+      var mid = W / 2, top = cy - 99, bolts = [], bits = [], hit = 0, last = 0, slow = 16, owed = 0, struck = 0, icon = null;
+      var COLORS = ['#e0f2fe', '#7dd3fc', '#fbbf24', '#a78bfa'];
+      fall.onfinish = function () { if (fx === st) hit = -1; };
+      function jag(x1, y1, x2, y2, rough) {
+        var p = [[x1, y1], [x2, y2]];
+        for (var d = rough; d > 2.5; d *= .52) for (var i = p.length - 1; i > 0; i--) {
+          var u = p[i - 1], v = p[i], len = Math.hypot(v[0] - u[0], v[1] - u[1]) || 1, o = (Math.random() - .5) * d;
+          p.splice(i, 0, [(u[0] + v[0]) / 2 - (v[1] - u[1]) / len * o, (u[1] + v[1]) / 2 + (v[0] - u[0]) / len * o]);
+        }
+        return p;
+      }
+      function bolt(x1, y1, x2, y2, w, now, life, forks) {
+        var p = jag(x1, y1, x2, y2, Math.min(46, Math.hypot(x2 - x1, y2 - y1) * .3));
+        bolts.push({ p: p, w: w, born: now, life: life });
+        for (var i = 1; i <= (low ? forks >> 1 : forks); i++) { var q = p[p.length * i / (forks + 1) | 0]; bolt(q[0], q[1], q[0] + (Math.random() - .5) * 110, q[1] + 30 + Math.random() * 60, w * .45, now + 40, life * .7, 0); }
+      }
+      function stroke(p, n, w, a) {
+        g.beginPath(); for (var i = 0; i < n; i++) g[i ? 'lineTo' : 'moveTo'](p[i][0], p[i][1]);
+        if (!low) { g.globalAlpha = a * .16; g.strokeStyle = '#2563eb'; g.lineWidth = w * 7; g.stroke(); }
+        g.globalAlpha = a * .6; g.strokeStyle = '#60a5fa'; g.lineWidth = w * 2.8; g.stroke();
+        g.globalAlpha = a; g.strokeStyle = '#f8fafc'; g.lineWidth = w; g.stroke();
+      }
+      function light(x, y, r, a) { g.globalAlpha = a; g.drawImage(halo, x - r, y - r, r * 2, r * 2); }
+      function arc(now, r, turn, a) {                     // a ripple of current circling the bubble, moving continuously
+        var p = [], n = low ? 14 : 22;
+        for (var i = 0; i <= n; i++) { var k = turn + i / n * 2.1, q = r + Math.sin(i * 2.3 + now / 45) * 4 + Math.sin(i * 5.1 - now / 70) * 2.5; p.push([mid + Math.cos(k) * q, cy + Math.sin(k) * q]); }
+        stroke(p, p.length, 1.1, a);
+      }
+      function frame(now) {
+        if (fx !== st) return;
+        st.raf = requestAnimationFrame(frame);
+        var step = last ? now - last : 16, dt = Math.min(.05, step / 1000); last = now;
+        slow += (step - slow) * .1; if (slow > 28) low = true;
+        g.clearRect(0, 0, W, H);
+        if (hit < 0) {                                     // impact
+          hit = now; bolt(mid, 0, mid, cy - 90, 3.2, now, 420, 3); bolt(mid - 80, 0, mid - 6, cy - 38, 1.8, now + 60, 320, 1); bolt(mid + 80, 0, mid + 6, cy - 38, 1.8, now + 110, 320, 1);
+          for (var i = 0, n = low ? 5 : 8; i < n; i++) { var a = i / n * 6.283 + .3; bolt(mid + Math.cos(a) * 36, cy + Math.sin(a) * 36, mid + Math.cos(a) * (80 + Math.random() * 40), cy + Math.sin(a) * (80 + Math.random() * 30), 1.5, now, 480, 0); }
+          try { navigator.vibrate && navigator.vibrate(40); } catch (e) {}
+        }
+        var t = hit ? now - hit : -1;
+        g.globalCompositeOperation = 'lighter';
+        if (!hit) {                                        // falling: two strikes chase the pommel
+          var ft = Number(fall.currentTime) - 180, y = top - (cy + 130) * (1 - Math.pow(Math.min(1, Math.max(0, ft) / 520), 1.7));
+          if (ft > 60 + struck * 170 && struck < 2) { struck++; bolt(mid + (struck === 1 ? -55 : 55), 0, mid, Math.max(20, y + 60), 2, now, 260, 1); }
+          if (ft > 0) light(mid, y + 16, 34, .7);
+        } else {
+          if (t < 400) { var f = 1 - t / 400; light(mid, cy, 40 + 80 * (1 - f * f), f); g.globalAlpha = f; g.strokeStyle = '#bfdbfe'; g.lineWidth = 4 * f + .5; g.beginPath(); g.arc(mid, cy, 38 + 80 * (1 - f * f * f), 0, 6.283); g.stroke(); }
+          if (t < 1900) { var v = t < 500 ? 1 : 1 - (t - 500) / 1400; light(mid, cy, 62, .3 * v); arc(now, 44, now / 260, .9 * v); arc(now, 49, -now / 330 + 3, .7 * v); }
+        }
+        bolts = bolts.filter(function (p) { return now - p.born < p.life; });
+        bolts.forEach(function (p) {
+          var age = now - p.born; if (age < 0) return;
+          var u = age / p.life, n = Math.max(2, Math.ceil(p.p.length * Math.min(1, age / 80)));   // races down, flickers once, fades
+          stroke(p.p, n, p.w * (1 - u * .4), (1 - u * u) * (age > 110 && age < 160 ? .35 : 1));
+        });
+        g.globalCompositeOperation = 'source-over';
+        if (t >= 500 && t < 2100) {                        // dissolve from hilt to tip
+          var k = (t - 500) / 1600, front = k * 181, half = front > 35 && front < 58 ? 27 : 8;
+          sword.style.clipPath = 'inset(' + k * 100 + '% -20px -20px -20px)';
+          light(mid, top + front, half + 14, .8);
+          for (owed += dt * (low ? 140 : 300); owed >= 1; owed--) bits.push({ x: mid + (Math.random() - .5) * half * 2, y: top + front + Math.random() * 5, vx: (Math.random() - .5) * 90, vy: -10 - Math.random() * 55, born: now, life: 800 + Math.random() * 500, s: 1.5 + Math.random() * 2.5, c: Math.random() * 4 | 0 });
+        }
+        if (t >= 2100) sword.style.opacity = 0;
+        if (t >= 1900 && !icon) {                          // the kris forms from the dust
+          b.insertAdjacentHTML('beforeend', DAGGER); icon = b.lastChild; b.classList.add('done');
+          icon.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700 });
+        }
+        bits = bits.filter(function (p) { return now - p.born < p.life; });
+        bits.forEach(function (p) {                        // drift, then get drawn into the bubble
+          var age = (now - p.born) / p.life, pull = Math.max(0, age - .25) * 14, drag = Math.pow(.95, dt * 30);
+          p.vx = (p.vx + (mid - p.x) * pull * dt) * drag; p.vy = (p.vy + (cy - p.y) * pull * dt) * drag; p.x += p.vx * dt; p.y += p.vy * dt;
+          g.globalAlpha = 1 - age * age; g.fillStyle = COLORS[p.c]; g.fillRect(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s);
+        });
+        g.globalAlpha = 1;
+        if (t > 2700) finish();
+      }
+      st.raf = requestAnimationFrame(frame);
+    }
+    function finish() { if (fx !== st) return; killFx(); arm(); }
   }
   function unlock(id) { if (!ov) showPop(id); }
   function fromHash() {
