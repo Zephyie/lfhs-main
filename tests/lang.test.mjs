@@ -172,7 +172,7 @@ global.fetch = async (url, opt = {}) => {
   return reply('കേരളത്തിൽ ജൂൺ മാസത്തിൽ കാലവർഷം ആരംഭിക്കുന്നു [1]. കെട്ടിച്ചമച്ച വസ്തുത [9].');
 };
 const { default: handler } = await import('../api/chat.js');
-const call = async (body) => { const out = { code: 0, body: null }; const res = { setHeader() {}, status(c) { out.code = c; return this; }, json(b) { out.body = b; return this; } }; await handler({ method: 'POST', headers: { 'x-forwarded-for': '7.7.7.' + Math.floor(Math.random() * 250) }, query: { provider: 'auto' }, body }, res); return out; };
+const call = async (body) => { const out = { code: 0, body: null }; const res = { setHeader() {}, status(c) { out.code = c; return this; }, json(b) { out.body = b; return this; } }; await handler({ method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': '7.7.7.' + Math.floor(Math.random() * 250) }, query: { provider: 'auto' }, body }, res); return out; };
 const chat = (text, o = {}) => call({ messages: [{ role: 'user', text }], ctx: { cls: '10', action: 'chat', ...o } });
 await t('chat: Malayalam question is answered from the Malayalam textbook with real citations; original text reaches the AI untouched', async () => {
   const r = await chat('കേരളത്തിൽ കാലവർഷം എപ്പോൾ ആരംഭിക്കുന്നു?'); assert.equal(r.code, 200); assert.ok(r.body.grounded && !r.body.supplementary);

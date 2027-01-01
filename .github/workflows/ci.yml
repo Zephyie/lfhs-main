@@ -12,6 +12,9 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      OMP_THREAD_LIMIT: 1
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -31,4 +34,4 @@ jobs:
       - name: Verify project integrity
         run: node scripts/verify.mjs
       - name: Tests
-        run: node --test tests/*.test.mjs
+        run: node --test --test-reporter=spec --test-timeout=180000 tests/*.test.mjs
