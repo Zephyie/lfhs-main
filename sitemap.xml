@@ -2,83 +2,172 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://lfhs-site.vercel.app/</loc>
+    <lastmod>2026-12-04</lastmod>
+    <priority>1.0</priority>
   </url>
   <url>
     <loc>https://lfhs-site.vercel.app/about</loc>
+    <lastmod>2026-12-04</lastmod>
+    <priority>0.7</priority>
   </url>
   <url>
     <loc>https://lfhs-site.vercel.app/antigravity</loc>
+    <lastmod>2026-12-04</lastmod>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://lfhs-site.vercel.app/library/class-10-art</loc>
+    <lastmod>2026-12-04</lastmod>
+    <priority>0.8</priority>
   </url>
   <url>
     <loc>https://lfhs-site.vercel.app/library/class-10-biology</loc>
+    <lastmod>2026-12-04</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://lfhs-site.vercel.app/library/class-10-career</loc>
+    <lastmod>2026-12-04</lastmod>
+    <priority>0.8</priority>
   </url>
   <url>
     <loc>https://lfhs-site.vercel.app/library/class-10-chemistry</loc>
+    <lastmod>2026-12-04</lastmod>
+    <priority>0.8</priority>
   </url>
   <url>
     <loc>https://lfhs-site.vercel.app/library/class-10-english</loc>
+    <lastmod>2026-12-04</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://lfhs-site.vercel.app/library/class-10-general</loc>
+    <lastmod>2026-12-04</lastmod>
+    <priority>0.8</priority>
   </url>
   <url>
     <loc>https://lfhs-site.vercel.app/library/class-10-hindi</loc>
+    <lastmod>2026-12-04</lastmod>
+    <priority>0.8</priority>
   </url>
   <url>
     <loc>https://lfhs-site.vercel.app/library/class-10-ict</loc>
+    <lastmod>2026-12-04</lastmod>
+    <priority>0.8</priority>
   </url>
   <url>
     <loc>https://lfhs-site.vercel.app/library/class-10-malayalam</loc>
+    <lastmod>2026-12-04</lastmod>
+    <priority>0.8</priority>
   </url>
   <url>
     <loc>https://lfhs-site.vercel.app/library/class-10-maths</loc>
+    <lastmod>2026-12-04</lastmod>
+    <priority>0.8</priority>
   </url>
   <url>
     <loc>https://lfhs-site.vercel.app/library/class-10-physics</loc>
+    <lastmod>2026-12-04</lastmod>
+    <priority>0.8</priority>
   </url>
   <url>
     <loc>https://lfhs-site.vercel.app/library/class-10-ss</loc>
+    <lastmod>2026-12-04</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://lfhs-site.vercel.app/library/class-8-9-english</loc>
+    <lastmod>2026-12-04</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://lfhs-site.vercel.app/library/class-8-art</loc>
+    <lastmod>2026-12-04</lastmod>
+    <priority>0.7</priority>
   </url>
   <url>
     <loc>https://lfhs-site.vercel.app/library/class-8-english</loc>
+    <lastmod>2026-12-04</lastmod>
+    <priority>0.7</priority>
   </url>
   <url>
     <loc>https://lfhs-site.vercel.app/library/class-8-hindi</loc>
+    <lastmod>2026-12-04</lastmod>
+    <priority>0.7</priority>
   </url>
   <url>
     <loc>https://lfhs-site.vercel.app/library/class-8-ict</loc>
+    <lastmod>2026-12-04</lastmod>
+    <priority>0.7</priority>
   </url>
   <url>
     <loc>https://lfhs-site.vercel.app/library/class-8-malayalam</loc>
+    <lastmod>2026-12-04</lastmod>
+    <priority>0.7</priority>
   </url>
   <url>
     <loc>https://lfhs-site.vercel.app/library/class-8-maths</loc>
+    <lastmod>2026-12-04</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://lfhs-site.vercel.app/library/class-8-science</loc>
+    <lastmod>2026-12-04</lastmod>
+    <priority>0.7</priority>
   </url>
   <url>
     <loc>https://lfhs-site.vercel.app/library/class-8-ss</loc>
+    <lastmod>2026-12-04</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://lfhs-site.vercel.app/library/class-9-art</loc>
+    <lastmod>2026-12-04</lastmod>
+    <priority>0.7</priority>
   </url>
   <url>
     <loc>https://lfhs-site.vercel.app/library/class-9-biology</loc>
+    <lastmod>2026-12-04</lastmod>
+    <priority>0.7</priority>
   </url>
   <url>
     <loc>https://lfhs-site.vercel.app/library/class-9-chemistry</loc>
+    <lastmod>2026-12-04</lastmod>
+    <priority>0.7</priority>
   </url>
   <url>
     <loc>https://lfhs-site.vercel.app/library/class-9-english</loc>
+    <lastmod>2026-12-04</lastmod>
+    <priority>0.7</priority>
   </url>
   <url>
     <loc>https://lfhs-site.vercel.app/library/class-9-hindi</loc>
+    <lastmod>2026-12-04</lastmod>
+    <priority>0.7</priority>
   </url>
   <url>
     <loc>https://lfhs-site.vercel.app/library/class-9-ict</loc>
+    <lastmod>2026-12-04</lastmod>
+    <priority>0.7</priority>
   </url>
   <url>
     <loc>https://lfhs-site.vercel.app/library/class-9-malayalam</loc>
+    <lastmod>2026-12-04</lastmod>
+    <priority>0.7</priority>
   </url>
   <url>
     <loc>https://lfhs-site.vercel.app/library/class-9-maths</loc>
+    <lastmod>2026-12-04</lastmod>
+    <priority>0.7</priority>
   </url>
   <url>
     <loc>https://lfhs-site.vercel.app/library/class-9-physics</loc>
+    <lastmod>2026-12-04</lastmod>
+    <priority>0.7</priority>
   </url>
   <url>
     <loc>https://lfhs-site.vercel.app/library/class-9-ss</loc>
+    <lastmod>2026-12-04</lastmod>
+    <priority>0.7</priority>
   </url>
 </urlset>

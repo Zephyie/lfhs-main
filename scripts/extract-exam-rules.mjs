@@ -11,9 +11,15 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-// "Time : 1½ Hours" (the scan sometimes reads ½ as "¥2" or "1/2"), "Time: 2 Hours", "Time : 90 minutes"
+// "Time : 1½ Hours", "Time : 2 Hours 30 minutes", "Time: 2 Hours", "Time : 90 minutes"
 export function parseMinutes(text) {
-  const m = String(text || '').match(/\bTime\s*[:;.\-]*\s*(\d{1,3})\s*((?:½|¥\s*2|1\s*\/\s*2|\.\s*5)?)\s*(hours?|hrs?|minutes?|mins?)\b/i);
+  const s = String(text || '');
+  const hm = s.match(/\bTime\s*[:;.\-]*\s*(\d{1,2})\s*(?:hours?|hrs?)\s*(?:and\s*)?(\d{1,2})\s*(?:minutes?|mins?)\b/i);
+  if (hm) {
+    const min = Number(hm[1]) * 60 + Number(hm[2]);
+    return min >= 20 && min <= 240 ? min : null;
+  }
+  const m = s.match(/\bTime\s*[:;.\-]*\s*(\d{1,3})\s*((?:½|¥\s*2|1\s*\/\s*2|\.\s*5)?)\s*(hours?|hrs?|minutes?|mins?)\b/i);
   if (!m) return null;
   let n = Number(m[1]); if (m[2]) n += 0.5;
   const min = /^h/i.test(m[3]) ? n * 60 : n;
@@ -37,7 +43,10 @@ export function parseRules(text) {
 export function buildRules() {
   const cat = fs.readFileSync(path.join(root, 'data', 'pdfs.js'), 'utf8');
   const items = JSON.parse(cat.slice(cat.indexOf('['), cat.lastIndexOf(']') + 1));
-  const examIds = new Set(items.filter((x) => x.isPdf !== false && ['papers', 'model', 'previous', 'questionbank'].some((t) => (x.types || []).includes(t)) && (x.types || [])[0] !== 'answers').map((x) => x.id));
+  const examIds = new Set(items.filter((x) => {
+    const ts = x.types || [];
+    return x.isPdf !== false && ['papers', 'model', 'previous', 'questionbank'].some((t) => ts.includes(t)) && !ts.includes('answers');
+  }).map((x) => x.id));
   const cover = new Map();   // id -> text of pages 1-2
   const dir = path.join(root, 'api', '_kb');
   for (const f of fs.readdirSync(dir).filter((n) => /^\d.*\.json$/.test(n)).sort()) {

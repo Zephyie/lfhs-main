@@ -19,7 +19,7 @@ async function run(strong, failWhen = () => false, ip = '1.1.1.1') {
     return { ok: true, status: 200, json: async () => data };
   };
   const out = {};
-  await handler({ method: 'POST', headers: { 'x-forwarded-for': ip }, query: {}, body: { messages: [{ role: 'user', text: 'hello there' }], ctx: { cls: '10', action: 'chat', strong } } },
+  await handler({ method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': ip }, query: {}, body: { messages: [{ role: 'user', text: 'hello there' }], ctx: { cls: '10', action: 'chat', strong } } },
     { setHeader() {}, status(c) { out.code = c; return this; }, json(b) { out.body = b; return this; } });
   return { seen, out };
 }
@@ -73,7 +73,8 @@ test('strong mode goes Helium (medium + thoughts), active OpenRouter strong trio
   assert.deepEqual(seen[1].body.models, ['z-ai/glm-5.3:free', 'prime-intellect/intellect-4:free', 'google/gemma-4-31b-it:free']);
   assert.equal(seen[1].body.reasoning.effort, 'high');
   assert.equal(seen[1].body.reasoning.exclude, false);
-  assert.equal(seen[2].body.reasoning_effort, 'high');
+  assert.equal(seen[2].body.reasoning_effort, 'medium');
+  assert.equal(seen[2].body.max_completion_tokens, 6000);
   assert.equal(seen[2].body.include_reasoning, true);
 });
 
@@ -102,7 +103,7 @@ test('streaming separates thought chunks, resets on empty-answer failover, and p
   };
   const lines = [];
   await handler(
-    { method: 'POST', headers: { 'x-forwarded-for': '5.5.5.5' }, query: {}, body: { stream: true, messages: [{ role: 'user', text: 'explain ohms law' }], ctx: { cls: '10', action: 'chat', strong: true } } },
+    { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': '5.5.5.5' }, query: {}, body: { stream: true, messages: [{ role: 'user', text: 'explain ohms law' }], ctx: { cls: '10', action: 'chat', strong: true } } },
     { setHeader() {}, status() { return this; }, flushHeaders() {}, write(s) { lines.push(JSON.parse(s)); }, end() {}, on() {} }
   );
   assert.equal(lines.some((e) => e.type === 'thought' && e.text === 'Stale helium thought'), true);

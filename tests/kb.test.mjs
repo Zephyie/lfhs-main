@@ -62,10 +62,15 @@ await t('citation normalization handles OpenAI/Groq markers and multi-citation l
   assert.ok(c.text.includes('[1]') && !c.text.includes('[9]'));
   assert.deepEqual(c.used, [1, 2]);
 });
-await t('cache keys separate class, subject, chapter, type, count, question type, version', () => {
+await t('checkCitations leaves inline and fenced code indexes like arr[0] untouched', () => {
+  const c = K.checkCitations('Use `arr[0]` or\n```js\nconst x = a[9];\n```\nSee [1] and [9].', 2);
+  assert.ok(c.text.includes('`arr[0]`') && c.text.includes('a[9]') && c.text.includes('[1]') && !c.text.includes('See [1] and [9]'));
+});
+await t('cache keys separate class, subject, chapter, type, count, question type, version, and symbols like C++ vs C#', () => {
   const b = { type: 'quiz', cls: '10', subj: 'biology', chapter: 1, topic: 'Genetics', count: 5, qtype: 'mcq', version: 'v1' }; const k = K.cacheKey(b);
   for (const [f, v] of [['cls', '9'], ['subj', 'physics'], ['chapter', 2], ['version', 'v2'], ['type', 'flashcards'], ['count', 10], ['qtype', 'short']]) assert.notEqual(K.cacheKey({ ...b, [f]: v }), k, f);
   assert.equal(K.cacheKey({ ...b, topic: '  GENETICS! ' }), k);
+  assert.notEqual(K.cacheKey({ ...b, topic: 'C++ basics' }), K.cacheKey({ ...b, topic: 'C# basics' }));
 });
 await t('circuit breaker opens after 3 failures and recovers', () => {
   K.breaker.reset(); const now = 1000; K.breaker.fail('groq', now); K.breaker.fail('groq', now); assert.ok(K.breaker.canUse('groq', now));

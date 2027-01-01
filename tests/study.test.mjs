@@ -39,7 +39,7 @@ test('revision plan skips confident chapters and finishes before the exam', () =
 
 test('server keeps the new study data when saving', () => {
   const s = fs.readFileSync(new URL('../api/account.js', import.meta.url), 'utf8');
-  for (const k of ['out.chapters', 'out.pdfPages', 'out.mistakes', "body.action === 'clientError'"]) assert.ok(s.includes(k), k);
+  for (const k of ['out.chapters', 'out.pdfPages', 'out.mistakes', 'out.mockExams', "body.action === 'clientError'"]) assert.ok(s.includes(k), k);
 });
 
 test('calendar file is well formed: CRLF, short lines, start and end on every event', () => {

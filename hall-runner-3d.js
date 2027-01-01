@@ -186,7 +186,7 @@
     for (const key in props) props[key].visible = key === (PROP[mode] || mode);
     veil.className = on ? (act === 'caught' ? 'red' : '') : '';
     motes.position.set(cam.position.x, 0, cam.position.z); motes.rotation.y = now * 0.02;
-    bits = bits.filter(b => { if (b.ring) { b.t -= dt; b.m.scale.multiplyScalar(1 + dt * 7); b.m.material.opacity = Math.max(0, b.t * 1.6); if (b.t > 0) return true; scene.remove(b.m); return false; } b.t -= dt; b.v[1] -= 3 * dt; b.m.position.x += b.v[0] * dt; b.m.position.y += b.v[1] * dt; b.m.position.z += b.v[2] * dt; b.m.rotation.x += dt * 7; if (b.t > 0) return true; scene.remove(b.m); return false; });
+    bits = bits.filter(b => { if (b.ring) { b.t -= dt; b.m.scale.multiplyScalar(1 + dt * 7); b.m.material.opacity = Math.max(0, b.t * 1.6); if (b.t > 0) return true; scene.remove(b.m); b.m.geometry?.dispose?.(); b.m.material?.dispose?.(); return false; } b.t -= dt; b.v[1] -= 3 * dt; b.m.position.x += b.v[0] * dt; b.m.position.y += b.v[1] * dt; b.m.position.z += b.v[2] * dt; b.m.rotation.x += dt * 7; if (b.t > 0) return true; scene.remove(b.m); b.m.geometry?.dispose?.(); b.m.material?.dispose?.(); return false; });
   }
 
   function fan(x, z) {
@@ -278,7 +278,7 @@
     o.g.rotation.y += turn * Math.min(1, dt * 9); o.head.rotation.y += (Math.max(-0.9, Math.min(0.9, turn)) - o.head.rotation.y) * Math.min(1, dt * 14);
     const say = e.dialogueTimer > 0 ? e.dialogue : '';
     pose(o, e, teacher, walking, sit, say, moved, dt);
-    if (say !== o.said) { if (o.bubble) o.g.remove(o.bubble); o.said = say; o.bubble = null; if (say) { o.bubble = label(say, '#111', '#fff'); o.bubble.position.y = teacher ? 2.55 : 2.15; o.g.add(o.bubble); } }
+    if (say !== o.said) { if (o.bubble) { o.g.remove(o.bubble); o.bubble.material?.map?.dispose?.(); o.bubble.material?.dispose?.(); } o.said = say; o.bubble = null; if (say) { o.bubble = label(say, '#111', '#fff'); o.bubble.position.y = teacher ? 2.55 : 2.15; o.g.add(o.bubble); } }
     if (!teacher) return;
     o.mark.visible = e.suspicion > 4 || e.state === 'SEARCH'; o.ring.visible = sense;
     const near = Math.hypot(e.x - g.player.x, e.y - g.player.y) < TILE * 11;
@@ -330,7 +330,7 @@
   }
   function puff(at, color, n, up = 1) { for (let i = 0; i < n; i++) { const m = new T.Mesh(new T.SphereGeometry(0.02 + rnd() * 0.035, 6, 4), new T.MeshBasicMaterial({ color, transparent: true, opacity: 0.8 })); m.position.copy(at); scene.add(m); bits.push({ m, t: 0.5 + rnd() * 0.4, v: [rnd() * 1.6 - 0.8, rnd() * up, rnd() * 1.6 - 0.8] }); } }
   function fx(g, dt) {
-    shots = shots.filter(s => { s.t += dt * 1.8; const t = Math.min(1, s.t); s.m.position.lerpVectors(s.a, s.b, t); s.m.position.y += Math.sin(t * Math.PI) * 0.9; s.m.rotation.x += dt * 22; s.m.rotation.z += dt * 9; if (frameN % 2 === 0) puff(s.m.position, '#ffffff', 1, 0.1); if (t < 1) return true; scene.remove(s.m); puff(s.b, '#f4f2e9', 34, 2.2); SND.hit(); const ring = new T.Mesh(new T.RingGeometry(0.2, 0.27, 32).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#fff', transparent: true })); ring.position.copy(s.b); scene.add(ring); bits.push({ m: ring, t: 0.6, v: [0, 3, 0], ring: true }); return false; });
+    shots = shots.filter(s => { s.t += dt * 1.8; const t = Math.min(1, s.t); s.m.position.lerpVectors(s.a, s.b, t); s.m.position.y += Math.sin(t * Math.PI) * 0.9; s.m.rotation.x += dt * 22; s.m.rotation.z += dt * 9; if (frameN % 2 === 0) puff(s.m.position, '#ffffff', 1, 0.1); if (t < 1) return true; scene.remove(s.m); s.m.geometry?.dispose?.(); s.m.material?.dispose?.(); puff(s.b, '#f4f2e9', 34, 2.2); SND.hit(); const ring = new T.Mesh(new T.RingGeometry(0.2, 0.27, 32).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#fff', transparent: true })); ring.position.copy(s.b); scene.add(ring); bits.push({ m: ring, t: 0.6, v: [0, 3, 0], ring: true }); return false; });
     const alert = g.teachers.some(t => t.suspicion > 4); if (alert && !g.wasSeen) SND.seen(); g.wasSeen = alert;
     const stride = Math.floor(walkT / Math.PI); if (stride !== g.stride && speed > 0.5) { g.stride = stride; const tile = mapData[Math.floor(g.player.y / TILE)]?.[Math.floor(g.player.x / TILE)], grass = tile === 3; noise(0.09, grass ? 3000 : 320, (g.player.isSneaking ? 0.05 : speed > 3.4 ? 0.3 : 0.16), grass ? 'highpass' : 'lowpass'); if (speed > 3.4) puff(new T.Vector3(cam.position.x + Math.cos(yaw) * 0.7, 0.08, cam.position.z + Math.sin(yaw) * 0.7), grass ? '#6c9c4c' : '#c9a58a', 6, 0.6); }
     if (!g.isPaused && Math.random() < dt * 0.25) [0, 110, 210].forEach(t => later(t, () => tone3(2400 + Math.random() * 900, 3400, 0.08, 0.025)));
@@ -428,11 +428,12 @@
     build(); setupHide(); resize();
   }
   // 3D plays full screen in landscape; 2D goes back to how it was.
-  let fsOurs = false;
+  let fsOurs = false, fsPending = false;
   function immersive(want) {
     const d = document, root = d.documentElement;
-    const tell = locked => { if (parent !== window) parent.postMessage({ lfhs: 'immersive', on: want, locked }, '*'); };
+    const tell = locked => { if (parent !== window) parent.postMessage({ lfhs: 'immersive', on: want, locked }, location.origin); };
     if (!want) {
+      fsPending = false;
       try { screen.orientation.unlock(); } catch (_) {}
       if (fsOurs && d.fullscreenElement) d.exitFullscreen().catch(() => {});
       fsOurs = false; return tell(false);
@@ -440,7 +441,7 @@
     const lock = () => { try { screen.orientation.lock('landscape').then(() => tell(true), () => tell(false)); } catch (_) { tell(false); } };
     if (d.fullscreenElement || !root.requestFullscreen) return lock();
     // a restored 3D view has no tap yet, so the browser refuses: try again on the first one
-    root.requestFullscreen({ navigationUI: 'hide' }).then(() => { fsOurs = true; lock(); }, () => { addEventListener('pointerup', () => { if (on) immersive(true); }, { once: true, capture: true }); lock(); });
+    root.requestFullscreen({ navigationUI: 'hide' }).then(() => { fsOurs = true; fsPending = false; lock(); }, () => { if (!fsPending) { fsPending = true; addEventListener('pointerup', () => { fsPending = false; if (on) immersive(true); }, { once: true, capture: true }); } lock(); });
   }
   async function toggle(want = !on) {
     const g = window.game;
@@ -480,7 +481,8 @@
   addEventListener('keyup', e => { if (e.code === 'KeyG') sense = false; if (e.code === 'KeyZ' || e.code === 'KeyX') leanTo = 0; });
   // the switch and 3D options show only on the start and pause screens, so 2D play looks as before
   setInterval(() => {
-    const menu = [...document.querySelectorAll('.game-modal')].some(m => m.checkVisibility({ visibilityProperty: true, opacityProperty: true }));
+    if (document.hidden) return;
+    const menu = [...document.querySelectorAll('.game-modal')].some(m => m.checkVisibility ? m.checkVisibility({ visibilityProperty: true, opacityProperty: true }) : m.offsetParent !== null);
     btn.style.display = menu ? '' : 'none';
     if (on && menu) frame(window.game, 0.016);
   }, 250);

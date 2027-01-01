@@ -8,7 +8,7 @@
   "scope": "/",
   "display": "standalone",
   "background_color": "#ffffff",
-  "theme_color": "#0071e3",
+  "theme_color": "#4338ca",
   "orientation": "any",
   "categories": [
     "education"
@@ -27,15 +27,21 @@
       "purpose": "any"
     },
     {
-      "src": "/pictures/campus-icon-512.webp",
+      "src": "/pictures/icon-512.png",
       "sizes": "512x512",
-      "type": "image/webp",
+      "type": "image/png",
       "purpose": "any"
     },
     {
       "src": "/pictures/campus-icon-512.webp",
       "sizes": "512x512",
       "type": "image/webp",
+      "purpose": "any"
+    },
+    {
+      "src": "/pictures/campus-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "maskable"
     }
   ],

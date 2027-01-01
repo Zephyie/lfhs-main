@@ -438,3 +438,9 @@ textarea.mock-input { min-height: 64px; resize: vertical; }
 .cr-tabs a[aria-current="true"] { background: var(--primary-fill); color:var(--on-fill); box-shadow: var(--shadow-xs); }
 
 .ed-acts { display: flex; flex: none; gap: .4rem; margin-left: auto; }
+.btn-danger { background: var(--danger-fill); color: #fff; border-color: transparent; }
+.btn-danger:hover { filter: brightness(.92); }
+.search-recent { z-index: var(--z-dropdown, 160); }
+@media (prefers-reduced-motion: reduce) {
+  .cr-tabs a, .mock-paper-row, .offline-progress-track span { transition: none !important; animation: none !important; }
+}

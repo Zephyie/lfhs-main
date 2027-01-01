@@ -1014,6 +1014,8 @@
 </style>
 </head>
 <body>
+<a href="/#home" id="lfhsBackHome" style="position:fixed;left:12px;top:12px;z-index:9999;padding:8px 14px;border-radius:999px;background:rgba(15,23,42,.82);color:#f8fafc;border:1px solid rgba(255,255,255,.22);font:600 13px Inter,system-ui,sans-serif;text-decoration:none;backdrop-filter:blur(8px);display:none;">&#8592; Back to LFHS Hub</a>
+<script>try{if(window.self===window.top)document.getElementById('lfhsBackHome').style.display='inline-flex'}catch(e){}</script>
 
 <!-- High-Precision Dual Canvases -->
 <canvas id="bg-canvas"></canvas>
@@ -1209,7 +1211,7 @@
         <span class="val" id="val-gravity">1.00×</span>
       </div>
       <div class="slider-input-wrap">
-        <input type="range" class="custom-slider" id="slider-gravity" min="0" max="300" value="100" step="1">
+        <input type="range" class="custom-slider" id="slider-gravity" aria-label="Gravitational constant" min="0" max="300" value="100" step="1">
       </div>
     </div>
 
@@ -1219,7 +1221,7 @@
         <span class="val" id="val-time">1.00×</span>
       </div>
       <div class="slider-input-wrap">
-        <input type="range" class="custom-slider" id="slider-time" min="5" max="400" value="100" step="5">
+        <input type="range" class="custom-slider" id="slider-time" aria-label="Relativistic time warp" min="5" max="400" value="100" step="5">
       </div>
     </div>
 
@@ -1229,7 +1231,7 @@
         <span class="val" id="val-mass">Tier 3 (Planet)</span>
       </div>
       <div class="slider-input-wrap">
-        <input type="range" class="custom-slider" id="slider-mass" min="1" max="100" value="35" step="1">
+        <input type="range" class="custom-slider" id="slider-mass" aria-label="Spawn mass classification" min="1" max="100" value="35" step="1">
       </div>
     </div>
   </div>

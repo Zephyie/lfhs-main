@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'; import http from 'node:http';
 import { spawn, spawnSync } from 'node:child_process'; import { mkdtempSync, readFileSync, writeFileSync, copyFileSync, existsSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import vm from 'node:vm';
 if (spawnSync('python3', ['-c', 'import reportlab, PIL']).status !== 0) { console.log('SKIPPED: python3 with reportlab and Pillow is needed'); process.exit(0); }
 const pdfDir = mkdtempSync(join(tmpdir(), 'acq-pdfs-')); const out = mkdtempSync(join(tmpdir(), 'acq-out-')); const work = mkdtempSync(join(tmpdir(), 'acq-work-'));
-spawnSync('python3', ['tests/make_lang_pdfs.py', pdfDir]);
+const gen = spawnSync('python3', ['tests/make_lang_pdfs.py', pdfDir], { encoding: 'utf8' });
+assert.equal(gen.status, 0, 'make_lang_pdfs.py failed: ' + (gen.stderr || gen.stdout));
 const man = { version: 1, books: [
   { key: 'ok-ml', cls: '10', subj: 'malayalam', medium: 'Malayalam', series: 'Kerala Padavali', part: 'Part 1', file: 'Class-10-ML.pdf', year: '2025', edition: 'test', url: 'http://localhost:8198/ml_textbook.pdf', expectHints: ['മഴക്കാലം'] },
   { key: 'ok-hi', cls: '10', subj: 'hindi', medium: 'Hindi', series: 'Hindi', part: 'Part 1', file: 'Class-10-HI.pdf', year: '2025', edition: 'test', url: 'http://localhost:8198/hi_textbook.pdf', expectHints: ['वर्षा'] },
@@ -21,7 +22,7 @@ writeFileSync(join(work, 'pdfs.js'), oldCatalog);
 const srv = http.createServer((q, r) => { const f = q.url.slice(1); if (f === 'page.pdf') { r.end('<html>' + 'x'.repeat(60000) + '</html>'); } else if (existsSync(join(pdfDir, f))) r.end(readFileSync(join(pdfDir, f))); else { r.statusCode = 404; r.end('no'); } }).listen(8198);
 const runAsync = (args) => new Promise((ok) => { const p = spawn(process.execPath, ['scripts/acquire.mjs', ...args]); let o = '', e = ''; p.stdout.on('data', (d) => (o += d)); p.stderr.on('data', (d) => (e += d)); p.on('close', (code) => ok({ code, o, e })); });
 let pass = 0; const t = async (n, f) => { try { await f(); pass++; console.log('PASS', n); } catch (e) { console.log('FAIL', n, '\n   ', e.message); process.exitCode = 1; } };
-const r1 = await runAsync(['--min-bytes', '10000', '--manifest', manPath, '--out', out, '--catalog', join(work, 'pdfs.js'), '--add-to-catalog', '--host', 'https://example.test/lfhs-4/Textbooks/']); srv.close();
+const r1 = await runAsync(['--min-bytes', '10000', '--manifest', manPath, '--out', out, '--catalog', join(work, 'pdfs.js'), '--add-to-catalog', '--host', 'https://example.test/lfhs-4/Textbooks/']); srv.close(); srv.closeAllConnections?.();
 const inv = JSON.parse(readFileSync(join(out, 'inventory.json'), 'utf8')).books; const st = Object.fromEntries(inv.map((b) => [b.key, b]));
 await t('verified books are really checked (page count, bytes, sha, script)', () => { assert.equal(st['ok-ml'].status, 'verified'); assert.equal(st['ok-ml'].pages, 11); assert.ok(st['ok-ml'].bytes > 10000 && st['ok-ml'].sha256.length === 64); assert.equal(st['ok-hi'].status, 'verified'); });
 await t('title hint that is not found is flagged, not silently accepted', () => { assert.equal(st['hint-miss'].status, 'verified_title_unconfirmed'); });

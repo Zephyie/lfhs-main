@@ -447,7 +447,8 @@ function updatePlannerCount(){
   var mobEl=$('mobilePlannerCount');if(mobEl){mobEl.textContent=open;mobEl.hidden=open===0;}
 }
 function addTask(title,subj,due){
-  title=String(title||'').trim();if(!title){toast('Enter a task');return false}
+  title=String(title||'').trim();
+  if(!title){toast('Enter a task');return false}
   var tasks=getTasks();
   tasks.unshift({id:'t'+Date.now().toString(36),title:title,subj:subj||'',due:due||'',done:false,createdAt:Date.now()});
   setTasks(tasks);haptic();toast('Task added');return true;
@@ -489,11 +490,12 @@ function taskRowHTML(t){
     var prefix=status==='overdue'?'Overdue \u00b7 ':'Due ';
     dueLabel=(subjName?' &middot; ':'')+'<span class="'+cls+'">'+prefix+esc(fmtDue(t.due))+'</span>';
   }
-  return '<li class="task-row'+(t.done?' done':'')+(status?' '+status:'')+'" data-task-id="'+t.id+'">'
-    +'<button class="task-check'+(t.done?' done':'')+'" type="button" data-task-toggle="'+t.id+'" aria-label="'+(t.done?'Mark as not done':'Mark as done')+': '+esc(t.title)+'"><i class="fa-solid fa-check"></i></button>'
+  var tid=esc(t.id);
+  return '<li class="task-row'+(t.done?' done':'')+(status?' '+status:'')+'" data-task-id="'+tid+'">'
+    +'<button class="task-check'+(t.done?' done':'')+'" type="button" data-task-toggle="'+tid+'" aria-label="'+(t.done?'Mark as not done':'Mark as done')+': '+esc(t.title)+'"><i class="fa-solid fa-check"></i></button>'
     +'<span class="task-main"><span class="task-title">'+esc(t.title)+'</span><span class="task-sub">'+esc(subjName)+dueLabel+'</span></span>'
-    +'<button class="task-edit" type="button" data-task-edit="'+t.id+'" aria-label="Edit task: '+esc(t.title)+'" title="Edit task"><i class="fa-solid fa-pen"></i></button>'
-    +'<button class="task-del" type="button" data-task-del="'+t.id+'" aria-label="Delete task: '+esc(t.title)+'"><i class="fa-solid fa-xmark"></i></button>'
+    +'<button class="task-edit" type="button" data-task-edit="'+tid+'" aria-label="Edit task: '+esc(t.title)+'" title="Edit task"><i class="fa-solid fa-pen"></i></button>'
+    +'<button class="task-del" type="button" data-task-del="'+tid+'" aria-label="Delete task: '+esc(t.title)+'"><i class="fa-solid fa-xmark"></i></button>'
     +'</li>';
 }
 function updateDashTasks(){
@@ -915,16 +917,16 @@ function renderPapers(){
   if(state.paperSubject!=='all'&&!subjects[state.paperSubject])state.paperSubject='all';
   if(state.paperYear!=='all'&&!years[state.paperYear])state.paperYear='all';
   var typeChips=[['all','All types']].concat(typeOrder.filter(function(t){return types[t]}).map(function(t){return [t,typeLabels[t]||t]}));
-  $('paperTypeFilters').innerHTML=typeChips.map(function(p){var v=p[0],l=p[1];return '<button class="chip'+(state.paperType===v?' active':'')+'" type="button" data-paper-type="'+v+'">'+l+'</button>'}).join('');
+  $('paperTypeFilters').innerHTML=typeChips.map(function(p){var v=p[0],l=p[1];return '<button class="chip'+(state.paperType===v?' active':'')+'" type="button" data-paper-type="'+esc(v)+'">'+esc(l)+'</button>'}).join('');
   var subjOrder=wantPdf?PDF_SUBJ_ORDER:Object.keys(subjects);
   var subjKeys=subjOrder.filter(function(k){return subjects[k]});
   var subjChips=[['all','All subjects']].concat(subjKeys.map(function(k){return [k,SUBJ[k].n]}));
   $('paperSubjectFilters').innerHTML=subjKeys.length
-    ? subjChips.map(function(p){var v=p[0],l=p[1];return '<button class="chip'+(state.paperSubject===v?' active':'')+'" type="button" data-paper-subject="'+v+'">'+l+'</button>'}).join('')
+    ? subjChips.map(function(p){var v=p[0],l=p[1];return '<button class="chip'+(state.paperSubject===v?' active':'')+'" type="button" data-paper-subject="'+esc(v)+'">'+esc(l)+'</button>'}).join('')
     : '<span class="chip" style="cursor:default;opacity:.7">No subject options</span>';
   var yearList=Object.keys(years).sort(function(a,b){return String(b).localeCompare(String(a))});
   var yearChips=[['all','Any year']].concat(yearList.map(function(y){return [y,y]}));
-  $('paperYearFilters').innerHTML=yearChips.map(function(p){var v=p[0],l=p[1];return '<button class="chip'+(state.paperYear===v?' active':'')+'" type="button" data-paper-year="'+v+'">'+l+'</button>'}).join('');
+  $('paperYearFilters').innerHTML=yearChips.map(function(p){var v=p[0],l=p[1];return '<button class="chip'+(state.paperYear===v?' active':'')+'" type="button" data-paper-year="'+esc(v)+'">'+esc(l)+'</button>'}).join('');
   $('paperAnswerFilters').innerHTML=hasKeys
     ? '<button class="chip'+(state.paperAnswers==='all'?' active':'')+'" type="button" data-paper-answers="all">Any</button>'
       +'<button class="chip'+(state.paperAnswers==='with'?' active':'')+'" type="button" data-paper-answers="with"><i class="fa-solid fa-circle-check"></i> With answer key</button>'
@@ -934,19 +936,19 @@ function renderPapers(){
   var mobileTypeSelect = $('mobilePaperTypeSelect');
   if(mobileTypeSelect){
     mobileTypeSelect.innerHTML = typeChips.map(function(p){
-      return '<option value="' + p[0] + '"' + (state.paperType === p[0] ? ' selected' : '') + '>' + p[1] + '</option>';
+      return '<option value="' + esc(p[0]) + '"' + (state.paperType === p[0] ? ' selected' : '') + '>' + esc(p[1]) + '</option>';
     }).join('');
   }
   var mobileSubjSelect = $('mobilePaperSubjectSelect');
   if(mobileSubjSelect){
     mobileSubjSelect.innerHTML = subjChips.map(function(p){
-      return '<option value="' + p[0] + '"' + (state.paperSubject === p[0] ? ' selected' : '') + '>' + p[1] + '</option>';
+      return '<option value="' + esc(p[0]) + '"' + (state.paperSubject === p[0] ? ' selected' : '') + '>' + esc(p[1]) + '</option>';
     }).join('');
   }
   var mobileYearSelect = $('mobilePaperYearSelect');
   if(mobileYearSelect){
     mobileYearSelect.innerHTML = yearChips.map(function(p){
-      return '<option value="' + p[0] + '"' + (state.paperYear === p[0] ? ' selected' : '') + '>' + p[1] + '</option>';
+      return '<option value="' + esc(p[0]) + '"' + (state.paperYear === p[0] ? ' selected' : '') + '>' + esc(p[1]) + '</option>';
     }).join('');
   }
   var mobileAnsSelect = $('mobilePaperAnswersSelect');
@@ -1147,7 +1149,7 @@ function renderPlanner(){
     var curVal=focusTaskSel.value;
     var openTasks=tasks.filter(function(t){return !t.done});
     focusTaskSel.innerHTML='<option value="">General Study (No task)</option>'+openTasks.map(function(t){
-      return '<option value="'+t.id+'">'+esc(t.title)+'</option>';
+      return '<option value="'+esc(t.id)+'">'+esc(t.title)+'</option>';
     }).join('');
     if(curVal&&openTasks.some(function(t){return t.id===curVal}))focusTaskSel.value=curVal;
   }
@@ -1280,7 +1282,20 @@ function route(){
     parts=['notes',state.cls,state.subj,'all'];
     setTimeout(function(){openPdfViewer(targetPdf.id)},0);
   }
-  var tab=TABS.indexOf(parts[0])!==-1?parts[0]:'home';
+  var rawTab=parts[0];
+  var validTab=TABS.indexOf(rawTab)!==-1;
+  var tab=validTab?rawTab:'home';
+  if(rawTab&&rawTab!=='home'&&!validTab&&rawTab!=='pdf'&&rawTab.indexOf('search?')!==0){
+    setTimeout(function(){
+      var existing=$('lfhsNotFoundNote');if(existing)existing.remove();
+      var host=$('tab-home');if(!host)return;
+      var note=document.createElement('div');note.id='lfhsNotFoundNote';note.className='callout';note.setAttribute('role','status');
+      note.innerHTML='<i class="fa-solid fa-compass" aria-hidden="true"></i><span><h1>Page not found</h1><p>We could not find “#'+esc(rawTab.slice(0,40))+'”. Showing the dashboard instead.</p></span><button type="button" class="btn btn-ghost btn-sm" aria-label="Dismiss" onclick="this.parentElement.remove()">Dismiss</button>';
+      host.insertBefore(note,host.firstChild);
+    },0);
+  } else {
+    var oldNf=$('lfhsNotFoundNote');if(oldNf)oldNf.remove();
+  }
   var changed=tab!==state.tab||!state.ready;
   state.tab=tab;state.ready=true;
   if(tab==='notes'){
@@ -1297,7 +1312,7 @@ function route(){
   clearSearch();
   document.querySelectorAll('.tab-content').forEach(function(s){s.classList.toggle('active',s.id==='tab-'+tab)});
   if(typeof onAiTabShown==='function')onAiTabShown(tab==='ai');
-  var navTab=tab==='papers'||tab==='study'?'notes':tab;
+  var navTab=tab==='papers'?'notes':tab;
   document.querySelectorAll('[data-tab]').forEach(function(a){if(a.dataset.tab===navTab)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   var papersOn=tab==='papers'||(tab==='notes'&&state.type==='papers');
   document.querySelectorAll('[data-seg]').forEach(function(a){
@@ -1385,8 +1400,17 @@ function bindThemeButton(btn){
   btn.addEventListener('keyup',function(e){if(e.key!=='Enter'&&e.key!==' ')return;e.preventDefault();var tap=raf&&!held;stop();if(tap)toggleTheme()});
   btn.addEventListener('click',function(e){if(held&&e.detail){held=false;return}held=false;toggleTheme()});
 }
-function closeMore(){$('moreSheet').hidden=true;$('moreBtn').setAttribute('aria-expanded','false');document.body.classList.remove('sheet-open')}
+var moreLastFocused=null;
+function closeMore(restoreFocus){
+  var sheet=$('moreSheet');if(!sheet||sheet.hidden)return;
+  sheet.hidden=true;$('moreBtn').setAttribute('aria-expanded','false');document.body.classList.remove('sheet-open');
+  if(restoreFocus){var lf=moreLastFocused||$('moreBtn');moreLastFocused=null;if(lf&&lf.isConnected&&lf.focus)try{lf.focus()}catch(e){}}
+}
 
+function syncModalScrollLock(){
+  var anyOpen=!!document.querySelector('.modal-back.show, .pdf-modal-back.show');
+  document.body.classList.toggle('modal-open',anyOpen);
+}
 var lastFocused=null;
 var editingTaskId=null;
 function openTaskModal(){
@@ -1397,17 +1421,18 @@ function openTaskModal(){
     $('modalAddTaskBtn').textContent='Add task';
     $('modalTaskTitle').value='';$('modalTaskDue').value='';
   }
+  $('modalTaskTitle').removeAttribute('aria-invalid');
   lastFocused=document.activeElement;
   $('taskModal').classList.add('show');
-  document.body.classList.add('modal-open');
+  syncModalScrollLock();
   setTimeout(function(){$('modalTaskTitle').focus()},0);
 }
 function closeTaskModal(){
   $('taskModal').classList.remove('show');
-  var pdfOpen=$('pdfModal')&&$('pdfModal').classList.contains('show');
-  if(!pdfOpen)document.body.classList.remove('modal-open');
+  syncModalScrollLock();
   editingTaskId=null;
-  if(lastFocused&&lastFocused.focus)lastFocused.focus();
+  var lf=lastFocused;lastFocused=null;
+  if(lf&&lf.isConnected&&lf.focus){try{lf.focus()}catch(e){}}
 }
 function setDueDateOffset(days, inputId){
   var d=new Date();
@@ -1480,7 +1505,8 @@ document.addEventListener('click',function(e){
   if(e.target.closest('[data-close-task-modal]')||e.target.id==='taskModal'){closeTaskModal();return}
   if(e.target.id==='modalAddTaskBtn'){
     var t=($('modalTaskTitle').value||'').trim();var s=$('modalTaskSubject').value;var d=$('modalTaskDue').value;
-    if(!t){toast('Enter a task');return;}
+    if(!t){$('modalTaskTitle').setAttribute('aria-invalid','true');$('modalTaskTitle').focus();toast('Enter a task');return;}
+    $('modalTaskTitle').removeAttribute('aria-invalid');
     if(editingTaskId){
       var tasks=getTasks();
       var item=tasks.find(function(x){return x.id===editingTaskId});
@@ -1526,7 +1552,7 @@ document.addEventListener('keydown',function(e){
     if($('taskModal')&&$('taskModal').classList.contains('show')){closeTaskModal();return}
     if($('pdfModal')&&$('pdfModal').classList.contains('show')){closePdfModal();return}
     if($('resourceFilterSheet')&&!$('resourceFilterSheet').hidden){closeResourceFilterSheet(true);return}
-    closeMore();hideRecentSearches();if($('searchInput').value)clearSearch();
+    closeMore(true);hideRecentSearches();if($('searchInput').value)clearSearch();
   }
   if((e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey)||((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k')){
     var tag=(e.target&&e.target.tagName||'').toLowerCase();
@@ -1544,9 +1570,16 @@ bindThemeButton($('themeBtn'));
 bindThemeButton($('themeBtn2'));
 $('moreBtn').addEventListener('click',function(){
   var open=$('moreSheet').hidden;
-  $('moreSheet').hidden=!open;
-  $('moreBtn').setAttribute('aria-expanded',open);
-  document.body.classList.toggle('sheet-open',open);
+  if(open){
+    moreLastFocused=document.activeElement;
+    $('moreSheet').hidden=false;
+    $('moreBtn').setAttribute('aria-expanded','true');
+    document.body.classList.add('sheet-open');
+    var first=$('moreSheet').querySelector('a[href],button:not([disabled])');
+    if(first&&first.focus)setTimeout(function(){first.focus()},0);
+  } else {
+    closeMore(true);
+  }
 });
 
 var lastScrollTop=0;

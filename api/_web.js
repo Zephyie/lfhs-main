@@ -1,13 +1,11 @@
 // LFHS Academic Hub - web search helpers for the AI assistant (v25).
 // Pure functions only (no network): the model calls live in chat.js, everything that decides what the student sees lives here so it can be tested.
-// Web search is OFF by default. It runs only when the student turns the Web switch on, or asks for it in words ("search the web for ...").
 
 export const GENERAL_MARK = '[[GENERAL]]';
 export const UNSURE_MARK = '[[UNSURE]]';
 
 /* ---------- 1. Did the student explicitly ask for a web search? ---------- */
-// Deliberately narrow: a topic such as "web search engines" or "internet safety" must NOT switch the web on.
-const NEG = /\b(?:don'?t|do not|dont|without|no need(?: to)?|never|not)\b[^.?!\n]{0,18}\b(?:web|internet|google|online|net)\b/i;
+const NEG_WINDOW = /\b(?:don'?t|do not|dont|without|no need(?: to)?|never|not)\b[^.?!\n]{0,20}$/i;
 const WEB_PATTERNS = [
   /\b(?:search|google|look\s*up|look\s+(?:it|this|that)\s+up|lookup|find|check|browse|research)\b[^.?!\n]{0,40}\b(?:on|in|from|using|via|through)\s+(?:the\s+)?(?:web|internet|net|google)\b/i,
   /\b(?:search|look\s*up|look\s+(?:it|this|that)\s+up|lookup|find|check|google)\b[^.?!\n]{0,40}\bonline\b\s*(?:[.,!?]|$|please\b|pls\b|for me\b|now\b|and\b)/i,
@@ -18,7 +16,7 @@ const WEB_PATTERNS = [
   /\buse\s+(?:the\s+)?(?:web|internet|google)\b(?!\s+(?:safely|safety|browser))/i,
   /(?:^|[\s,;:])(?:do|run|make|try|with|via|please|pls)\s+(?:a\s+)?(?:web|internet|google|online)\s+search\b(?!\s+engine)/i,
   /^\s*(?:web|internet|google)\s+search\s*[:\-\u2013]/i,
-  // Malayalam: "search on the web / internet / Google" and "web search"
+  // Malayalam
   /(?:വെബിൽ|വെബ്ബിൽ|ഇന്റർനെറ്റിൽ|ഓൺലൈനിൽ|ഗൂഗിളിൽ)[^.?!\n]{0,30}(?:തിരയ|തിരഞ്ഞ|നോക്ക|അന്വേഷ|സെർച്ച്)/,
   /(?:വെബ്|ഇന്റർനെറ്റ്|ഓൺലൈൻ|ഗൂഗിൾ)\s*(?:സെർച്ച്|തിരച്ചിൽ)/,
   // Hindi
@@ -27,13 +25,21 @@ const WEB_PATTERNS = [
 ];
 export function wantsWeb(text) {
   const t = String(text || '').slice(0, 600);
-  if (!t.trim() || NEG.test(t)) return false;
-  return WEB_PATTERNS.some((re) => re.test(t));
+  if (!t.trim()) return false;
+  for (const re of WEB_PATTERNS) {
+    const m = re.exec(t);
+    if (!m) continue;
+    // Check negation only in the local window right before the matched trigger (not an unrelated clause earlier in the sentence).
+    const before = t.slice(Math.max(0, m.index - 28), m.index);
+    const localNeg = NEG_WINDOW.test(before) || /\b(?:don'?t|do not|dont|never|not|without)\b[^.?!\n]{0,14}\b(?:web|internet|google|online|net)\b/i.test(m[0]);
+    if (!localNeg) return true;
+  }
+  return false;
 }
 
 /* ---------- 2. Honesty: markers and plain-words detection ---------- */
 export const stripMarks = (s) => String(s || '').split(GENERAL_MARK).join('').split(UNSURE_MARK).join('');
-const UNSURE_WORDS = /\b(?:i\s*(?:'m|am)\s+(?:not\s+(?:fully\s+|completely\s+|entirely\s+|really\s+)?(?:sure|certain))|i\s+(?:do\s*not|don'?t)\s+(?:know|have\s+enough)|i\s+(?:could\s*not|couldn'?t|can'?t|cannot)\s+(?:find|confirm|verify))\b/i;
+const UNSURE_WORDS = /(?:\b(?:i\s*(?:'m|am)\s+(?:not\s+(?:fully\s+|completely\s+|entirely\s+|really\s+)?(?:sure|certain))|i\s+(?:do\s*not|don'?t)\s+(?:know|have\s+enough)|i\s+(?:could\s*not|couldn'?t|can'?t|cannot)\s+(?:find|confirm|verify))\b|എനിക്ക്\s*ഉറപ്പില്ല|ഉറപ്പിച്ചു\s*പറയാനാകില്ല|मुझे\s*(?:यकीन|पक्का)\s*नहीं|स्पष्ट\s*नहीं\s*कह\s*सकता)/i;
 export const looksUnsure = (reply) => UNSURE_WORDS.test(String(reply || ''));
 
 /* ---------- 3. Prompt for web answers ---------- */
@@ -52,8 +58,8 @@ export const WEB_DOWN = 'I could not reach the web just now, so I cannot check t
 export function domainOf(url) {
   try { return new URL(String(url)).hostname.replace(/^www\./, ''); } catch (e) { return ''; }
 }
-// Gemini returns byte offsets (UTF-8) into the answer and the list of pages that support each part. We number the pages in order of first use
-// and insert [1][2] markers after the supported sentences, so every marker maps to a real link.
+const HOST_RE = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/i;
+
 export function applyGrounding(text, gm) {
   const src = String(text || '');
   const chunks = Array.isArray(gm && gm.groundingChunks) ? gm.groundingChunks : [];
@@ -62,14 +68,17 @@ export function applyGrounding(text, gm) {
   const queries = Array.isArray(gm && gm.webSearchQueries) ? gm.webSearchQueries.filter((q) => typeof q === 'string').slice(0, 5) : [];
   const rc = gm && gm.searchEntryPoint && typeof gm.searchEntryPoint.renderedContent === 'string' ? gm.searchEntryPoint.renderedContent.slice(0, 20000) : '';
   const buf = Buffer.from(src, 'utf8');
-  const marks = new Map(); // byte offset -> chunk indexes
+  const marks = new Map();
   for (const sp of supports) {
-    const end = Number(sp && sp.segment && sp.segment.endIndex);
+    let end = Number(sp && sp.segment && sp.segment.endIndex);
     if (!Number.isInteger(end) || end <= 0 || end > buf.length) continue;
-    if (end < buf.length && (buf[end] & 0xc0) === 0x80) continue; // would cut a character in half
+    // Snap forward past UTF-8 continuation bytes instead of dropping Malayalam/Hindi citations.
+    while (end < buf.length && (buf[end] & 0xc0) === 0x80) end++;
     const idxs = (Array.isArray(sp.groundingChunkIndices) ? sp.groundingChunkIndices : []).filter((i) => Number.isInteger(i) && pages[i]);
     if (!idxs.length) continue;
-    const cur = marks.get(end) || []; for (const i of idxs) if (!cur.includes(i)) cur.push(i); marks.set(end, cur);
+    const cur = marks.get(end) || [];
+    for (const i of idxs) if (!cur.includes(i)) cur.push(i);
+    marks.set(end, cur);
   }
   const order = [...marks.keys()].sort((a, b) => a - b);
   const num = new Map();
@@ -81,7 +90,21 @@ export function applyGrounding(text, gm) {
     pos = at;
   }
   out += buf.subarray(pos).toString('utf8');
-  const mk = (i, n, cited) => ({ n, title: String(pages[i].title || domainOf(pages[i].uri)).slice(0, 80), url: pages[i].uri, domain: String(pages[i].title || domainOf(pages[i].uri)).slice(0, 60), cited });
+  const mk = (i, n, cited) => {
+    const uriHost = domainOf(pages[i].uri);
+    const rawTitle = String(pages[i].title || '').trim();
+    const rawTitleLow = rawTitle.toLowerCase().replace(/^www\./, '');
+    const isGoogleRedirect = uriHost === 'vertexaisearch.cloud.google.com';
+    const matchesHost = rawTitleLow === uriHost || rawTitleLow.endsWith('.' + uriHost);
+    const safeDomain = HOST_RE.test(rawTitleLow) && (isGoogleRedirect || matchesHost) ? rawTitleLow : uriHost;
+    return {
+      n,
+      title: String(rawTitle || uriHost).slice(0, 80),
+      url: pages[i].uri,
+      domain: String(safeDomain || uriHost).slice(0, 60),
+      cited,
+    };
+  };
   const sources = [...num.entries()].sort((a, b) => a[1] - b[1]).map(([i, n]) => mk(i, n, true));
   const others = []; let k = sources.length;
   pages.forEach((p, i) => { if (p && !num.has(i) && others.length < 5) others.push(mk(i, ++k, false)); });
@@ -89,8 +112,6 @@ export function applyGrounding(text, gm) {
 }
 
 /* ---------- 5. Groq browser search (fallback engine) ---------- */
-// Groq's answer carries markers such as 【2†L6-L10】 that point into the model's own browsing session, not into a link list. We strip them and
-// list the pages the search touched; because claims cannot be tied to a page, the answer is always shown as "check the links".
 export const stripBrowserMarks = (t) => String(t || '').replace(/\u3010[^\u3011]{0,80}\u3011/g, '').replace(/[ \t]+([.,;:!?])/g, '$1').replace(/[ \t]{2,}/g, ' ').trim();
 export function groqBrowserSources(message) {
   const seen = new Map();

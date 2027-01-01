@@ -32,12 +32,15 @@ r = call({ q: 'zzzzqqqq', cls: '10' }); assert.equal(r.code, 200); assert.deepEq
 assert.deepEqual(call({ q: 'gene zebra', cls: '10' }).body.results, []);           // one of two words missing -> nothing
 assert.ok(call({ q: 'gene editing', cls: '10' }).body.results.length >= 1);
 assert.deepEqual(call({ q: 'പ്രകാശസംശ്ലേഷണം', cls: '10' }).body.results.filter((x) => !/പ്രകാശസംശ്ലേഷ/.test(x.snippet)), []);  // no unrelated Malayalam pages
+assert.deepEqual(termsOf("what is Ohm's law?"), ['ohm', 'law']);
+assert.deepEqual(new Set(termsOf('pH scale')), new Set(['ph', 'scale']));
 assert.deepEqual(termsOf("Ohm's law, conductor!"), ['ohm', 'law', 'conductor']);
-assert.deepEqual(termsOf('ab'), ['ab']);
+assert.deepEqual(termsOf('ab'), []);
+assert.deepEqual(termsOf('ac'), ['ac']);
 assert.deepEqual(termsOf('photosynthesis'), ['photosynthesis']);
-assert.deepEqual(termsOf('conducting'), ['conduct']);
-assert.deepEqual(termsOf('പ്രകാശസംശ്ലേഷണം'), ['പ്രകാശസംശ്ലേഷണ']);
-assert.deepEqual(termsOf('പുസ്തകത്തിന്റെ'), ['പുസ്തക']);
+assert.deepEqual(termsOf('conducting'), ['conducting']);
+assert.deepEqual(termsOf('പ്രകാശസംശ്ലേഷണം'), ['പ്രകാശസംശ്ലേഷണം']);
+assert.deepEqual(termsOf('പുസ്തകത്തിന്റെ'), ['പുസ്തകത്തിന്റെ']);
 assert.deepEqual(termsOf('അവന്\u200d'), ['അവൻ']);
 assert.deepEqual(termsOf('पढ\u093cने'), ['पढ़ने']);
 

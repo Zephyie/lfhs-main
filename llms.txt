@@ -1,0 +1,17 @@
+# LFHS Academic Hub
+
+> Free, student-built academic portal for Little Flower High School, Panaikulam (Kerala State SCERT syllabus, Classes 8, 9, 10 & SSLC — School Code 25105).
+
+Canonical URL: https://lfhs-site.vercel.app
+
+## What this site provides
+- **595 verified free PDFs** (textbooks, chapter-wise notes, model exam papers, previous year papers, question banks, worksheets) in English, Malayalam, and Hindi.
+- **In-app PDF reader** with dark reader mode, page zoom, and direct deep links (`/#pdf/LFHS-001`).
+- **Textbook-grounded AI study assistant** (`/#ai`) with inline page citations, English/Malayalam/Hindi support, streaming, and opt-in web search.
+- **Study tools**: timed Mock Exam simulator (`/#papers`), Study Planner & Focus Timer (`/#planner`), spaced-repetition Flashcards & Practice Quizzes (`/#quiz`), Formulas & Laws, Malayalam–English Glossary, VICTERS First Bell playlists, SSLC Focus Guidance, PictoBlox/ICT Coding Corner (`/#coding`), and Career Guidance (`/#careers`).
+- **Interactive pages**: [About](https://lfhs-site.vercel.app/about) and [Antigravity Universe](https://lfhs-site.vercel.app/antigravity).
+
+## Subject Library Index
+- [Sitemap](https://lfhs-site.vercel.app/sitemap.xml) lists every crawlable class-and-subject shard under `https://lfhs-site.vercel.app/library/class-<cls>-<subj>`.
+- Classes covered: `8`, `9`, `10`, plus bridge material `8-9`.
+- Subjects covered: Physics, Chemistry, Biology, Basic Science (Class 8), Mathematics, Social Science, English, Malayalam, Hindi, ICT, Art/Health/Work Education, Career Guidance, and Exam Blueprints.

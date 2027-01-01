@@ -87,7 +87,10 @@ else {
     if (notNfc) (Object.keys(tot).length ? bad : warn)(f + ': ' + notNfc + ' chunks are not NFC-normalised' + (Object.keys(tot).length ? '' : ' (English: harmless, a re-ingest normalises them)'));
     if (junk) { (langJunk ? bad : warn)(f + ': ' + junk + ' chunks contain replacement or private-use characters' + (langJunk ? ' (legacy-font garbage in a Malayalam/Hindi book)' : ' (usually Word bullet symbols: harmless, a re-ingest cleans them)')); }
     for (const id of Object.keys(tot)) { const ratio = own[id] / Math.max(1, tot[id]); if (ratio < 0.3) bad(f + ': ' + id + ' is marked ' + s.res[id].medium + ' but only ' + Math.round(100 * ratio) + '% of its text is in that script'); }
-    for (const [id, m] of Object.entries(s.res)) { if ((m.status || 'ok') !== 'ok' && !String(id).startsWith('SYN-')) (/^eng/i.test(m.medium || 'english') ? warn : bad)(f + ': ' + id + ' has status "' + m.status + '"'); }
+    for (const [id, m] of Object.entries(s.res)) {
+      if ((m.status || 'ok') !== 'ok' && !String(id).startsWith('SYN-')) (/^eng/i.test(m.medium || 'english') ? warn : bad)(f + ': ' + id + ' has status "' + m.status + '"');
+      else if ((m.status || 'ok') === 'ok' && Number(m.chunks) === 0 && !String(id).startsWith('SYN-')) warn(f + ': ' + id + ' has status "ok" but 0 chunks');
+    }
     if (badRows) bad(f + ': ' + badRows + ' malformed chunk rows'); if (badRefs) bad(f + ': ' + badRefs + ' chunks point at resource IDs that are not in data/pdfs.js'); if (badPage) bad(f + ': ' + badPage + ' chunks cite a page beyond the PDF length');
     if (!badRows && !badRefs && !badPage) ok(f + ': ' + s.c.length + ' chunks, ' + Object.keys(s.res).length + ' resources, ' + (size / 1024).toFixed(0) + ' KB');
   }
@@ -130,8 +133,16 @@ try {
 /* ---- vercel.json ---- */
 try {
   const v = JSON.parse(read('vercel.json')); ok('vercel.json is valid JSON');
+  const KB_GLOB = 'api/_kb/{index.json,[0-9]*.json,postings-*.json}';
   const inc = v.functions && v.functions['api/chat.js'] && v.functions['api/chat.js'].includeFiles;
-  if (inc !== 'api/_kb/**') bad('vercel.json: api/chat.js must have includeFiles "api/_kb/**" (found ' + JSON.stringify(inc) + ')'); else ok('vercel.json bundles api/_kb/** with the AI function');
+  if (inc !== KB_GLOB && inc !== 'api/_kb/**') bad('vercel.json: api/chat.js must bundle library files (expected "' + KB_GLOB + '", found ' + JSON.stringify(inc) + ')');
+  else if (inc === 'api/_kb/**') warn('vercel.json: api/chat.js bundles all of api/_kb/** (including ingest-report.json)');
+  else ok('vercel.json bundles library shards + postings with api/chat.js');
+  const tsInc = v.functions && v.functions['api/textsearch.js'] && v.functions['api/textsearch.js'].includeFiles;
+  if (tsInc !== KB_GLOB && tsInc !== 'api/_kb/**') bad('vercel.json: api/textsearch.js must bundle library files (found ' + JSON.stringify(tsInc) + ')');
+  else ok('vercel.json bundles library shards + postings with api/textsearch.js');
+  if (!existsSync('api/ice.js')) bad('api/ice.js is missing');
+  else ok('api/ice.js exists');
   const ign = existsSync('.vercelignore') ? read('.vercelignore') : '';
   if (/^\s*(api|api\/_kb|_kb)\s*$/m.test(ign)) bad('.vercelignore excludes the library'); else ok('.vercelignore does not exclude api/_kb');
 } catch (e) { bad('vercel.json: ' + e.message); }
@@ -140,7 +151,7 @@ try {
 const envFiles = readdirSync('.').filter((f) => /^\.env/.test(f));
 if (envFiles.length) warn('env files present in the folder: ' + envFiles.join(', ') + ' (they must not be committed; check .gitignore)'); else ok('no .env files in the folder');
 const gi = existsSync('.gitignore') ? read('.gitignore') : ''; if (!/\.env/.test(gi)) warn('.gitignore does not list .env files');
-const PAT = [/gsk_[A-Za-z0-9]{20,}/, /AIza[0-9A-Za-z_-]{30,}/, /sk-or-v1-[A-Za-z0-9]{20,}/, /eyJhbGciOi[A-Za-z0-9_-]{40,}\.[A-Za-z0-9_-]{20,}\./, /sb_secret_[A-Za-z0-9_-]{10,}/];
+const PAT = [/gsk_[A-Za-z0-9]{20,}/, /AIza[0-9A-Za-z_-]{30,}/, /sk-or-v1-[A-Za-z0-9]{20,}/, /\bsk-[A-Za-z0-9_-]{20,}/, /ghp_[A-Za-z0-9]{20,}/, /github_pat_[A-Za-z0-9_]{20,}/, /eyJhbGciOi[A-Za-z0-9_-]{40,}\.[A-Za-z0-9_-]{20,}\./, /sb_secret_[A-Za-z0-9_-]{10,}/];
 let leaks = 0;
 (function walk(d) { for (const f of readdirSync(d)) { if (['.git', 'node_modules', 'pdfs'].includes(f)) continue; const p = join(d, f); const st = statSync(p); if (st.isDirectory()) { walk(p); continue; } if (st.size > 3 * 1048576 || !['.js', '.mjs', '.html', '.json', '.md', '.yml', '.txt', '.css', '.webmanifest', '.py'].includes(extname(f))) continue; const t = read(p); for (const re of PAT) if (re.test(t)) { leaks++; bad('possible API key in ' + p); break; } } })('.');
 if (!leaks) ok('no API keys found in source files');

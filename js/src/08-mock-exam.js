@@ -3,7 +3,7 @@
    self-marking against the answer key, and a saved history. Timing and scoring rules live in lib/mockexam.js (unit-tested);
    this file is the screens. Entry points: the "Mock exam" button on the Papers tab and the "Timed" button on a paper card.
    Everything here is declared before the start-up calls in 09-pwa-reader.js run. */
-var MX={rules:null,rulesP:null,draft:null,active:null,view:'',timer:0,lastPhase:'',warned:{},arm:{},wake:null,lastFocus:null};
+var MX={rules:null,rulesP:null,draft:null,active:null,view:'',timer:0,lastPhase:'',warned:{},arm:{},wake:null,wakeWanted:false,lastFocus:null};
 var MX_HIST_KEY='lfhs.mockExams',MX_ACTIVE_KEY='lfhs.mockActive';
 
 function mxNow(){return Date.now()}
@@ -47,9 +47,10 @@ function mxShow(){
 }
 function mxHide(){
   $('mockModal').classList.remove('show');
-  if(!mxReaderOpen()&&!$('taskModal').classList.contains('show'))document.body.classList.remove('modal-open');
+  if(!document.querySelector('.modal-back.show, .pdf-modal-back.show'))document.body.classList.remove('modal-open');
   MX.view='';mxSync();
-  if(MX.lastFocus&&MX.lastFocus.focus&&document.contains(MX.lastFocus))MX.lastFocus.focus();
+  var lf=MX.lastFocus;MX.lastFocus=null;
+  if(lf&&lf.isConnected&&lf.focus){try{lf.focus()}catch(e){}}
 }
 function mxRender(){
   var body=$('mockBody'),title=$('mockTitle');
@@ -121,13 +122,13 @@ function mxStart(){
   MX.active=LFHSMock.create({paperId:d.paperId,mode:d.mode,mins:d.mins,coolMins:d.cool,total:d.total,questions:d.q,now:mxNow()});
   MX.active.timeUp=false;MX.warned={};MX.lastPhase='';MX.arm={};
   mxSave();mxHide();MX.draft=null;
-  openPdfViewer(MX.active.paperId);
+  openPdfViewer(MX.active.paperId,1);
   mxStartTick();mxWake(true);
   mxRenderBar();mxSync();
   var ph=LFHSMock.phase(MX.active,mxNow());
   toast(ph.name==='cool'?'Cool-off time. Read the paper carefully.':'Exam started. Good luck!');
 }
-function mxStartTick(){clearInterval(MX.timer);MX.timer=setInterval(mxTick,250);mxTick()}
+function mxStartTick(){clearInterval(MX.timer);MX.timer=setInterval(mxTick,1000);mxTick()}
 function mxStopTick(){clearInterval(MX.timer);MX.timer=0}
 function mxTick(){
   var s=MX.active;if(!s||s.submittedAt){mxStopTick();return}
@@ -179,7 +180,7 @@ function mxResume(){
   var s=MX.active;if(!s)return;
   if(s.submittedAt){MX.view='result';mxShow();return}
   mxHide();
-  if(!mxReaderOpen())openPdfViewer(s.paperId);
+  if(!mxReaderOpen())openPdfViewer(s.paperId,1);
   if(!MX.timer)mxStartTick();
   mxWake(true);mxRenderBar();mxSync();
 }
@@ -189,8 +190,12 @@ function mxDiscard(){
   mxHide();toast('Mock exam discarded.');
 }
 function mxWake(on){
+  MX.wakeWanted=!!on;
   try{
-    if(on&&navigator.wakeLock&&!MX.wake)navigator.wakeLock.request('screen').then(function(l){MX.wake=l;l.addEventListener('release',function(){MX.wake=null})}).catch(function(){});
+    if(on&&navigator.wakeLock&&!MX.wake)navigator.wakeLock.request('screen').then(function(l){
+      if(!MX.wakeWanted){try{l.release()}catch(e){}return}
+      MX.wake=l;l.addEventListener('release',function(){MX.wake=null});
+    }).catch(function(){});
     else if(!on&&MX.wake){MX.wake.release();MX.wake=null}
   }catch(e){}
 }
@@ -275,7 +280,7 @@ function mxAct(act,v,el){
   if(act==='new'){openMockSetup();return}
   if(act==='save'){mxSaveResult();return}
   if(act==='key'){var id=v;mxHide();openPdfViewer(id);return}
-  if(act==='paper'){var s=MX.active;if(s){mxHide();openPdfViewer(s.paperId)}return}
+  if(act==='paper'){var s=MX.active;if(s){mxHide();openPdfViewer(s.paperId,1)}return}
   if(act==='del'){
     var key='del'+v;
     if(MX.arm[key]&&mxNow()<MX.arm[key]){store.set(MX_HIST_KEY,mxHistory().filter(function(e){return e.id!==v}));MX.arm[key]=0;mxRender();toast('Result deleted.');return}
@@ -306,8 +311,8 @@ document.addEventListener('input',function(e){
 document.addEventListener('change',function(e){var t=e.target;if(t&&t.id==='mockSubj'&&MX.draft){MX.draft.subj=t.value;MX.draft.paperId='';MX.draft.pick=true;mxRender()}});
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&mxDialogOpen()){e.stopPropagation();mxHide()}},true);
 document.addEventListener('visibilitychange',function(){
-  if(document.visibilityState!=='visible')return;
-  if(mxRunning()){mxTick();mxWake(true)}
+  if(document.visibilityState!=='visible'){mxStopTick();return}
+  if(mxRunning()){if(!MX.timer)mxStartTick();else mxTick();if(MX.wakeWanted)mxWake(true)}
 });
 window.addEventListener('pageshow',function(){if(mxRunning())mxTick()});
 

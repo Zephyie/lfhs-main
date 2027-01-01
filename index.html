@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover">
 <title>LFHS Hub — Academic Resources for Classes 8–10</title>
 <meta name="description" content="Kerala syllabus study resources for Classes 8-10: notes, textbooks, question papers, answer keys, coding projects and career guidance.">
-<meta name="theme-color" content="#0071e3">
+<meta name="theme-color" content="#4338ca" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a16" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#4338ca">
 
 <link rel="canonical" href="https://lfhs-site.vercel.app/">
 
@@ -27,22 +29,51 @@
 <meta name="twitter:image" content="https://lfhs-site.vercel.app/pictures/og-image-2.jpg">
 
 <link rel="icon" type="image/svg+xml" href="/pictures/favicon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="/pictures/favicon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/pictures/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
 
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
-  "@type": "WebSite",
-  "name": "LFHS Hub",
-  "alternateName": ["LFHS Academic Hub", "LFHS", "lfhs-site.vercel.app"],
-  "url": "https://lfhs-site.vercel.app/"
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://lfhs-site.vercel.app/#website",
+      "name": "LFHS Hub",
+      "alternateName": ["LFHS Academic Hub", "LFHS", "lfhs-site.vercel.app"],
+      "url": "https://lfhs-site.vercel.app/",
+      "potentialAction": {
+        "@type": "SearchAction",
+        "target": "https://lfhs-site.vercel.app/#search?q={search_term_string}",
+        "query-input": "required name=search_term_string"
+      }
+    },
+    {
+      "@type": "School",
+      "@id": "https://lfhs-site.vercel.app/#school",
+      "name": "Little Flower High School, Panaikulam",
+      "identifier": "25105",
+      "address": {
+        "@type": "PostalAddress",
+        "addressLocality": "Panaikulam",
+        "addressRegion": "Kerala",
+        "addressCountry": "IN"
+      },
+      "sameAs": [
+        "https://youtube.com/@lfhspanaikulam",
+        "https://instagram.com/lfhspanaikulam",
+        "https://schoolwiki.in/Little_Flower_H._S._Panaikulam"
+      ]
+    }
+  ]
 }
 </script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Malayalam:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Malayalam:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 <script>try{var d=document.documentElement,s=localStorage;if((s.getItem('lfhs.palette')||'').indexOf('volt')>-1)d.dataset.palette='volt';if((s.getItem('lfhs.theme')||'').indexOf('dark')>-1)d.dataset.theme='dark'}catch(e){}</script>
 <link rel="stylesheet" href="/styles/tokens.css">
@@ -53,8 +84,9 @@
 <style>
 /* Authoritative CSS tokens live in /styles/tokens.css */
 *{box-sizing:border-box;margin:0;padding:0}
-html{scroll-behavior:smooth;width:100%;font-family:'Inter','Noto Sans Malayalam',system-ui,-apple-system,'Segoe UI',sans-serif}
+html{scroll-behavior:smooth;width:100%;font-family:'Inter','Noto Sans Malayalam','Noto Sans Devanagari',system-ui,-apple-system,'Segoe UI',sans-serif}
 :lang(ml){line-height:1.75}
+:lang(hi){line-height:1.7}
 body{background:var(--bg);color:var(--text-main);line-height:1.55;font-size:var(--fs-base);-webkit-text-size-adjust:100%;overflow-x:hidden;width:100%}
 a{color:inherit;text-decoration:none}button{font:inherit;cursor:pointer}img,svg{max-width:100%}
 a,button,.chip,.nav-btn,.btn,.tile,.social-card,.bottom-nav a,.bottom-nav button,.sheet a,.sheet button{touch-action:manipulation}
@@ -87,7 +119,7 @@ body.sheet-open,body.modal-open,body.intro-open{overflow:hidden}
 .icon-btn{width:42px;height:42px;flex-shrink:0;border-radius:50%;border:1px solid var(--border);background:var(--card-bg);color:var(--text-main);display:inline-flex;align-items:center;justify-content:center;transition:background .15s}
 .icon-btn:hover{background:var(--surface-2);color:var(--text-heading)}
 .app-container{max-width:1280px;margin:1.5rem auto 2rem;padding:0 1.5rem;display:grid;grid-template-columns:232px minmax(0,1fr);gap:2rem}
-.sidebar{display:flex;flex-direction:column;gap:.25rem;position:sticky;top:88px;align-self:start}
+.sidebar{display:flex;flex-direction:column;gap:.25rem;position:sticky;top:calc(var(--header-h, 76px) + 12px);align-self:start;max-height:calc(100dvh - var(--header-h, 76px) - 24px);overflow-y:auto;scrollbar-width:thin}
 .nav-section-label{font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted);padding:.75rem 1rem .35rem}
 .nav-btn{display:flex;align-items:center;gap:12px;padding:.65rem 1rem;border-radius:var(--r-md);border:1px solid transparent;background:transparent;font-size:.9rem;font-weight:500;color:var(--text-muted);transition:background .15s,color .15s;text-align:left;width:100%}
 .nav-btn i{width:18px;text-align:center;font-size:.9rem}
@@ -2348,19 +2380,19 @@ body.ab-open .ab-exit{display:inline-flex}
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
             <div>
               <label for="mobilePaperTypeSelect" style="display:block;font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-muted);margin-bottom:4px;">Exam Type</label>
-              <select id="mobilePaperTypeSelect" class="form-select paper-select" style="width:100%;min-height:44px;height:44px;padding:0 8px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface-2);color:var(--text-heading);font-size:13px;box-sizing:border-box;"></select>
+              <select id="mobilePaperTypeSelect" aria-label="Exam type filter" class="form-select paper-select" style="width:100%;min-height:44px;height:44px;padding:0 8px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface-2);color:var(--text-heading);font-size:16px;box-sizing:border-box;"></select>
             </div>
             <div>
               <label for="mobilePaperSubjectSelect" style="display:block;font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-muted);margin-bottom:4px;">Subject</label>
-              <select id="mobilePaperSubjectSelect" class="form-select paper-select" style="width:100%;min-height:44px;height:44px;padding:0 8px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface-2);color:var(--text-heading);font-size:13px;box-sizing:border-box;"></select>
+              <select id="mobilePaperSubjectSelect" aria-label="Subject filter" class="form-select paper-select" style="width:100%;min-height:44px;height:44px;padding:0 8px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface-2);color:var(--text-heading);font-size:16px;box-sizing:border-box;"></select>
             </div>
             <div>
               <label for="mobilePaperYearSelect" style="display:block;font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-muted);margin-bottom:4px;">Year</label>
-              <select id="mobilePaperYearSelect" class="form-select paper-select" style="width:100%;min-height:44px;height:44px;padding:0 8px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface-2);color:var(--text-heading);font-size:13px;box-sizing:border-box;"></select>
+              <select id="mobilePaperYearSelect" aria-label="Year filter" class="form-select paper-select" style="width:100%;min-height:44px;height:44px;padding:0 8px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface-2);color:var(--text-heading);font-size:16px;box-sizing:border-box;"></select>
             </div>
             <div>
               <label for="mobilePaperAnswersSelect" style="display:block;font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-muted);margin-bottom:4px;">Answer Key</label>
-              <select id="mobilePaperAnswersSelect" class="form-select paper-select" style="width:100%;min-height:44px;height:44px;padding:0 8px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface-2);color:var(--text-heading);font-size:13px;box-sizing:border-box;"></select>
+              <select id="mobilePaperAnswersSelect" aria-label="Answer key filter" class="form-select paper-select" style="width:100%;min-height:44px;height:44px;padding:0 8px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface-2);color:var(--text-heading);font-size:16px;box-sizing:border-box;"></select>
             </div>
           </div>
           <div style="margin-top:10px;display:flex;justify-content:flex-end;">
@@ -2401,7 +2433,7 @@ body.ab-open .ab-exit{display:inline-flex}
           <div class="focus-actions">
             <div class="focus-task-row">
               <label for="focusTaskSelect" class="sr-only">Link to task</label>
-              <select id="focusTaskSelect" class="focus-task-select" style="min-height:36px;padding:.3rem .6rem;border:1px solid var(--border);border-radius:var(--r-md);background:var(--bg);color:var(--text-heading);font-size:.82rem;">
+              <select id="focusTaskSelect" aria-label="Link focus timer to task" class="focus-task-select" style="min-height:36px;padding:.3rem .6rem;border:1px solid var(--border);border-radius:var(--r-md);background:var(--bg);color:var(--text-heading);font-size:.82rem;">
                 <option value="">General Study (No task)</option>
               </select>
             </div>
@@ -2438,7 +2470,7 @@ body.ab-open .ab-exit{display:inline-flex}
           </div>
           <div style="flex:0 1 160px;">
             <label class="control-label" for="taskSubject">Subject</label>
-            <select id="taskSubject" style="width:100%;min-height:42px;padding:.5rem .85rem;border:1px solid var(--border);border-radius:var(--r-md);background:var(--bg);color:var(--text-heading);font-size:16px;"></select>
+            <select id="taskSubject" aria-label="Task subject" style="width:100%;min-height:42px;padding:.5rem .85rem;border:1px solid var(--border);border-radius:var(--r-md);background:var(--bg);color:var(--text-heading);font-size:16px;"></select>
           </div>
           <button id="addTaskBtn" class="btn btn-primary" type="button" style="align-self:flex-start;margin-top:1.45rem;"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add task</button>
         </div>
@@ -2486,7 +2518,7 @@ body.ab-open .ab-exit{display:inline-flex}
         <div style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:flex-end;">
           <div style="flex:0 1 190px;">
             <label class="control-label" for="quizSubj">Subject</label>
-            <select id="quizSubj" style="width:100%;min-height:42px;padding:.5rem .85rem;border:1px solid var(--border);border-radius:var(--r-md);background:var(--bg);color:var(--text-heading);font-size:16px;"></select>
+            <select id="quizSubj" aria-label="Quiz subject" style="width:100%;min-height:42px;padding:.5rem .85rem;border:1px solid var(--border);border-radius:var(--r-md);background:var(--bg);color:var(--text-heading);font-size:16px;"></select>
           </div>
           <div style="flex:1 1 220px;">
             <label class="control-label" for="quizTopic">Topic or chapter</label>
@@ -2698,19 +2730,19 @@ body.ab-open .ab-exit{display:inline-flex}
         <div class="campus-gallery">
           <div class="gallery-card">
             <div class="gallery-icon-wrap"><i class="fa-solid fa-school"></i></div>
-            <div class="gallery-meta"><h4>Main Campus &amp; Library</h4><p>The profile lists 24 classrooms across three floors and a digital library.</p></div>
+            <div class="gallery-meta"><h3>Main Campus &amp; Library</h3><p>The profile lists 24 classrooms across three floors and a digital library.</p></div>
           </div>
           <div class="gallery-card">
             <div class="gallery-icon-wrap"><i class="fa-solid fa-laptop-code"></i></div>
-            <div class="gallery-meta"><h4>Digital Learning</h4><p>The profile includes a high-school IT lab and the Little Kites student group.</p></div>
+            <div class="gallery-meta"><h3>Digital Learning</h3><p>The profile includes a high-school IT lab and the Little Kites student group.</p></div>
           </div>
           <div class="gallery-card">
             <div class="gallery-icon-wrap"><i class="fa-solid fa-masks-theater"></i></div>
-            <div class="gallery-meta"><h4>Arts &amp; Student Activities</h4><p>Listed activities include Vidyarangam, Scout &amp; Guides, Red Cross, and other clubs.</p></div>
+            <div class="gallery-meta"><h3>Arts &amp; Student Activities</h3><p>Listed activities include Vidyarangam, Scout &amp; Guides, Red Cross, and other clubs.</p></div>
           </div>
           <div class="gallery-card">
             <div class="gallery-icon-wrap"><i class="fa-solid fa-medal"></i></div>
-            <div class="gallery-meta"><h4>Sports &amp; Campus</h4><p>The profile includes a basketball court and school photos. Use the linked profile for the photo gallery.</p></div>
+            <div class="gallery-meta"><h3>Sports &amp; Campus</h3><p>The profile includes a basketball court and school photos. Use the linked profile for the photo gallery.</p></div>
           </div>
         </div>
       </div>
@@ -2727,10 +2759,10 @@ body.ab-open .ab-exit{display:inline-flex}
         <article class="abx-card abx-r"><h3>What you can do with it</h3><p>Plan your study and run a focus timer, practise with quizzes, flashcards and timed mock exams, and ask an AI Study Assistant that shows the textbook pages it used, in English and Malayalam.</p></article>
         <article class="abx-card abx-r"><h3>Who it is for</h3><p>It was created by students of LFHS (school code 25105), and students from every school are welcome to use it.</p></article>
         <figure class="abx-video abx-r">
-          <video controls playsinline preload="none" poster="/media/lfhs-ad-poster.jpg" aria-label="LFHS Academic Hub, 30 second overview"><source src="/media/lfhs-ad-720.mp4" type="video/mp4"></video>
+          <video controls playsinline preload="none" poster="/media/lfhs-ad-poster.jpg" aria-label="LFHS Academic Hub, 30 second overview" aria-describedby="abxVideoDesc"><source src="/media/lfhs-ad-720.mp4" type="video/mp4"></video>
           <button type="button" class="abx-play" id="abxPlay" aria-label="Play the 30 second overview"><i>&#9654;</i></button>
         </figure>
-        <p class="abx-cap abx-r">A 30-second overview. Sound on.</p>
+        <p class="abx-cap abx-r" id="abxVideoDesc">A 30-second overview of LFHS Academic Hub (notes, textbooks, question papers, planner, quizzes and AI assistant). Sound on.</p>
         <section class="abx-cz abx-r" aria-label="Agentic Chaos">
           <p class="abx-w">The Hub's pages were laid out step by step by a team of AI agents. Press the button to watch that build run again. The page will change while it plays.</p>
           <div class="abx-bw" id="abxBw"><button type="button" class="abx-btn" id="abxChaos">Agentic Chaos</button><svg class="abx-thorns" id="abxThorns" aria-hidden="true"></svg><svg class="abx-roots" id="abxRoots" aria-hidden="true"></svg></div>
@@ -2787,7 +2819,7 @@ body.ab-open .ab-exit{display:inline-flex}
       <a href="https://www.aplusblog.in/" target="_blank" rel="noopener noreferrer">A+ Blog</a>
       <a href="#about">About Us</a>
       <a href="#creators">Creators</a>
-      <span style="opacity:.6;font-size:.75rem">v31</span>
+      <span style="opacity:.6;font-size:.75rem">v32</span>
     </div>
   </div>
 </footer>
@@ -2842,7 +2874,7 @@ body.ab-open .ab-exit{display:inline-flex}
     </div>
     <div>
       <label for="modalTaskSubject">Subject</label>
-      <select id="modalTaskSubject"></select>
+      <select id="modalTaskSubject" aria-label="Task subject"></select>
     </div>
     <div>
       <label for="modalTaskDue">Due date (optional)</label>
@@ -2931,7 +2963,8 @@ body.ab-open .ab-exit{display:inline-flex}
 <script id="lfhsHeroScript" src="/js/hero.js"></script>
 <script src="/data/pdfs.js"></script>
 <script src="/js/app.js"></script>
-<script src="egg.js" defer></script>
+<script src="/egg.js" defer></script>
+<script defer src="/_vercel/insights/script.js"></script>
 
 <!-- Mobile Resource Filter Bottom Sheet -->
 <div id="resourceFilterSheet" class="filter-bottom-sheet" hidden role="dialog" aria-modal="true" aria-label="Filter resources">

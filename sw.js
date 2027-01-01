@@ -1,5 +1,5 @@
 // LFHS Academic Hub - Offline Service Worker (Network-first for pages/code/data, SWR for static assets, network-only for APIs & PDFs)
-const CACHE_NAME = 'lfhs-cache-v61';
+const CACHE_NAME = 'lfhs-cache-v62';
 const APP_SHELL = [
   '/',
   '/antigravity',
@@ -26,6 +26,8 @@ const APP_SHELL = [
   '/pictures/campus.webp',
   '/pictures/campus-icon-192.webp',
   '/pictures/campus-icon-512.webp',
+  '/pictures/icon-512.png',
+  '/pictures/campus-maskable-512.png',
   '/pictures/apple-touch-icon.png',
   '/pictures/favicon.svg',
   '/pictures/favicon-192.png',
@@ -34,9 +36,10 @@ const APP_SHELL = [
 
 // Easter-egg games are large (about 1.3 MB). They are NOT downloaded on install; they are cached the first time they are opened
 // (see the navigate handler) or when the student taps "Prepare for offline".
-const GAME_PAGES = ['/vanguard', '/hall-runner'];
+const GAME_PAGES = ['/vanguard', '/hall-runner', '/aethervane', '/hall-runner-3d.js'];
 const SHELL_PAGES = ['/', '/antigravity', '/about', '/404'];
 const NAV_TIMEOUT_MS = 4000;   // on a very slow connection, show the cached copy of a page after this long
+const HARD_TIMEOUT_MS = 15000; // abort stalled network fetches so sockets do not hang indefinitely
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -99,22 +102,29 @@ self.addEventListener('fetch', (event) => {
   if (event.request.mode === 'navigate') {
     const path = url.pathname;
     const cacheable = path === '/' || SHELL_PAGES.indexOf(path) !== -1 || GAME_PAGES.indexOf(path) !== -1;
-    const network = fetch(event.request).then((res) => {
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const hardTimer = ctl ? setTimeout(() => ctl.abort(), HARD_TIMEOUT_MS) : null;
+    const network = fetch(event.request, ctl ? { signal: ctl.signal } : undefined).then((res) => {
+      if (hardTimer) clearTimeout(hardTimer);
       if (cacheable && res && res.status === 200 && res.type === 'basic') {
         const copy = res.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(path, copy)).catch(() => {});
+        const putP = caches.open(CACHE_NAME).then((cache) => cache.put(path, copy)).catch(() => {});
+        event.waitUntil(putP);
       }
       return res;
+    }, (err) => {
+      if (hardTimer) clearTimeout(hardTimer);
+      throw err;
     });
     event.waitUntil(network.then(() => {}, () => {}));
     event.respondWith(
       new Promise((resolve, reject) => {
-        let timer = null;
-        const done = (fn) => (val) => { if (timer) clearTimeout(timer); fn(val); };
+        let timer = null, settled = false;
+        const done = (fn) => (val) => { if (timer) clearTimeout(timer); if (!settled) { settled = true; fn(val); } };
         network.then(done(resolve), done(reject));
         if (cacheable) {
           timer = setTimeout(() => {
-            caches.open(CACHE_NAME).then((cache) => cache.match(path)).then((hit) => { if (hit) resolve(hit); }).catch(() => {});
+            caches.open(CACHE_NAME).then((cache) => cache.match(path)).then((hit) => { if (hit && !settled) { settled = true; resolve(hit); } }).catch(() => {});
           }, NAV_TIMEOUT_MS);
         }
       }).catch(() => {
@@ -129,23 +139,30 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // First-party code and data (scripts, styles, catalog) are network-first, so a new index.html is never paired with stale cached
+  // First-party code and data (scripts, styles, catalog, egg.js) are network-first, so a new index.html is never paired with stale cached
   // scripts. Offline, or on a very slow connection (NAV_TIMEOUT_MS), the cached copy is used.
-  if (url.origin === self.location.origin && /^\/(js|styles|lib|data)\//.test(url.pathname)) {
-    const network = fetch(event.request).then((res) => {
+  if (url.origin === self.location.origin && (url.pathname === '/egg.js' || /^\/(js|styles|lib|data)\//.test(url.pathname))) {
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const hardTimer = ctl ? setTimeout(() => ctl.abort(), HARD_TIMEOUT_MS) : null;
+    const network = fetch(event.request, ctl ? { signal: ctl.signal } : undefined).then((res) => {
+      if (hardTimer) clearTimeout(hardTimer);
       if (res && res.status === 200 && res.type === 'basic') {
         const copy = res.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
+        const putP = caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
+        event.waitUntil(putP);
       }
       return res;
+    }, (err) => {
+      if (hardTimer) clearTimeout(hardTimer);
+      throw err;
     });
     event.waitUntil(network.then(() => {}, () => {}));
     event.respondWith(
       new Promise((resolve, reject) => {
-        let timer = null;
-        const done = (fn) => (val) => { if (timer) clearTimeout(timer); fn(val); };
+        let timer = null, settled = false;
+        const done = (fn) => (val) => { if (timer) clearTimeout(timer); if (!settled) { settled = true; fn(val); } };
         network.then(done(resolve), done(reject));
-        timer = setTimeout(() => { caches.match(event.request).then((hit) => { if (hit) resolve(hit); }).catch(() => {}); }, NAV_TIMEOUT_MS);
+        timer = setTimeout(() => { caches.match(event.request).then((hit) => { if (hit && !settled) { settled = true; resolve(hit); } }).catch(() => {}); }, NAV_TIMEOUT_MS);
       }).catch(() => caches.match(event.request).then((hit) => hit || Response.error()))
     );
     return;
@@ -163,6 +180,7 @@ self.addEventListener('fetch', (event) => {
         }
         return networkRes;
       }).catch(() => cached || Response.error());
+      event.waitUntil(fetchPromise.then(() => {}, () => {}));
       return cached || fetchPromise;
     })
   );

@@ -1,101 +1,31 @@
 // LFHS Academic Hub - accounts: register, log in, log out, and save/load each user's study data.
-// Stored in the Supabase table kv (same table as the site content). Passwords are hashed (scrypt).
-// Location in your project: api/account.js
+// Uses SUPABASE_SECRET_KEY (sb_secret_*) exclusively via api/_supabase.js and atomic Postgres RPCs on lfhs-mumbai.
+// Issues HttpOnly; Secure; SameSite=Lax cookies alongside Bearer token support for API compatibility.
 
-import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
+import { randomBytes, randomUUID, scrypt as scryptCb, timingSafeEqual } from 'node:crypto';
+import { promisify } from 'node:util';
+import {
+  clearSessionCookie, clientIp, extractSessionToken, isDisallowedFormContentType, isJsonContentType,
+  isSameOriginPost, kvCreate, kvDel, kvGet, kvRateHit, kvSet, safeJsonParse, sb, sbConfig, sbRpc,
+  setSessionCookie, sha,
+} from './_supabase.js';
 
-const SUPABASE_URL = process.env.SUPABASE_URL || '';
-const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+const scrypt = promisify(scryptCb);
+
 const SESSION_DAYS = 30;
-const MAX_FAILS = 8;
-const MAX_USERNAME_FAILS = 16;
-const MAX_REG_PER_IP = 10;
+const SESSION_SEC = SESSION_DAYS * 86400;
+const MAX_FAILS = 8;           // per (IP, username) per 15 min
+const MAX_GLOBAL_FAILS = 60;   // per IP per 15 min (school NAT friendly)
+const MAX_REG_PER_IP = 20;     // per IP per 15 min (school NAT friendly)
 const LOCK_SECONDS = 900;
-const MAX_DATA_CHARS = 200000;
+const MAX_DATA_CHARS = 220000;
+const MAX_BODY_CHARS = 260000;
+const DUMMY_SALT = '0123456789abcdef0123456789abcdef';
+const DUMMY_HASH = '0'.repeat(128);
 
-const sha = (s) => createHash('sha256').update(String(s)).digest('hex');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ownerName = () => String(process.env.OWNER_USERNAME || '').trim().toLowerCase();
 
-function safeJsonParse(str, fallback = null) {
-  if (typeof str !== 'string' || !str) return fallback;
-  try {
-    const parsed = JSON.parse(str);
-    return parsed === null || parsed === undefined ? fallback : parsed;
-  } catch (e) {
-    return fallback;
-  }
-}
-
-function isDisallowedFormContentType(req) {
-  const ct = String((req && req.headers && req.headers['content-type']) || '').trim().toLowerCase();
-  return ct.startsWith('text/plain') || ct.startsWith('application/x-www-form-urlencoded') || ct.startsWith('multipart/form-data');
-}
-
-function sbConfig() {
-  const ok = (v) => v && !String(v).startsWith('PASTE_');
-  const url = ok(SUPABASE_URL) ? SUPABASE_URL : (process.env.SUPABASE_URL || '');
-  const key = ok(SUPABASE_SERVICE_KEY) ? SUPABASE_SERVICE_KEY : (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '');
-  return {
-    url: ok(url) ? url : '',
-    key: ok(key) ? key : '',
-  };
-}
-async function sb(method, path, body, extra) {
-  const { url, key } = sbConfig();
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 10000);
-  try {
-    const res = await fetch(url.replace(/\/$/, '') + '/rest/v1/' + path, {
-      method,
-      // New sb_secret_ keys are not JWTs and go on the apikey header only; legacy keys also need Authorization.
-      headers: Object.assign({ apikey: key, 'Content-Type': 'application/json' }, key.startsWith('sb_') ? {} : { Authorization: 'Bearer ' + key }, extra || {}),
-      body: body ? JSON.stringify(body) : undefined,
-      signal: controller.signal,
-    });
-    const text = await res.text();
-    let data = null;
-    try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
-    if (!res.ok) {
-      const err = new Error((data && data.message) || 'supabase ' + res.status);
-      err.status = res.status;
-      err.code = data && data.code;
-      throw err;
-    }
-    return data;
-  } catch (e) {
-    if (e && e.name === 'AbortError') throw new Error('supabase timeout');
-    throw e;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-async function kvGet(key) {
-  const rows = await sb('GET', 'kv?key=eq.' + encodeURIComponent(key) + '&select=value,expires_at');
-  const r = rows && rows[0];
-  if (!r) return null;
-  if (r.expires_at && new Date(r.expires_at) < new Date()) return null;
-  return r.value;
-}
-async function kvCreate(key, value, ttlSec) {
-  const expires = ttlSec ? new Date(Date.now() + ttlSec * 1000).toISOString() : null;
-  try {
-    await sb('POST', 'kv', { key: key, value: String(value), expires_at: expires },
-      { Prefer: 'return=minimal' });
-    return true;
-  } catch (e) {
-    if (e && (e.status === 409 || e.code === '23505')) return false;
-    throw e;
-  }
-}
-async function kvSet(key, value, ttlSec) {
-  const expires = ttlSec ? new Date(Date.now() + ttlSec * 1000).toISOString() : null;
-  await sb('POST', 'kv?on_conflict=key', { key: key, value: String(value), expires_at: expires },
-    { Prefer: 'resolution=merge-duplicates,return=minimal' });
-}
-async function kvDel(key) {
-  await sb('DELETE', 'kv?key=eq.' + encodeURIComponent(key), null, { Prefer: 'return=minimal' });
-}
 async function paginateKvPrefix(prefix, { batchSize = 100, maxRows = 2000, startAfterKey = '', onBatch } = {}) {
   let curKey = startAfterKey || '';
   let scanned = 0;
@@ -121,55 +51,47 @@ async function paginateKvPrefix(prefix, { batchSize = 100, maxRows = 2000, start
   }
 }
 
-/* ---------- passwords ---------- */
-function hashPassword(pw) {
+/* ---------- passwords (non-blocking async scrypt + safe length checks) ---------- */
+async function hashPassword(pw) {
   const salt = randomBytes(16).toString('hex');
-  return 'scrypt$' + salt + '$' + scryptSync(pw, salt, 64).toString('hex');
+  const buf = await scrypt(pw, salt, 64);
+  return 'scrypt$' + salt + '$' + buf.toString('hex');
 }
-function checkPassword(pw, stored) {
+async function checkPassword(pw, stored) {
   if (typeof pw !== 'string' || pw.length === 0 || pw.length > 100) return false;
   const parts = String(stored || '').split('$');
-  if (parts.length !== 3 || parts[0] !== 'scrypt') return false;
+  if (parts.length !== 3 || parts[0] !== 'scrypt' || !/^[0-9a-f]{128}$/i.test(parts[2])) {
+    await scrypt(pw, DUMMY_SALT, 64);
+    return false;
+  }
   const want = Buffer.from(parts[2], 'hex');
-  const got = scryptSync(pw, parts[1], want.length);
+  const got = await scrypt(pw, parts[1], 64);
   return got.length === want.length && timingSafeEqual(got, want);
 }
-
-/* ---------- lockout helpers ---------- */
-function clientIp(req) {
-  const h = (req && req.headers) || {};
-  const raw = String(h['x-forwarded-for'] || h['x-real-ip'] || 'unknown').split(',')[0].trim();
-  return raw.replace(/[^0-9a-fA-F.:]/g, '') || 'unknown';
+async function dummyCheck(pw) {
+  if (typeof pw === 'string' && pw.length > 0 && pw.length <= 100) {
+    try { await scrypt(pw, DUMMY_SALT, 64); } catch (e) { /* timing balance */ }
+  }
+  return false;
 }
 
-// per-user-per-IP and IP-independent per-username lockout
+/* ---------- lockout helpers (atomic per-(IP, username) — no global account lockout DoS) ---------- */
 async function lockedUser(ip, username) {
-  const checks = [kvGet('afail:u:' + sha(ip + ':' + username))];
-  if (username) checks.push(kvGet('afail:un:' + sha(username)));
-  const [ipUserRaw, userRaw] = await Promise.all(checks);
-  return Number(ipUserRaw || 0) >= MAX_FAILS || (!!username && Number(userRaw || 0) >= MAX_USERNAME_FAILS);
+  const raw = await kvGet('afail:u:' + sha(ip + ':' + username));
+  return Number(raw || 0) >= MAX_FAILS;
 }
 async function failedUser(ip, username) {
-  const ipUserKey = 'afail:u:' + sha(ip + ':' + username);
-  const gets = [kvGet(ipUserKey)];
-  if (username) gets.push(kvGet('afail:un:' + sha(username)));
-  const [ipUserRaw, userRaw] = await Promise.all(gets);
-  const sets = [kvSet(ipUserKey, Number(ipUserRaw || 0) + 1, LOCK_SECONDS)];
-  if (username) sets.push(kvSet('afail:un:' + sha(username), Number(userRaw || 0) + 1, LOCK_SECONDS));
-  await Promise.all(sets);
-  await sleep(500);
+  await kvRateHit('afail:u:' + sha(ip + ':' + username), LOCK_SECONDS);
+  await sleep(300);
 }
 async function clearUserFailures(ip, username) {
-  const dels = [kvDel('afail:u:' + sha(ip + ':' + username))];
-  if (username) dels.push(kvDel('afail:un:' + sha(username)));
-  await Promise.all(dels);
+  await kvDel('afail:u:' + sha(ip + ':' + username));
 }
-// global IP ceiling (35 attempts)
-const MAX_GLOBAL_FAILS = 35;
-async function lockedGlobal(ip) { return Number((await kvGet('afail:ip:' + sha(ip))) || 0) >= MAX_GLOBAL_FAILS; }
+async function lockedGlobal(ip) {
+  return Number((await kvGet('afail:ip:' + sha(ip))) || 0) >= MAX_GLOBAL_FAILS;
+}
 async function failedGlobal(ip) {
-  const n = Number((await kvGet('afail:ip:' + sha(ip))) || 0);
-  await kvSet('afail:ip:' + sha(ip), n + 1, LOCK_SECONDS);
+  await kvRateHit('afail:ip:' + sha(ip), LOCK_SECONDS);
 }
 
 /* ---------- sessions ---------- */
@@ -181,7 +103,7 @@ async function sessionOf(token) {
 }
 async function newSession(username, role, ver) {
   const token = randomBytes(32).toString('hex');
-  await kvSet('sess:' + sha(token), JSON.stringify({ u: username, r: role, ver: ver || 1 }), SESSION_DAYS * 86400);
+  await kvSet('sess:' + sha(token), JSON.stringify({ u: username, r: role, ver: ver || 1 }), SESSION_SEC);
   return token;
 }
 
@@ -197,8 +119,7 @@ function effectiveRole(username, user) {
 
 async function removeUnissuedCreatorRole(username, user) {
   const owner = ownerName();
-  if (!owner) return false;
-  if (!user || typeof user !== 'object' || Array.isArray(user)) return false;
+  if (!owner || !user || typeof user !== 'object' || Array.isArray(user)) return false;
   const isOwner = username === owner;
   const ownerGranted = user.creatorGrantedBy === owner;
   if (user.role !== 'creator' || isOwner || ownerGranted) return false;
@@ -210,25 +131,22 @@ async function removeUnissuedCreatorRole(username, user) {
   return true;
 }
 
-/* ---------- session auth helper ---------- */
-async function authSession(tokenOrBearer) {
-  const s = await sessionOf(tokenOrBearer);
+async function authSession(token) {
+  const s = await sessionOf(token);
   if (!s) return null;
   const userRaw = await kvGet('user:' + s.u);
   if (!userRaw) {
-    // User deleted — clean up stale session
-    await kvDel('sess:' + sha(tokenOrBearer));
+    await kvDel('sess:' + sha(token));
     return null;
   }
   const user = safeJsonParse(userRaw, null);
   if (!user || typeof user !== 'object' || Array.isArray(user)) return null;
   if (await removeUnissuedCreatorRole(s.u, user)) {
-    await kvDel('sess:' + sha(tokenOrBearer));
+    await kvDel('sess:' + sha(token));
     return { expired: true };
   }
   if ((s.ver || 1) !== (user.ver || 1) || s.r !== user.role) {
-    // Session version mismatch — password or access level changed
-    await kvDel('sess:' + sha(tokenOrBearer));
+    await kvDel('sess:' + sha(token));
     return { expired: true };
   }
   return { s, user, isOwner: isOwnerUser(s.u, user), role: effectiveRole(s.u, user) };
@@ -238,90 +156,114 @@ async function authSession(tokenOrBearer) {
 const cleanName = (v) => String(v || '').trim().toLowerCase();
 const validName = (n) => /^[a-z0-9_.]{3,20}$/.test(n);
 const validPass = (p) => typeof p === 'string' && p.length >= 6 && p.length <= 100;
+const safeTaskId = (v) => {
+  const s = typeof v === 'string' ? v.trim().slice(0, 40) : '';
+  return /^[a-zA-Z0-9_-]{1,40}$/.test(s) ? s : ('t' + Math.random().toString(36).slice(2, 10));
+};
+const safeHttpUrl = (v) => {
+  const s = typeof v === 'string' ? v.trim().slice(0, 400) : '';
+  return /^https?:\/\//i.test(s) ? s : '';
+};
+
 const cleanData = (d, opts = {}) => {
   if (!d || typeof d !== 'object' || Array.isArray(d)) return {};
   const out = {};
-  const str = (v, n) => typeof v === 'string' ? v.trim().slice(0, n) : '';
+  const str = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
   const validDate = (v) => {
     if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return '';
     const [y, m, dd] = v.split('-').map(Number);
     const dt = new Date(Date.UTC(y, m - 1, dd));
     return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === dd ? v : '';
   };
-  // tasks
+  const plain = (v) => v && typeof v === 'object' && !Array.isArray(v);
+
   if (Array.isArray(d.tasks)) {
     out.tasks = d.tasks.slice(0, 300).map((t) => {
       if (!t || typeof t !== 'object') return null;
       const title = str(t.title, 160);
       if (!title) return null;
       return {
-        id: str(t.id, 40) || ('t' + Math.random().toString(36).slice(2)),
+        id: safeTaskId(t.id),
         title,
         subj: str(t.subj, 30),
         due: validDate(t.due),
         done: !!t.done,
         priority: ['low', 'med', 'high', ''].includes(t.priority) ? (t.priority || '') : '',
-        createdAt: (typeof t.createdAt === 'number' && t.createdAt > 0) ? t.createdAt : Date.now(),
+        createdAt: (typeof t.createdAt === 'number' && Number.isFinite(t.createdAt) && t.createdAt > 0) ? t.createdAt : Date.now(),
       };
     }).filter(Boolean);
   }
-  // progress
-  if (d.progress && typeof d.progress === 'object' && !Array.isArray(d.progress)) {
+  if (plain(d.progress)) {
     out.progress = {};
     let count = 0;
-    for (const [k, v] of Object.entries(d.progress)) {
+    for (const k in d.progress) {
+      if (!Object.prototype.hasOwnProperty.call(d.progress, k)) continue;
       if (count >= 500) break;
       const key = str(k, 60);
+      const v = d.progress[k];
       if (key && ['todo', 'progress', 'done'].includes(v)) { out.progress[key] = v; count++; }
     }
   }
-  // saved
   if (Array.isArray(d.saved)) {
     out.saved = d.saved.slice(0, 300).map((s) => str(s, 60)).filter(Boolean);
   }
-  // recent
   if (Array.isArray(d.recent)) {
     out.recent = d.recent.slice(0, 20).map((s) => str(s, 60)).filter(Boolean);
   }
-  // recentSearch
   if (Array.isArray(d.recentSearch)) {
     out.recentSearch = d.recentSearch.slice(0, 10).map((s) => str(s, 100)).filter(Boolean);
   }
-  // class
   if (['8', '9', '10'].includes(d.class)) out.class = d.class;
-  // theme
   if (['light', 'dark'].includes(d.theme)) out.theme = d.theme;
   if (['ink', 'volt'].includes(d.palette)) out.palette = d.palette;
-  // focusStats (new optional field)
-  if (d.focusStats && typeof d.focusStats === 'object') {
+  if (plain(d.focusStats)) {
     out.focusStats = {
       sessions: Math.max(0, Math.floor(Number(d.focusStats.sessions) || 0)),
       minutes: Math.max(0, Math.floor(Number(d.focusStats.minutes) || 0)),
       lastDate: validDate(str(d.focusStats.lastDate, 10)),
     };
   }
-  // chapter confidence, last-read pages and the mistake notebook
-  const plain = (v) => v && typeof v === 'object' && !Array.isArray(v);
-  if (plain(d.chapters)) out.chapters = Object.fromEntries(Object.entries(d.chapters).slice(0, 300).filter(([k, v]) => k.length <= 100 && ['learning', 'sure'].includes(v)));
-  if (plain(d.pdfPages)) out.pdfPages = Object.fromEntries(Object.entries(d.pdfPages).slice(-60).filter(([k, v]) => k.length <= 60 && Number.isInteger(v) && v > 1 && v < 5000));
+  if (plain(d.chapters)) {
+    out.chapters = {};
+    let c = 0;
+    for (const k in d.chapters) {
+      if (!Object.prototype.hasOwnProperty.call(d.chapters, k)) continue;
+      if (c >= 300) break;
+      const v = d.chapters[k];
+      if (k.length > 0 && k.length <= 100 && ['learning', 'sure'].includes(v)) { out.chapters[k] = v; c++; }
+    }
+  }
+  if (plain(d.pdfPages)) {
+    out.pdfPages = {};
+    let c = 0;
+    for (const k in d.pdfPages) {
+      if (!Object.prototype.hasOwnProperty.call(d.pdfPages, k)) continue;
+      if (c >= 60) break;
+      const v = d.pdfPages[k];
+      if (k.length > 0 && k.length <= 60 && Number.isInteger(v) && v > 1 && v < 5000) { out.pdfPages[k] = v; c++; }
+    }
+  }
   if (Array.isArray(d.mistakes)) {
     out.mistakes = d.mistakes.slice(-100).map((m) => {
       if (!m || typeof m !== 'object' || !Array.isArray(m.options)) return null;
       const id = str(m.id, 40), q = str(m.q, 400), answer = Math.floor(Number(m.answer));
       if (!id || !q || !(answer >= 0 && answer < 6)) return null;
-      return { id, q, answer, cls: str(String(m.cls), 3), subj: str(m.subj, 40), topic: str(m.topic, 120), options: m.options.slice(0, 6).map((o) => str(o, 200)),
-        explain: str(m.explain, 600), box: Math.max(0, Math.min(2, Math.floor(Number(m.box) || 0))), due: Number(m.due) > 0 ? Number(m.due) : 0 };
+      return {
+        id, q, answer, cls: str(String(m.cls), 3), subj: str(m.subj, 40), topic: str(m.topic, 120),
+        options: m.options.slice(0, 6).map((o) => str(o, 200)),
+        explain: str(m.explain, 600),
+        box: Math.max(0, Math.min(2, Math.floor(Number(m.box) || 0))),
+        due: Number(m.due) > 0 ? Number(m.due) : 0,
+      };
     }).filter(Boolean);
   }
-  // Spaced-repetition flashcard library (bounded to keep account payloads small).
   if (Array.isArray(d.flashcards)) {
     out.flashcards = d.flashcards.slice(-30).map((c) => {
       if (!c || typeof c !== 'object') return null;
       const cls = ['8', '9', '10'].includes(String(c.cls)) ? String(c.cls) : '';
       const q = str(c.q, 320), a = str(c.a, 800), id = str(c.id, 80);
       if (!cls || !q || !a || !id) return null;
-      const dueAt = Number(c.dueAt), lastReviewed = Number(c.lastReviewed);
-      const updatedAt = Number(c.updatedAt);
+      const dueAt = Number(c.dueAt), lastReviewed = Number(c.lastReviewed), updatedAt = Number(c.updatedAt);
       return {
         id, cls, subj: str(c.subj, 40), topic: str(c.topic, 120), q, a, ...(c.gen === true ? { gen: true } : {}),
         dueAt: Number.isFinite(dueAt) && dueAt > 0 ? Math.min(dueAt, Date.now() + 3 * 365 * 86400000) : Date.now(),
@@ -332,7 +274,6 @@ const cleanData = (d, opts = {}) => {
       };
     }).filter(Boolean);
   }
-  // Recent quiz summaries retain only missed questions, so students can retry them.
   if (Array.isArray(d.quizHistory)) {
     out.quizHistory = d.quizHistory.slice(-5).map((h) => {
       if (!h || typeof h !== 'object') return null;
@@ -355,18 +296,70 @@ const cleanData = (d, opts = {}) => {
       };
     }).filter(Boolean);
   }
+  // Mock exam results (synced so logout never wipes student attempt history).
+  if (Array.isArray(d.mockExams)) {
+    out.mockExams = d.mockExams.slice(-40).map((m) => {
+      if (!m || typeof m !== 'object') return null;
+      const paperId = str(m.paperId || m.id, 60);
+      if (!paperId) return null;
+      const started = Number(m.started || m.at || m.date);
+      const finished = Number(m.finished || m.doneAt || 0);
+      const total = Math.max(0, Math.min(200, Math.floor(Number(m.total) || 0)));
+      const score = Number.isFinite(Number(m.score)) ? Math.max(0, Math.min(total || 200, Math.round(Number(m.score) * 10) / 10)) : null;
+      const durationMin = Math.max(0, Math.min(300, Math.floor(Number(m.durationMin || m.min) || 0)));
+      const usedSec = Math.max(0, Math.min(300 * 60, Math.floor(Number(m.usedSec) || 0)));
+      const item = {
+        id: safeTaskId(m.id || paperId),
+        paperId,
+        title: str(m.title, 140),
+        cls: ['8', '9', '10'].includes(String(m.cls)) ? String(m.cls) : '',
+        subj: str(m.subj, 40),
+        at: Number.isFinite(started) && started > 0 ? started : Date.now(),
+        ...(finished > 0 && Number.isFinite(finished) ? { finished } : {}),
+        ...(durationMin > 0 ? { min: durationMin } : {}),
+        ...(usedSec > 0 ? { usedSec } : {}),
+        ...(total > 0 ? { total } : {}),
+        ...(score !== null ? { score } : {}),
+      };
+      if (plain(m.marks)) {
+        item.marks = {};
+        let mc = 0;
+        for (const k in m.marks) {
+          if (!Object.prototype.hasOwnProperty.call(m.marks, k)) continue;
+          if (mc >= 60) break;
+          const v = Number(m.marks[k]);
+          if (k.length <= 20 && Number.isFinite(v) && v >= 0 && v <= 100) { item.marks[k] = Math.round(v * 10) / 10; mc++; }
+        }
+      }
+      if (typeof m.note === 'string' && m.note.trim()) item.note = str(m.note, 400);
+      return item;
+    }).filter(Boolean);
+  }
+  // Aligned with client limit (30 items, full answer up to 2000 chars, id + optional web sources).
   if (Array.isArray(d.aiSaved)) {
-    out.aiSaved = d.aiSaved.slice(-25).map((x) => {
+    out.aiSaved = d.aiSaved.slice(-30).map((x) => {
       if (!x || typeof x !== 'object') return null;
-      const q = str(x.q, 320), a = str(x.a, 800);
+      const q = str(x.q, 320), a = str(x.a, 2000);
       const t = Number(x.t);
       if (!q || !a || !Number.isFinite(t)) return null;
+      const id = safeTaskId(x.id || ('ai_' + Math.floor(t)));
       const s = Array.isArray(x.s) ? x.s.slice(0, 6).map((p) => {
         if (!p || typeof p !== 'object') return null;
-        const id = str(p.id, 40), page = Math.max(1, Math.min(2000, Math.floor(Number(p.page) || 0)));
-        return id && page ? { id, page } : null;
+        const pid = str(p.id, 40), page = Math.max(1, Math.min(2000, Math.floor(Number(p.page) || 0)));
+        return pid && page ? { id: pid, page } : null;
       }).filter(Boolean) : undefined;
-      return s && s.length ? { q, a, s, t } : { q, a, t };
+      const w = Array.isArray(x.w) ? x.w.slice(0, 6).map((p) => {
+        if (!p || typeof p !== 'object') return null;
+        const url = safeHttpUrl(p.u || p.url);
+        if (!url) return null;
+        const rowW = { t: str(p.t || p.title || p.domain, 80), u: url };
+        if (p.domain) rowW.domain = str(p.domain, 60);
+        return rowW;
+      }).filter(Boolean) : undefined;
+      const row = { id, q, a, t };
+      if (s && s.length) row.s = s;
+      if (w && w.length) row.w = w;
+      return row;
     }).filter(Boolean);
   }
   if (Array.isArray(d.updSeen)) {
@@ -374,31 +367,34 @@ const cleanData = (d, opts = {}) => {
   } else if (typeof d.updSeen === 'string') {
     out.updSeen = str(d.updSeen, 40);
   }
-  if (d['ict.done'] && typeof d['ict.done'] === 'object' && !Array.isArray(d['ict.done'])) {
+  if (plain(d['ict.done'])) {
     out['ict.done'] = {};
     let c = 0;
-    for (const [k, v] of Object.entries(d['ict.done'])) {
+    for (const k in d['ict.done']) {
+      if (!Object.prototype.hasOwnProperty.call(d['ict.done'], k)) continue;
       if (c >= 100) break;
       const key = str(k, 40);
-      if (key && v === true) { out['ict.done'][key] = true; c++; }
+      if (key && d['ict.done'][k] === true) { out['ict.done'][key] = true; c++; }
     }
   }
-  if (d['ict.steps'] && typeof d['ict.steps'] === 'object' && !Array.isArray(d['ict.steps'])) {
+  if (plain(d['ict.steps'])) {
     out['ict.steps'] = {};
     let c = 0;
-    for (const [k, v] of Object.entries(d['ict.steps'])) {
+    for (const k in d['ict.steps']) {
+      if (!Object.prototype.hasOwnProperty.call(d['ict.steps'], k)) continue;
       if (c >= 100) break;
       const key = str(k, 40);
-      if (key && Array.isArray(v)) { out['ict.steps'][key] = v.slice(0, 20).map(Boolean); c++; }
+      if (key && Array.isArray(d['ict.steps'][k])) { out['ict.steps'][key] = d['ict.steps'][k].slice(0, 20).map(Boolean); c++; }
     }
   }
-  if (d['cr.ask'] && typeof d['cr.ask'] === 'object' && !Array.isArray(d['cr.ask'])) {
+  if (plain(d['cr.ask'])) {
     out['cr.ask'] = {};
     let c = 0;
-    for (const [k, v] of Object.entries(d['cr.ask'])) {
+    for (const k in d['cr.ask']) {
+      if (!Object.prototype.hasOwnProperty.call(d['cr.ask'], k)) continue;
       if (c >= 50) break;
       const key = str(k, 20);
-      if (key && v === true) { out['cr.ask'][key] = true; c++; }
+      if (key && d['cr.ask'][k] === true) { out['cr.ask'][key] = true; c++; }
     }
   }
   if (opts && opts.refreshTimestamp) {
@@ -414,10 +410,12 @@ export default async function handler(req, res) {
   const { url, key } = sbConfig();
   if (!url || !key) return res.status(503).json({ code: 'no_storage', error: 'Accounts are not set up yet.' });
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
-  if (isDisallowedFormContentType(req)) return res.status(415).json({ error: 'Unsupported content type.' });
+  if (isDisallowedFormContentType(req) || !isJsonContentType(req)) return res.status(415).json({ error: 'Unsupported content type.' });
+  if (!isSameOriginPost(req)) return res.status(403).json({ error: 'Forbidden origin.' });
 
   let body = req.body;
   if (typeof body === 'string') {
+    if (body.length > MAX_BODY_CHARS) return res.status(413).json({ error: 'Too much data.' });
     try { body = JSON.parse(body); } catch (e) { return res.status(400).json({ error: 'Bad request.' }); }
   }
   if (!body || typeof body !== 'object') return res.status(400).json({ error: 'Bad request.' });
@@ -426,12 +424,11 @@ export default async function handler(req, res) {
   try {
     if (body.action === 'clientError') {
       const hour = Math.floor(Date.now() / 3600000);
-      const bucket = 'rl:err:' + sha(ip) + ':' + hour;
-      const used = Number((await kvGet(bucket)) || 0);
-      if (used < 10) {
-        await kvSet(bucket, used + 1, 3600);
-        const clip = (v, n) => String(v || '').slice(0, n);
-        await kvSet('err:' + Date.now() + ':' + sha(ip).slice(0, 6), JSON.stringify({ message: clip(body.message, 200), at: clip(body.at, 80), page: clip(body.page, 40) }), 14 * 86400);
+      const used = await kvRateHit('rl:err:' + sha(ip) + ':' + hour, 3600);
+      if (used <= 10) {
+        const clip = (v, n) => (typeof v === 'string' ? v.replace(/[\x00-\x1f\x7f]/g, ' ').slice(0, n) : '');
+        const keyErr = 'err:' + Date.now() + ':' + sha(ip).slice(0, 6) + ':' + randomBytes(2).toString('hex');
+        await kvSet(keyErr, JSON.stringify({ message: clip(body.message, 200), at: clip(body.at, 80), page: clip(body.page, 40) }), 7 * 86400);
       }
       return res.status(200).json({ ok: true });
     }
@@ -440,24 +437,21 @@ export default async function handler(req, res) {
       const username = cleanName(body.username);
       if (!validName(username)) return res.status(400).json({ error: 'Username: 3 to 20 letters, numbers, dots or underscores.' });
       if (!validPass(body.password)) return res.status(400).json({ error: 'Password: at least 6 characters.' });
-      const regKey = 'reg:ip:' + sha(ip);
-      const regCount = Number((await kvGet(regKey)) || 0);
-      if (regCount >= MAX_REG_PER_IP) return res.status(429).json({ error: 'Too many accounts created from this network. Please try again later.' });
-      await kvSet(regKey, regCount + 1, LOCK_SECONDS);
+      const regCount = await kvRateHit('reg:ip:' + sha(ip), LOCK_SECONDS);
+      if (regCount > MAX_REG_PER_IP) return res.status(429).json({ error: 'Too many accounts created from this network. Please try again later.' });
       if (await kvGet('user:' + username)) return res.status(409).json({ error: 'That username is taken.' });
       const role = 'user';
-      const classAccount = body.classAccount === true; // shared class login: Settings (password change, log out) is password-locked in the app
-      const record = { hash: hashPassword(body.password), role, ver: 1, data: {}, created: new Date().toISOString() };
+      const classAccount = body.classAccount === true;
+      const record = { hash: await hashPassword(body.password), role, ver: 1, data: {}, created: new Date().toISOString() };
       if (classAccount) record.classAccount = true;
       const created = await kvCreate('user:' + username, JSON.stringify(record));
       if (!created) return res.status(409).json({ error: 'That username is taken.' });
       const token = await newSession(username, role, 1);
-      return res.status(200).json({ ok: true, token: token, username: username, role: role, isOwner: false, classAccount: classAccount });
+      setSessionCookie(res, token, SESSION_SEC);
+      return res.status(200).json({ ok: true, token, username, role, isOwner: false, classAccount });
     }
 
     if (body.action === 'login') {
-      // Housekeeping: expired sessions and rate-limit rows are otherwise never removed.
-      try { await sb('DELETE', 'kv?expires_at=lt.' + encodeURIComponent(new Date().toISOString()), null, { Prefer: 'return=minimal' }); } catch (e) { /* never block a login */ }
       if (await lockedGlobal(ip)) return res.status(429).json({ error: 'Too many wrong attempts. Try again in 15 minutes.' });
       const username = cleanName(body.username);
       if (await lockedUser(ip, username)) return res.status(429).json({ error: 'Too many wrong attempts. Try again in 15 minutes.' });
@@ -465,9 +459,9 @@ export default async function handler(req, res) {
       const raw = validName(username) ? await kvGet('user:' + username) : null;
       const parsedUser = raw ? safeJsonParse(raw, null) : null;
       const user = parsedUser && typeof parsedUser === 'object' && !Array.isArray(parsedUser) ? parsedUser : null;
-      if (!user || !checkPassword(body.password, user.hash)) {
-        await failedUser(ip, username);
-        await failedGlobal(ip);
+      const valid = user ? await checkPassword(body.password, user.hash) : await dummyCheck(body.password);
+      if (!user || !valid) {
+        await Promise.all([failedUser(ip, username), failedGlobal(ip)]);
         return res.status(401).json({ error: 'Wrong username or password.' });
       }
       await clearUserFailures(ip, username);
@@ -475,39 +469,39 @@ export default async function handler(req, res) {
       const role = effectiveRole(username, user);
       const isOwner = isOwnerUser(username, user);
       const token = await newSession(username, role, user.ver || 1);
-      return res.status(200).json({ ok: true, token: token, username: username, role: role, isOwner: isOwner, classAccount: user.classAccount === true });
+      setSessionCookie(res, token, SESSION_SEC);
+      return res.status(200).json({ ok: true, token, username, role, isOwner, classAccount: user.classAccount === true });
     }
 
     if (body.action === 'logout') {
-      const t = body.token || String(req.headers.authorization || '').replace(/^Bearer /, '');
-      if (typeof t === 'string' && t) await kvDel('sess:' + sha(t));
+      const { token } = extractSessionToken(req, body);
+      if (token) await kvDel('sess:' + sha(token));
+      clearSessionCookie(res);
       return res.status(200).json({ ok: true });
     }
 
-    // Public username-based password-help request. Never return whether a username exists.
     if (body.action === 'requestPasswordReset') {
       const username = cleanName(body.username);
       if (!validName(username)) return res.status(400).json({ error: 'Enter a valid username.' });
-      const throttleKey = 'pwreq:ip:' + sha(ip);
-      if (await kvGet(throttleKey)) return res.status(429).json({ error: 'A request was already sent recently. Please wait before trying again.' });
-      await kvSet(throttleKey, '1', 300);
-      const raw = await kvGet('user:' + username);
-      if (raw) {
-        const existing = safeJsonParse(await kvGet('pwreset:user:' + username), null);
-        if (!existing || existing.reviewed) {
-          await kvSet('pwreset:user:' + username, JSON.stringify({
-            id: randomUUID(),
-            username,
-            created: new Date().toISOString(),
-            reviewed: false,
-          }));
-        }
+      const hits = await kvRateHit('pwreq:ip:' + sha(ip), 300);
+      if (hits > 1) return res.status(429).json({ error: 'A request was already sent recently. Please wait before trying again.' });
+      const [raw, existingRaw] = await Promise.all([
+        kvGet('user:' + username),
+        kvGet('pwreset:user:' + username),
+      ]);
+      const existing = safeJsonParse(existingRaw, null);
+      if (raw && (!existing || existing.reviewed)) {
+        await kvSet('pwreset:user:' + username, JSON.stringify({
+          id: randomUUID(),
+          username,
+          created: new Date().toISOString(),
+          reviewed: false,
+        }));
       }
       return res.status(200).json({ ok: true });
     }
 
-    const bearer = String(req.headers.authorization || '').replace(/^Bearer /, '');
-    const tokenOrBearer = body.token || bearer;
+    const { token: tokenOrBearer } = extractSessionToken(req, body);
     const auth = await authSession(tokenOrBearer);
     if (!auth) return res.status(401).json({ code: 'session', error: 'Please log in again.' });
     if (auth.expired) return res.status(401).json({ code: 'session', error: 'Session expired or password changed. Please log in again.' });
@@ -516,11 +510,10 @@ export default async function handler(req, res) {
 
     if (body.action === 'me') return res.status(200).json({ ok: true, username: s.u, role: sessionRole, isOwner, classAccount: sessionUser.classAccount === true });
 
-    // Checks the signed-in account's password without changing anything (opens the locked Settings of a class account).
     if (body.action === 'verifyPassword') {
       if (await lockedUser(ip, s.u)) return res.status(429).json({ error: 'Too many wrong attempts. Try again in 15 minutes.' });
       if (typeof body.password === 'string' && body.password.length > 100) return res.status(400).json({ error: 'Password must be at most 100 characters.' });
-      if (typeof body.password !== 'string' || !body.password || !sessionUser.hash || !checkPassword(body.password, sessionUser.hash)) {
+      if (typeof body.password !== 'string' || !body.password || !sessionUser.hash || !(await checkPassword(body.password, sessionUser.hash))) {
         await failedUser(ip, s.u);
         return res.status(403).json({ error: 'Wrong password.' });
       }
@@ -563,6 +556,7 @@ export default async function handler(req, res) {
       requests.sort((a, b) => String(b.created || '').localeCompare(String(a.created || '')));
       return res.status(200).json({ ok: true, requests: requests.slice(0, 100) });
     }
+
     if (body.action === 'resolvePasswordReset') {
       if (!isOwner) return res.status(403).json({ error: 'Owner account required.' });
       const id = String(body.id || '').slice(0, 80);
@@ -594,6 +588,7 @@ export default async function handler(req, res) {
       await kvSet('pwreset:queue', JSON.stringify(requests.slice(0, 100)));
       return res.status(200).json({ ok: true });
     }
+
     if (body.action === 'listMembers') {
       if (!isOwner) return res.status(403).json({ error: 'Owner account required.' });
       const owner = ownerName();
@@ -604,7 +599,7 @@ export default async function handler(req, res) {
       const members = [];
       await paginateKvPrefix('user:', {
         batchSize: q ? 100 : Math.min(100, limit + 1),
-        maxRows: 1000,
+        maxRows: 5000,
         startAfterKey: cursor ? ('user:' + cursor) : '',
         onBatch: async (rows) => {
           for (const row of rows) {
@@ -613,7 +608,6 @@ export default async function handler(req, res) {
             if (q && !username.includes(q)) continue;
             const parsed = safeJsonParse(row.value, {});
             const u = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
-            await removeUnissuedCreatorRole(username, u);
             const isTargetOwner = !!owner && username === owner;
             members.push({ username, role: isTargetOwner ? 'owner' : effectiveRole(username, u), isOwner: isTargetOwner, created: u.created || null, classAccount: u.classAccount === true });
           }
@@ -626,6 +620,7 @@ export default async function handler(req, res) {
       const hasMore = afterCursor.length > limit;
       return res.status(200).json({ ok: true, members: page, ...(hasMore ? { nextCursor: page[page.length - 1].username } : {}) });
     }
+
     if (body.action === 'memberProfile') {
       if (!isOwner) return res.status(403).json({ error: 'Owner account required.' });
       const owner = ownerName();
@@ -660,6 +655,7 @@ export default async function handler(req, res) {
         lastStudyUpdate: typeof data.updatedAt === 'string' ? data.updatedAt : null,
       } });
     }
+
     if (body.action === 'setMemberCreator') {
       if (!isOwner) return res.status(403).json({ error: 'Owner account required.' });
       const owner = ownerName();
@@ -685,6 +681,7 @@ export default async function handler(req, res) {
       await kvSet('user:' + username, JSON.stringify(targetUser));
       return res.status(200).json({ ok: true, changed: true, role: targetUser.role, sessionsRevoked: true });
     }
+
     if (body.action === 'deleteMember') {
       if (!isOwner) return res.status(403).json({ error: 'Owner account required.' });
       const owner = ownerName();
@@ -700,11 +697,11 @@ export default async function handler(req, res) {
         const remaining = queue.filter((q) => !q || q.username !== username);
         if (remaining.length !== queue.length) await kvSet('pwreset:queue', JSON.stringify(remaining.slice(0, 100)));
       } catch (e) {
-        // Account deletion is complete even if an old password-help request cannot be cleaned up.
         console.error('password-help cleanup failed:', e && e.message);
       }
       return res.status(200).json({ ok: true, deleted: true, username });
     }
+
     if (body.action === 'resetPassword') {
       if (!isOwner) return res.status(403).json({ error: 'Owner account required.' });
       const owner = ownerName();
@@ -716,7 +713,7 @@ export default async function handler(req, res) {
       if (!raw) return res.status(404).json({ error: 'Member not found.' });
       const targetUser = safeJsonParse(raw, null);
       if (!targetUser || typeof targetUser !== 'object' || Array.isArray(targetUser)) return res.status(404).json({ error: 'Member account is unavailable.' });
-      targetUser.hash = hashPassword(newPassword);
+      targetUser.hash = await hashPassword(newPassword);
       targetUser.ver = (targetUser.ver || 1) + 1;
       await kvSet('user:' + username, JSON.stringify(targetUser));
       return res.status(200).json({ ok: true });
@@ -728,37 +725,40 @@ export default async function handler(req, res) {
     }
 
     if (body.action === 'save') {
+      const rawStr = JSON.stringify(body.data || {});
+      if (rawStr.length > MAX_DATA_CHARS) return res.status(413).json({ error: 'Too much data to save.' });
       const data = cleanData(body.data, { refreshTimestamp: true });
       if (JSON.stringify(data).length > MAX_DATA_CHARS) return res.status(413).json({ error: 'Too much data to save.' });
-      if (!sessionUser || !sessionUser.hash) return res.status(404).json({ error: 'Account not found.' });
-      // Another device saved since this one last read: send it back to merge instead of overwriting.
-      const rev = sessionUser.dataRev || 0;
-      if (typeof body.baseRev === 'number' && body.baseRev !== rev) return res.status(409).json({ error: 'Your data changed on another device.', rev });
-      const nextUser = Object.assign({}, sessionUser, {
-        ver: sessionUser.ver || 1,
-        data,
-        dataRev: rev + 1,
+      const expectedRev = typeof body.baseRev === 'number' && Number.isInteger(body.baseRev) && body.baseRev >= 0 ? body.baseRev : null;
+      // Atomic CAS update in Postgres: locks user row and updates ONLY data + dataRev, never hash/role/ver.
+      const out = await sbRpc('account_save_data', {
+        p_user_key: 'user:' + s.u,
+        p_expected_rev: expectedRev,
+        p_new_data: data,
       });
-      await kvSet('user:' + s.u, JSON.stringify(nextUser));
-      return res.status(200).json({ ok: true, updatedAt: data.updatedAt, rev: rev + 1 });
+      if (!out || out.ok !== true) {
+        if (out && out.conflict) return res.status(409).json({ error: 'Your data changed on another device.', rev: Number(out.rev) || 0 });
+        if (out && out.reason === 'not_found') return res.status(404).json({ error: 'Account not found.' });
+        throw new Error('atomic account save failed');
+      }
+      return res.status(200).json({ ok: true, updatedAt: out.updatedAt || data.updatedAt, rev: Number(out.rev) });
     }
 
     if (body.action === 'changePassword') {
       if (await lockedUser(ip, s.u)) return res.status(429).json({ error: 'Too many wrong attempts. Try again in 15 minutes.' });
       if (typeof body.oldPassword === 'string' && body.oldPassword.length > 100) return res.status(400).json({ error: 'Password must be at most 100 characters.' });
-      if (typeof body.oldPassword !== 'string' || !body.oldPassword || !sessionUser.hash || !checkPassword(body.oldPassword, sessionUser.hash)) {
+      if (typeof body.oldPassword !== 'string' || !body.oldPassword || !sessionUser.hash || !(await checkPassword(body.oldPassword, sessionUser.hash))) {
         await failedUser(ip, s.u);
         return res.status(401).json({ error: 'The current password is wrong.' });
       }
       if (!validPass(body.newPassword)) return res.status(400).json({ error: 'New password: at least 6 characters.' });
       await clearUserFailures(ip, s.u);
-      sessionUser.hash = hashPassword(body.newPassword);
+      sessionUser.hash = await hashPassword(body.newPassword);
       sessionUser.ver = (sessionUser.ver || 1) + 1;
       await kvSet('user:' + s.u, JSON.stringify(sessionUser));
-      // Invalidate old session
       await kvDel('sess:' + sha(tokenOrBearer));
-      // Issue new session with new ver
       const newToken = await newSession(s.u, effectiveRole(s.u, sessionUser), sessionUser.ver);
+      setSessionCookie(res, newToken, SESSION_SEC);
       return res.status(200).json({ ok: true, token: newToken });
     }
 

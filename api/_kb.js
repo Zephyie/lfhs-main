@@ -130,7 +130,7 @@ const INDIC_ALIASES = {
 const SUFFIXES = ['ization', 'ational', 'ations', 'ation', 'ments', 'ment', 'ities', 'ity', 'ness', 'ings', 'ing', 'ances', 'ance', 'ences', 'ence', 'ally', 'ions', 'ion', 'ful', 'ous', 'ive', 'ers', 'ed', 'er', 'ly', 'al'];
 const STEM_CACHE = new Map();
 const KEYS_CACHE = new Map();
-const CACHE_LIMIT = 50000;
+const CACHE_LIMIT = 120000;
 
 export function stem(word) {
   let w = word;
@@ -175,9 +175,24 @@ export function keysOf(w) {
       keys = [[s, 1]];
     }
   } else {
-    const n = /[\u0d00-\u0d7f]/.test(w) ? 5 : 4; // Malayalam words are longer (5 code points); Devanagari 4
-    keys = [[w, 1]]; // Indic scripts live in the BMP, so string length == code points
-    if (w.length > n) keys.push(['~' + w.slice(0, n), 0.6]);
+    // Count base letters/digits (skip combining marks \p{M}) so Indic prefix keys stay meaningful.
+    // Also emit the stem when an Indic word has needBase base chars followed only by trailing marks (e.g. പുസ്തകം -> ~പുസ്തക).
+    const needBase = /[\u0d00-\u0d7f]/.test(w) ? 4 : 3;
+    let baseCount = 0;
+    let cut = w.length;
+    let afterNeedBase = -1;
+    for (let i = 0; i < w.length; i++) {
+      if (!/\p{M}/u.test(w[i])) {
+        if (baseCount >= needBase) { cut = i; break; }
+        baseCount++;
+        if (baseCount === needBase) afterNeedBase = i + 1;
+      }
+    }
+    if (cut === w.length && baseCount === needBase && afterNeedBase > 0 && afterNeedBase < w.length) {
+      cut = afterNeedBase;
+    }
+    keys = [[w, 1]];
+    if (cut < w.length && cut >= 3) keys.push(['~' + w.slice(0, cut), 0.6]);
   }
   if (KEYS_CACHE.size >= CACHE_LIMIT) KEYS_CACHE.clear();
   KEYS_CACHE.set(w, keys);
@@ -420,25 +435,31 @@ export function buildContext(rows, budgetChars = 3800) {
 }
 export const sourcesOf = (kept) => kept.map((r, i) => ({ n: i + 1, id: r.resource_id, page: r.page, chapter: r.chapter_title || null, kind: r.kind, subj: r.subj, medium: r.lang || 'english' }));
 
-// Keeps only [n] markers that point at a real retrieved excerpt.
+// Keeps only [n] markers that point at a real retrieved excerpt, without corrupting code blocks or array indexing (arr[0]).
 export function checkCitations(answer, sourceCount) {
   const used = new Set();
-  const normalized = String(answer || '')
-    .replace(/【(\d{1,2}(?:\s*,\s*\d{1,2})*)(?:†[^】]*)?】/g, (_, nums) =>
-      nums.split(',').map((x) => '[' + x.trim() + ']').join(' ')
-    )
-    .replace(/\[(\d{1,2}(?:\s*,\s*\d{1,2})+)\]/g, (_, nums) =>
-      nums.split(',').map((x) => '[' + x.trim() + ']').join(' ')
-    );
-  const clean = normalized.replace(/\[(\d{1,2})\]/g, (m, d) => {
-    const n = Number(d); if (n >= 1 && n <= sourceCount) { used.add(n); return m; } return '';
-  }).replace(/[ \t]{2,}/g, ' ');
+  const parts = String(answer || '').split(/(```[\s\S]*?```|`[^`\n]+`)/g);
+  const clean = parts.map((seg, i) => {
+    if (i % 2 === 1) return seg; // leave fenced and inline code untouched
+    const normalized = seg
+      .replace(/【(\d{1,2}(?:\s*,\s*\d{1,2})*)(?:†[^】]*)?】/g, (_, nums) =>
+        nums.split(',').map((x) => '[' + x.trim() + ']').join(' ')
+      )
+      .replace(/(?<![\w])\[(\d{1,2}(?:\s*,\s*\d{1,2})+)\]/g, (_, nums) =>
+        nums.split(',').map((x) => '[' + x.trim() + ']').join(' ')
+      );
+    return normalized.replace(/(?<![\w])\[(\d{1,2})\]/g, (m, d) => {
+      const n = Number(d);
+      if (n >= 1 && n <= sourceCount) { used.add(n); return m; }
+      return '';
+    }).replace(/[ \t]{2,}/g, ' ');
+  }).join('');
   return { text: clean.trim(), used: [...used].sort((a, b) => a - b) };
 }
 
 /* ---------------- cache (public study material only, never chat) ---------------- */
 export function cacheKey({ type, cls, subj, chapter, topic, count, qtype, version }) {
-  const norm = normText(topic).toLowerCase().replace(/[^\p{L}\p{M}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim();
+  const norm = normText(topic).toLowerCase().replace(/[^\p{L}\p{M}\p{N}+\-#^ ]/gu, ' ').replace(/\s+/g, ' ').trim();
   return 'kbc:' + createHash('sha256').update(JSON.stringify([type, String(cls), subj || '', chapter || '', norm, count || 0, qtype || '', version || '0'])).digest('hex').slice(0, 40);
 }
 const MEMO = new Map(); const MEMO_MAX = 150, MEMO_TTL = 12 * 3600 * 1000;
