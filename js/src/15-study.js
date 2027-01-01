@@ -137,7 +137,7 @@ function stSetClass(c){if(CLASSES.indexOf(c)!==-1&&state.dashClass!==c){state.da
 function stAct(kind,cls,subj,title){
   stSetClass(cls);
   if(kind==='pages'){location.hash='#search?q='+encodeURIComponent(title);setTimeout(function(){var b=document.querySelector('[data-ts-run]');if(b)b.click()},350)}
-  else if(kind==='quiz'){location.hash='#quiz';setTimeout(function(){var b=document.querySelector('[data-quiz-cls="'+cls+'"]');if(b)b.click();QZ.cls=cls;$('quizSubj').value=ST_QUIZ[subj];$('quizTopic').value=title;stTopicList()},80)}
+  else if(kind==='quiz'){location.hash='#quiz';setTimeout(function(){var b=document.querySelector('[data-quiz-class="'+cls+'"]');if(b)b.click();QZ.cls=cls;$('quizSubj').value=ST_QUIZ[subj];$('quizTopic').value=title;stTopicList()},80)}
   else{location.hash='#ai';setTimeout(function(){var i=$('userInput');if(i){i.value='Explain the chapter "'+title+'" from Class '+cls+' '+stSubj(subj)[1]+' simply, with the key points.';i.dispatchEvent(new Event('input',{bubbles:true}));i.focus()}},80)}
 }
 function stTopicList(){
@@ -223,8 +223,15 @@ function initStudy(){
 }
 /* tell the server about broken screens (a few per visit, no personal data) */
 var ST_ERRORS=0;
+function stSendError(msg,at){
+  if(ST_ERRORS>=3||!msg)return;ST_ERRORS++;
+  try{fetch('/api/account',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'clientError',message:String(msg).slice(0,200),at:String(at||'').slice(0,80),page:(location.hash||'').split('?')[0].slice(0,40)})}).catch(function(){})}catch(x){}
+}
 window.addEventListener('error',function(e){
-  if(ST_ERRORS>=3||!e.message)return;ST_ERRORS++;
-  try{fetch('/api/account',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'clientError',message:String(e.message).slice(0,200),at:String(e.filename||'').split('/').pop()+':'+(e.lineno||0),page:(location.hash||'').split('?')[0].slice(0,40)})}).catch(function(){})}catch(x){}
+  stSendError(e.message,String(e.filename||'').split('/').pop()+':'+(e.lineno||0));
+});
+window.addEventListener('unhandledrejection',function(e){
+  var r=e&&e.reason;
+  stSendError(r&&r.message?r.message:String(r||'Unhandled promise rejection'),'promise');
 });
 initStudy();

@@ -52,8 +52,17 @@ function loadCatalog() {
   vm.runInNewContext(readFileSync(CATALOG, 'utf8'), sandbox);
   return Array.isArray(sandbox.window.LFHS_PDFS) ? sandbox.window.LFHS_PDFS : [];
 }
-// '8-9' (bridge courses) belongs to both classes
-const classesOf = (e) => String(e.cls).split('-').map((s) => s.trim()).filter((c) => CLASSES.includes(c));
+// '8-9' or '8-10' (bridge courses) expand to every class in the range.
+const classesOf = (e) => {
+  const parts = String(e.cls).split('-').map((s) => s.trim());
+  if (parts.length === 2 && /^\d+$/.test(parts[0]) && /^\d+$/.test(parts[1])) {
+    const a = Number(parts[0]), b = Number(parts[1]);
+    const out = [];
+    for (let c = Math.min(a, b); c <= Math.max(a, b); c++) if (CLASSES.includes(String(c))) out.push(String(c));
+    return out;
+  }
+  return parts.filter((c) => CLASSES.includes(c));
+};
 
 /* ---------------- text helpers ---------------- */
 const MAX_CHUNK = 950;
@@ -92,10 +101,11 @@ function looksGarbled(t, lang = 'english', bilingual = false) {
     if (own / Math.max(1, chars) >= 0.25) return false;
     return bilingual ? looksGarbled(t, 'english', false) : true; // a page of a Malayalam/Hindi textbook is mostly its own script; bilingual allows English pages too
   }
-  const ok = toks.filter((x) => /^([A-Za-z][a-z]{2,}[.,;:?)]*|[0-9]+[.)]?|[A-Za-z]\)|[-\u2013\u2014])$/.test(x)).length;
+  // Allow common maths/science symbols and short math tokens so Maths answer keys aren't rejected as garbled.
+  const ok = toks.filter((x) => /^([A-Za-z][a-z]{2,}[.,;:?)]*|[0-9]+[.)]?|[A-Za-z]\)|[-\u2013\u2014\u2212+\u00d7\u00f7=<>\u2264\u2265\u2260\u2248\u00b1\u221a\u0394\u03c0\u03b8\u2220\u2234\u21d2\u00bd\u00bc\u00be\u2208\u222a\u2229])$/.test(x)).length;
   let odd = 0;
-  for (const c of t) { const n = c.charCodeAt(0); if (n > 127 && !'\u2013\u2014\u2019\u2018\u201c\u201d\u2022\u00b0\u00d7\u00f7\u00b2\u00b3\u2192\u2265\u2264\u00b1'.includes(c)) odd++; }
-  return ok / toks.length < 0.45 || odd / Math.max(1, t.length) > 0.02;
+  for (const c of t) { const n = c.charCodeAt(0); if (n > 127 && !'\u2013\u2014\u2019\u2018\u201c\u201d\u2022\u00b0\u00d7\u00f7\u00b2\u00b3\u2192\u2190\u21d2\u2265\u2264\u2260\u2248\u00b1\u2212\u221a\u0394\u03c0\u03b8\u2220\u2234\u00bd\u00bc\u00be\u2208\u222a\u2229'.includes(c)) odd++; }
+  return ok / toks.length < 0.42 || odd / Math.max(1, t.length) > 0.025;
 }
 
 /* ---------------- OCR (optional) ---------------- */
@@ -110,8 +120,8 @@ function ocrAvailable(lang) {
 function ocrPage(pdfPath, page, lang) {
   const base = join(tmpdir(), 'lfhs-ocr-' + process.pid + '-' + page);
   try {
-    execFileSync('pdftoppm', ['-f', String(page), '-l', String(page), '-r', '200', '-singlefile', '-png', pdfPath, base], { stdio: 'ignore' });
-    return execFileSync('tesseract', [base + '.png', 'stdout', '-l', OCR_LANGS[lang], '--psm', '6'], { stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 26 }).toString('utf8');
+    execFileSync('pdftoppm', ['-f', String(page), '-l', String(page), '-r', '200', '-singlefile', '-png', pdfPath, base], { stdio: 'ignore', timeout: 30000 });
+    return execFileSync('tesseract', [base + '.png', 'stdout', '-l', OCR_LANGS[lang], '--psm', '6'], { stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 26, timeout: 60000 }).toString('utf8');
   } catch (e) { return ''; } finally { try { unlinkSync(base + '.png'); } catch (x) { /* ignore */ } }
 }
 
@@ -236,6 +246,10 @@ function processPdf(entry, pdfPath) {
   }
   const diag = (() => {
     const live = rawPages.filter((x) => x.trim().length >= 60); if (!live.length) return 'blank';
+    const hasMl = live.some((x) => ((x.match(/[\u0d00-\u0d7f]/g) || []).length / Math.max(1, x.replace(/\s/g, '').length)) >= 0.25);
+    const hasHi = live.some((x) => ((x.match(/[\u0900-\u097f]/g) || []).length / Math.max(1, x.replace(/\s/g, '').length)) >= 0.25);
+    if (hasMl && lang !== 'malayalam') return 'malayalam_text';
+    if (hasHi && lang !== 'hindi') return 'hindi_text';
     const eng = live.filter((x) => { const w = x.match(/\S+/g) || []; return w.length >= 8 && w.filter((t) => /^[A-Za-z][a-z]{2,}[.,;:?)]*$/.test(t)).length / w.length > 0.5; }).length;
     return eng > live.length / 2 ? 'english_text' : 'unreadable_symbols';
   })();
@@ -259,14 +273,20 @@ function processPdf(entry, pdfPath) {
     if (looksGarbled(raw, lang, bilingual)) { skipped.push([page, 'unreadable text layer']); return; }
     const text = stripFurniture(raw, rep);
     if (tb && tb.chapters.length && tb.chapters[0].start <= rawPages.length && page < Math.max(1, tb.chapters[0].start)) { skipped.push([page, 'front matter']); return; }
-    if (isQB && !qbChapter && !/^\s*Chapter\s*\d/m.test(text)) { skipped.push([page, 'front matter']); return; }
+    // Do NOT drop questionbank pages lacking an English "Chapter N" heading (fixes 46/55 wiped QBs incl. all 11 ML/HI QBs).
+    if (isQB && !qbChapter && rawPages.length > 4 && page === 1 && raw.trim().length < 180) { skipped.push([page, 'front matter']); return; }
 
-    // chapter for this page
+    // chapter for this page (English mixed-case + Malayalam + Hindi headings supported)
     let chap = fixed ? { n: fixed.n, title: fixed.title } : null;
     if (tb) { const c = chapterAt(tb.chapters, page); chap = c ? { n: c.n, title: c.title } : null; }
     if (isQB || isPaper || isKey) {
-      const m = text.match(/^\s*Chapter\s*(\d{1,2})\s*\n+\s*([A-Z][A-Z \-&,']{3,})\s*(\n\s*ANSWERS?\s*)?$/m);
-      if (m) { qbChapter = { n: Number(m[1]), title: m[2].trim().toLowerCase().replace(/\b\w/g, (x) => x.toUpperCase()) }; qbMode = m[3] ? 'answer' : 'question'; lastQ = null; marks = null; }
+      const m = text.match(/^\s*(?:Chapter|Unit|Lesson|पाठ|अध्याय|അധ്യായം|യൂണിറ്റ്|പാഠം)\s*[:\-–.]?\s*(\d{1,2})\s*(?:\n+\s*([^\n]{3,80}))?(\n\s*ANSWERS?\s*)?$/im);
+      if (m) {
+        const rawTitle = (m[2] || '').trim();
+        const title = /^[A-Z \-&,']+$/.test(rawTitle) ? rawTitle.toLowerCase().replace(/\b\w/g, (x) => x.toUpperCase()) : rawTitle;
+        qbChapter = { n: Number(m[1]), title: title || ('Chapter ' + m[1]) };
+        qbMode = m[3] ? 'answer' : 'question'; lastQ = null; marks = null;
+      }
       if (qbChapter) chap = qbChapter;
     }
     const cn = chap ? chap.n : null, ct = chap ? chap.title : null;
@@ -327,7 +347,7 @@ function putResource(shard, entry, meta, chunks) {
     if (c.chapter_title) { if (!ti.has(c.chapter_title)) { ti.set(c.chapter_title, shard.titles.length); shard.titles.push(c.chapter_title); } t = ti.get(c.chapter_title); }
     shard.c.push([id, c.page, c.chapter_no || 0, t, KIND[c.kind] || 'p', c.marks || 0, c.qno || 0, c.text]);
   }
-  shard.c.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)); // stable order per resource keeps git diffs small
+  shard.c.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : (a[1] - b[1]) || (a[6] - b[6]) || (a[7] < b[7] ? -1 : a[7] > b[7] ? 1 : 0))); // deterministic sort keeps diffs clean
   shard.res[id] = meta;
   shard.built = new Date().toISOString();
   dirty.add(shardFile(shard.cls, shard.subj));
@@ -353,10 +373,30 @@ function writeManifest() {
     const chars = s.c.reduce((n, r) => n + r[7].length, 0);
     m.shards[f] = { cls: s.cls, subj: s.subj, built: s.built, resources: Object.keys(s.res).length, chunks: s.c.length, chars };
     for (const [rid, rm] of Object.entries(s.res)) m.resources[rid] = { status: rm.status || 'ok', medium: rm.medium || 'English', pages: rm.pages, chunks: rm.chunks, ocr: rm.ocr || 0 };
-    m.totals.shards++; m.totals.resources += Object.keys(s.res).length; m.totals.chunks += s.c.length; m.totals.chars += chars;
+    m.totals.shards++; m.totals.chunks += s.c.length; m.totals.chars += chars;
   }
+  m.totals.resources = Object.keys(m.resources).length; // unique resources (avoid double-counting bridge books)
   writeFileSync(join(KB_DIR, 'index.json'), JSON.stringify(m, null, 1) + '\n');
   return m;
+}
+async function writePostings() {
+  const { loadClass, resetIndex } = await import('../api/_kb.js');
+  const prev = process.env.LFHS_KB_DIR;
+  process.env.LFHS_KB_DIR = KB_DIR;
+  try {
+    resetIndex();
+    for (const cls of CLASSES) {
+      const ix = loadClass(cls, { usePostings: false });
+      const post = Object.create(null);
+      for (const [k, v] of ix.post) post[k] = v;
+      const out = { v: 1, cls, version: ix.version, chunks: ix.docs.length, lens: ix.lens, avg: ix.avg, shards: ix.shardMeta, post };
+      const p = join(KB_DIR, 'postings-' + cls + '.json');
+      writeFileSync(p, JSON.stringify(out));
+      console.log('postings-' + cls + '.json:', ix.docs.length, 'docs,', Object.keys(post).length, 'terms,', (statSync(p).size / 1048576).toFixed(2), 'MB');
+    }
+  } finally {
+    if (prev === undefined) delete process.env.LFHS_KB_DIR; else process.env.LFHS_KB_DIR = prev;
+  }
 }
 
 /* ---------------- download + validation ---------------- */
@@ -409,6 +449,7 @@ async function probeSize(e) {
 
 /* ---------------- main ---------------- */
 async function main() {
+  if (A['postings-only']) { await writePostings(); return; }
   const all = loadCatalog();
   const ids = new Map(); const dups = [];
   for (const e of all) { if (e && e.id) { if (ids.has(e.id)) dups.push(e.id); ids.set(e.id, true); } }
@@ -443,13 +484,17 @@ async function main() {
       const textPages = new Set(r.chunks.map((c) => c.page)).size;
       // never record a failed extraction as a successful (empty) textbook
       let status = 'ok'; let problem = null;
+      // Skip short non-content cover pages when checking script purity of Hindi/Malayalam PDFs.
+      const checkedChunks = lang !== 'english' && !isBilingual(e) ? r.chunks.filter((c) => (c.text.match(/\S+/g) || []).length >= 15) : r.chunks;
       if (r.chunks.length === 0) {
         if (lang !== 'english' && !isBilingual(e) && r.diag === 'english_text') { status = 'wrong_script'; problem = 'the PDF contains English text, not ' + lang + ': wrong medium in the catalog or wrong book'; }
         else { status = 'no_text'; problem = 'no extractable text' + (r.diag === 'unreadable_symbols' ? ' (the text layer is unreadable symbols: a legacy-font PDF)' : r.diag === 'blank' ? ' (scanned pages, no text layer)' : '') + (r.ocrMissing ? '; OCR needed but tesseract with ' + OCR_LANGS[lang] + ' data is not installed' : ' (even after OCR)'); }
       }
-      else if (lang !== 'english' && !isBilingual(e)) {
-        const own = (r.chunks.map((c) => c.text).join('').match(scriptRe[lang]) || []).length;
-        if (own / Math.max(1, chars) < 0.3) { status = 'wrong_script'; problem = 'text is not mostly ' + lang + ' script (' + Math.round(100 * own / Math.max(1, chars)) + '%): wrong medium in catalog, wrong book, or a legacy-font PDF that needs OCR'; }
+      else if (lang !== 'english' && !isBilingual(e) && checkedChunks.length > 0) {
+        const joined = checkedChunks.map((c) => c.text).join('');
+        const own = (joined.match(scriptRe[lang]) || []).length;
+        const totalChecked = Math.max(1, joined.replace(/\s/g, '').length);
+        if (own / totalChecked < 0.3) { status = 'wrong_script'; problem = 'text is not mostly ' + lang + ' script (' + Math.round(100 * own / totalChecked) + '%): wrong medium in catalog, wrong book, or a legacy-font PDF that needs OCR'; }
       }
       const meta = { bytes: bytes.length || e.bytes, sha, pages: r.pages, chunks: r.chunks.length, skipped: r.skipped.length, usable: textPages, ocr: r.ocrPages.length, medium: String(e.medium || 'English'), status };
       stats.pages += r.pages; stats.ocr += r.ocrPages.length; stats.skippedPages += r.skipped.length;
@@ -465,7 +510,7 @@ async function main() {
     } catch (err) { console.log(tag + 'FAILED: ' + err.message); stats.failed.push(e.id + ' ' + err.message.slice(0, 120)); }
     finally { if (tmp && path) try { unlinkSync(path); } catch (x) { /* ignore */ } }
   }
-  if (!DRY) { writeShards(); const m = writeManifest(); console.log('\nLibrary now: ' + m.totals.shards + ' shard files, ' + m.totals.resources + ' resources, ' + m.totals.chunks + ' chunks, ' + (m.totals.chars / 1048576).toFixed(1) + ' MB of text'); }
+  if (!DRY) { writeShards(); const m = writeManifest(); await writePostings(); console.log('\nLibrary now: ' + m.totals.shards + ' shard files, ' + m.totals.resources + ' resources, ' + m.totals.chunks + ' chunks, ' + (m.totals.chars / 1048576).toFixed(1) + ' MB of text'); }
   console.log('\nSummary: processed ' + stats.done + ', unchanged ' + stats.unchanged + ', failed ' + stats.failed.length + ' | pages ' + stats.pages + ', OCR ' + stats.ocr + ', unusable ' + stats.skippedPages);
   if (stats.failed.length) console.log('Failed (NOT added to the library):\n  ' + stats.failed.join('\n  '));
   if (stats.empty.length) console.log('No extractable text (English, stored empty; needs OCR):\n  ' + stats.empty.join('\n  '));

@@ -55,6 +55,7 @@ function stopFocusSound(){
     try { if(node && typeof node.disconnect==='function') node.disconnect(); } catch(e){}
   });
   focusSoundSources=[];
+  try { if(focusAudioCtx && focusAudioCtx.state === 'running') focusAudioCtx.suspend().catch(function(){}); } catch(e){}
 }
 
 function initFocusSound(){
@@ -123,10 +124,20 @@ function initVoiceInput(){
 }
 
 /* ---- v20: Audio Read-Aloud for Bot Messages ---- */
+var activeReadBtn = null;
+function stopReadAloud(){
+  try { if('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch(e){}
+  if(activeReadBtn){
+    activeReadBtn.innerHTML = '<i class="fa-solid fa-volume-high"></i>';
+    activeReadBtn.setAttribute('aria-label', 'Read answer aloud');
+    activeReadBtn.title = 'Read aloud';
+    activeReadBtn = null;
+  }
+}
+window.addEventListener('pagehide', stopReadAloud);
 function initReadAloud(){
   var chatMsgs = $('chatMessages');
   if(!chatMsgs) return;
-  var activeReadBtn = null;
   function resetReadBtn(b){
     if(!b) return;
     b.innerHTML = '<i class="fa-solid fa-volume-high"></i>';
@@ -135,7 +146,7 @@ function initReadAloud(){
   }
   function extractBubbleText(bubble){
     var clone = bubble.cloneNode(true);
-    clone.querySelectorAll('.ai-badge, .ai-src, .ai-acts, .ai-suggest, .ai-cite, sup.cite, .ai-copycode, [data-read-aloud], .speech-bubble-btn').forEach(function(el){
+    clone.querySelectorAll('.ai-badge, .ai-think, .ai-src, .ai-acts, .ai-suggest, .ai-cite, sup.cite, .ai-copycode, [data-read-aloud], .speech-bubble-btn').forEach(function(el){
       el.remove();
     });
     return (clone.textContent || '').replace(/\s+/g, ' ').trim();
@@ -149,9 +160,7 @@ function initReadAloud(){
     }
     var wasSame = (activeReadBtn === btn) && window.speechSynthesis.speaking;
     if(window.speechSynthesis.speaking || activeReadBtn){
-      window.speechSynthesis.cancel();
-      if(activeReadBtn) resetReadBtn(activeReadBtn);
-      activeReadBtn = null;
+      stopReadAloud();
       if(wasSame) return;
     }
     var bubble = btn.closest('.chat-bubble');
@@ -159,6 +168,7 @@ function initReadAloud(){
     var text = extractBubbleText(bubble);
     if(!text) return;
     var utt = new SpeechSynthesisUtterance(text);
+    utt.lang = /[\u0D00-\u0D7F]/.test(text) ? 'ml-IN' : (/[\u0900-\u097F]/.test(text) ? 'hi-IN' : 'en-IN');
     utt.rate = 0.95;
     activeReadBtn = btn;
     var clearIfCurrent = function(){

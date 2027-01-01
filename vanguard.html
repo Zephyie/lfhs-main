@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="robots" content="noindex,nofollow">
     <title>VANGUARD — Tactical 3D FPS</title>
     <meta name="description" content="Tactical 3D first-person shooter set in Outpost Refinery with high-velocity movement, realistic layered audio, and peer-to-peer multiplayer.">
@@ -23,6 +23,7 @@
         var inFrame = false;
         try { inFrame = window.parent !== window; } catch (e) { inFrame = true; }
         window.addEventListener('message', function (e) {
+          if (e.origin !== location.origin || e.source !== window.parent) return;
           var d = e.data;
           if (!d || d.lfhs !== 'safe-area') return;
           var st = document.documentElement.style;
@@ -64,7 +65,7 @@
         b.setAttribute('aria-label', 'Exit to hub');
         b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>';
         b.addEventListener('click', function () {
-          try { window.parent.postMessage({ lfhs: 'vanguard-exit' }, '*'); } catch (e) {}
+          try { window.parent.postMessage({ lfhs: 'vanguard-exit' }, location.origin); } catch (e) {}
         });
         document.body.appendChild(b);
         function sync() {

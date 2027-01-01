@@ -32,12 +32,23 @@
   --warn-bg: #fffbeb;
   --warn-border: #fde68a;
   --warn-text: #92400e;
-  --danger: #ef4444;
+  --danger: #dc2626;
+  --danger-fill: #dc2626;
   --danger-bg: #fef2f2;
   --official: #047857;
   --official-bg: #ecfdf5;
   --third-party: #7c3aed;
   --third-party-bg: #f5f3ff;
+
+  --z-base: 1;
+  --z-sticky: 100;
+  --z-dropdown: 160;
+  --z-fab: 240;
+  --z-skip: 300;
+  --z-sheet: 400;
+  --z-modal: 1000;
+  --z-mock: 1200;
+  --z-toast: 1400;
 
   --fs-xs: .72rem;
   --fs-sm: .8rem;
@@ -95,6 +106,7 @@
   --warn-border: #5b4a14;
   --warn-text: #fcd34d;
   --danger: #f87171;
+  --danger-fill: #b91c1c;
   --danger-bg: #2a1010;
   --official: #6ee7b7;
   --official-bg: #0d2a22;

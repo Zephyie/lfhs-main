@@ -87,7 +87,7 @@ body #tab-coding .rc .btn-primary:hover { background: var(--btn); color:var(--on
 .st-next span,.st-tile span:not(.st-ring){display:flex;flex-direction:column;min-width:0;flex:1}
 .st-next small,.st-tile small,.st-meta,.st-count{font-size:.75rem;opacity:.75}
 .st-row{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;margin-top:.4rem}
-.st-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:.6rem}
+.st-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.65rem}
 .st-tile{display:flex;align-items:center;gap:.75rem;padding:.8rem .9rem;min-height:64px;border:1px solid var(--border);border-radius:var(--r-lg,16px);background:var(--card-bg);color:inherit;text-decoration:none;transition:transform .15s}
 .st-tile:active{transform:scale(.98)}
 .st-tile>i{color:var(--c);width:1.5rem;text-align:center}
@@ -96,7 +96,7 @@ body #tab-coding .rc .btn-primary:hover { background: var(--btn); color:var(--on
 .st-head{display:flex;justify-content:space-between;align-items:center;gap:1rem}
 .st-classes,.st-status,.st-actions{display:flex;flex-wrap:wrap;gap:.45rem;margin:.6rem 0}
 .st-chip{display:inline-flex;align-items:center;min-height:44px;padding:0 .85rem;border:1px solid var(--border);border-radius:999px;background:var(--card-bg);color:inherit;font:inherit;font-size:.8rem;text-decoration:none;cursor:pointer}
-.st-chip.active{background:var(--primary,#4f46d8);border-color:var(--primary,#4f46d8);color:#fff}
+.st-chip.active{background:var(--primary-fill);border-color:var(--primary-fill);color:var(--on-fill)}
 .st-list{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:.7rem}
 .st-card{padding:1rem;border:1px solid var(--border);border-radius:var(--r-lg,16px);background:var(--card-bg);margin-bottom:.2rem}
 .st-card h3{margin:0;font-size:1rem}
@@ -114,5 +114,12 @@ body #tab-coding .rc .btn-primary:hover { background: var(--btn); color:var(--on
   .site-header{transition:transform .2s}
   body.hdr-hide .site-header{transform:translateY(-110%)}
   .site-header .brand-text small{display:none}
+  .chip,.st-chip{min-height:44px}
 }
-@media(prefers-reduced-motion:reduce){.st-tile,.site-header{transition:none}}
+@media(prefers-reduced-motion:reduce){.st-tile,.site-header,.paper-group .grp-caret{transition:none}}
+@media print{
+  .site-header,.sidebar,.bottom-nav,.sheet,.mock-fab,.to-top,.search,.rc-top-actions,.chat-input-bar,.btn-print-formula,.btn-print-glossary{display:none!important}
+  .app-container{display:block;max-width:none;margin:0;padding:0}
+  body{background:#fff;color:#000}
+  .rc,.st-card,.formula-card,.glossary-card{break-inside:avoid;box-shadow:none;border-color:#ccc}
+}

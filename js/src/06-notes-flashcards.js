@@ -97,7 +97,7 @@ function renderFormulasView(container){
     + '<div class="formula-search-row" style="display:flex;gap:8px;align-items:center;width:100%;">'
     + '<div style="position:relative;flex:1;min-width:0;">'
     + '<i class="fa-solid fa-magnifying-glass" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--text-muted);font-size:.8rem;"></i>'
-    + '<input type="search" id="formulaSearchInput" placeholder="Search formulas, laws, variables or chapter..." value="' + esc(FORMULA_FILTERS.search) + '" style="width:100%;height:44px;padding:0 .8rem 0 2.2rem;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface-2);color:var(--text-heading);font-size:.85rem;box-sizing:border-box;">'
+    + '<input type="search" id="formulaSearchInput" placeholder="Search formulas, laws, variables or chapter..." value="' + esc(FORMULA_FILTERS.search) + '" style="width:100%;height:44px;padding:0 .8rem 0 2.2rem;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface-2);color:var(--text-heading);font-size:16px;box-sizing:border-box;">'
     + '</div>'
     + '<button class="btn btn-ghost btn-sm btn-print-formula" type="button" data-print-study title="Print formulas" aria-label="Print formulas" style="flex:none;min-width:44px;height:44px;padding:0 12px;border:1px solid var(--border);border-radius:var(--r-md);box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;"><i class="fa-solid fa-print"></i> <span style="font-size:.8rem;font-weight:600;">Print</span></button>'
     + '</div>'
@@ -133,7 +133,8 @@ function renderFormulasView(container){
     out += '<div id="formulaSearchEmpty" hidden style="grid-column:1/-1;padding:2rem;text-align:center;background:var(--card-bg);border:1px solid var(--border);border-radius:var(--r-lg);"><i class="fa-solid fa-magnifying-glass" style="font-size:1.5rem;color:var(--text-muted);margin-bottom:.5rem;"></i><p class="section-note">No formulas matching your search or filters.</p></div>';
     list.forEach(function(f, idx){
       var subjIcon = f.subj === 'physics' ? 'fa-bolt' : (f.subj === 'chemistry' ? 'fa-flask-vial' : (f.subj === 'maths' ? 'fa-square-root-variable' : 'fa-dna'));
-      out += '<div class="formula-card" style="display:flex;flex-direction:column;justify-content:space-between;border:1px solid var(--border);border-radius:var(--r-lg);padding:1.1rem;background:var(--card-bg);">'
+      var fHay = [f.title, f.eq, f.vars, f.desc, f.chapter].filter(Boolean).join(' ').toLowerCase();
+      out += '<div class="formula-card" data-hay="' + esc(fHay) + '" style="display:flex;flex-direction:column;justify-content:space-between;border:1px solid var(--border);border-radius:var(--r-lg);padding:1.1rem;background:var(--card-bg);">'
         + '<div>'
         + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.4rem;flex-wrap:wrap;gap:.3rem;">'
         + '<span class="formula-subj"><i class="fa-solid ' + subjIcon + '"></i> ' + esc(f.subj) + ' · Class ' + esc(f.cls) + '</span>'
@@ -159,7 +160,7 @@ function renderFormulasView(container){
           + '<div style="margin-top:.5rem;display:flex;flex-direction:column;gap:.4rem;padding-left:.3rem;">'
           + (f.conditions ? '<div><strong style="color:var(--text-heading);">Conditions:</strong> ' + esc(f.conditions) + '</div>' : '')
           + (f.example ? '<div style="background:var(--surface-2);padding:.4rem .6rem;border-radius:var(--r-sm);"><strong style="color:var(--text-heading);">Example:</strong> ' + esc(f.example) + '</div>' : '')
-          + (f.mistakes ? '<div style="color:var(--warn-text, #92400e);"><i class="fa-solid fa-triangle-exclamation" style="margin-right:3px;"></i> <strong style="color:var(--text-heading);">Common Mistake:</strong> ' + esc(f.mistakes) + '</div>' : '')
+          + (f.mistakes ? '<div style="color:var(--warn-text);"><i class="fa-solid fa-triangle-exclamation" style="margin-right:3px;"></i> <strong style="color:var(--text-heading);">Common Mistake:</strong> ' + esc(f.mistakes) + '</div>' : '')
           + (f.ref ? '<div style="font-size:.72rem;color:var(--text-muted);"><i class="fa-solid fa-book" style="margin-right:3px;"></i> ' + esc(f.ref) + '</div>' : '')
           + '</div>'
           + '</details>';
@@ -190,7 +191,7 @@ function renderFormulasView(container){
       var cards = container.querySelectorAll('.formula-card');
       var matchedCount = 0;
       cards.forEach(function(card){
-        var text = (card.textContent || '').toLowerCase();
+        var text = card.dataset.hay || (card.textContent || '').toLowerCase();
         var match = !term || text.indexOf(term) !== -1;
         card.style.display = match ? 'flex' : 'none';
         if(match) matchedCount++;
@@ -216,15 +217,30 @@ function renderFormulasView(container){
       var box = e.target.closest('[data-copy-eq]');
       if(!box) return;
       var text = box.dataset.copyEq;
+      var showOk = function(){
+        var ic = box.querySelector('i');
+        if(ic){ ic.className = 'fa-solid fa-check'; setTimeout(function(){ ic.className = 'fa-regular fa-copy'; }, 1400); }
+        toast('Formula copied: ' + text);
+      };
+      var fallbackCopy = function(){
+        try{
+          var ta = document.createElement('textarea');
+          ta.value = text;
+          ta.setAttribute('readonly','');
+          ta.style.cssText = 'position:fixed;left:-9999px;opacity:0';
+          document.body.appendChild(ta);
+          ta.select();
+          var ok = document.execCommand && document.execCommand('copy');
+          ta.remove();
+          if(ok){ showOk(); return; }
+        }catch(err){}
+        toast('Could not copy on this device');
+      };
       if(!navigator.clipboard || !navigator.clipboard.writeText){
-        toast('Formula copied to clipboard: ' + text);
+        fallbackCopy();
         return;
       }
-      navigator.clipboard.writeText(text).then(function(){
-        toast('Formula copied: ' + text);
-      }).catch(function(){
-        toast('Formula copied: ' + text);
-      });
+      navigator.clipboard.writeText(text).then(showOk).catch(fallbackCopy);
     });
   }
 }
@@ -253,7 +269,7 @@ function renderGlossaryView(container){
     + '<div class="glossary-search-row" style="display:flex;gap:8px;align-items:center;width:100%;">'
     + '<div style="position:relative;flex:1;min-width:0;">'
     + '<i class="fa-solid fa-magnifying-glass" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--text-muted);font-size:.8rem;"></i>'
-    + '<input type="search" id="glossarySearchInput" placeholder="Search in English or മലയാളം (e.g. Refraction, അപവർത്തനം)..." value="' + esc(GLOSSARY_FILTERS.search) + '" style="width:100%;height:44px;padding:0 .8rem 0 2.2rem;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface-2);color:var(--text-heading);font-size:.85rem;box-sizing:border-box;">'
+    + '<input type="search" id="glossarySearchInput" placeholder="Search in English or മലയാളം (e.g. Refraction, അപവർത്തനം)..." value="' + esc(GLOSSARY_FILTERS.search) + '" style="width:100%;height:44px;padding:0 .8rem 0 2.2rem;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface-2);color:var(--text-heading);font-size:16px;box-sizing:border-box;">'
     + '</div>'
     + '<button class="btn btn-ghost btn-sm btn-print-glossary" type="button" data-print-study title="Print glossary" aria-label="Print glossary" style="flex:none;min-width:44px;height:44px;padding:0 12px;border:1px solid var(--border);border-radius:var(--r-md);box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;"><i class="fa-solid fa-print"></i> <span style="font-size:.8rem;font-weight:600;">Print</span></button>'
     + '</div>'
@@ -290,7 +306,8 @@ function renderGlossaryView(container){
   } else {
     out += '<div id="glossarySearchEmpty" hidden style="grid-column:1/-1;padding:2rem;text-align:center;background:var(--card-bg);border:1px solid var(--border);border-radius:var(--r-lg);"><i class="fa-solid fa-magnifying-glass" style="font-size:1.5rem;color:var(--text-muted);margin-bottom:.5rem;"></i><p class="section-note">No terms matching your search or filters.</p></div>';
     list.forEach(function(g){
-      out += '<div class="glossary-card" style="background:var(--card-bg);border:1px solid var(--border);border-radius:var(--r-md);padding:1rem;display:flex;flex-direction:column;justify-content:space-between;">'
+      var gHay = [g.en, g.ml, g.desc_ml, g.desc_en, g.synonyms].filter(Boolean).join(' ').toLowerCase();
+      out += '<div class="glossary-card" data-hay="' + esc(gHay) + '" style="background:var(--card-bg);border:1px solid var(--border);border-radius:var(--r-md);padding:1rem;display:flex;flex-direction:column;justify-content:space-between;">'
         + '<div>'
         + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.3rem;gap:.4rem;">'
         + '<span class="badge" style="background:var(--primary-soft);color:var(--primary);font-size:.68rem;text-transform:uppercase;font-weight:700;">' + esc(g.subj) + ' · Class ' + esc(g.cls) + '</span>'
@@ -331,7 +348,7 @@ function renderGlossaryView(container){
       var cards = container.querySelectorAll('.glossary-card');
       var matchedCount = 0;
       cards.forEach(function(card){
-        var text = (card.textContent || '').toLowerCase();
+        var text = card.dataset.hay || (card.textContent || '').toLowerCase();
         var match = !term || text.indexOf(term) !== -1;
         card.style.display = match ? 'flex' : 'none';
         if(match) matchedCount++;
@@ -445,7 +462,7 @@ function renderFocusView(container){
   var out = '<div style="margin-bottom:1rem;">'
     + '<h3 style="margin:0 0 .2rem;font-size:1.15rem;color:var(--text-heading);"><i class="fa-solid fa-bullseye" aria-hidden="true"></i> SSLC Board Exam Preparation &amp; Guidance Centre</h3>'
     + '<p style="margin:0 0 .4rem;font-size:.84rem;color:var(--text-heading);font-weight:600;">' + esc(FOCUS_DATA.academicYear) + '</p>'
-    + '<p style="margin:0 0 .75rem;font-size:.8rem;color:var(--text-muted);background:var(--warn-bg, #fffbeb);border:1px solid var(--warn-border, #fde68a);color:var(--warn-text, #92400e);padding:.55rem .8rem;border-radius:var(--r-md);"><i class="fa-solid fa-circle-info" style="margin-right:4px;"></i> ' + esc(FOCUS_DATA.disclaimer) + '</p>'
+    + '<p style="margin:0 0 .75rem;font-size:.8rem;background:var(--warn-bg);border:1px solid var(--warn-border);color:var(--warn-text);padding:.55rem .8rem;border-radius:var(--r-md);"><i class="fa-solid fa-circle-info" style="margin-right:4px;"></i> ' + esc(FOCUS_DATA.disclaimer) + '</p>'
     + '</div>';
 
   out += '<div class="chip-row scroll" id="focusNavRow" style="margin-bottom:1.2rem;display:flex;gap:.4rem;">'
@@ -470,7 +487,7 @@ function renderFocusView(container){
         out += '<li style="margin-bottom:.5rem;">'
           + '<strong style="color:var(--text-heading);">' + esc(ch.name) + '</strong> <span class="badge" style="background:var(--primary-soft);color:var(--primary);font-size:.68rem;">' + esc(ch.yield) + '</span><br>'
           + '<span style="color:var(--text-muted);font-size:.78rem;">' + esc(ch.topics) + '</span><br>'
-          + '<span style="color:var(--official, #047857);font-size:.76rem;font-weight:500;"><i class="fa-solid fa-circle-check" style="margin-right:3px;"></i> ' + esc(ch.tips) + '</span>'
+          + '<span style="color:var(--official);font-size:.76rem;font-weight:500;"><i class="fa-solid fa-circle-check" style="margin-right:3px;"></i> ' + esc(ch.tips) + '</span>'
           + '</li>';
       });
       out += '</ul></div>'

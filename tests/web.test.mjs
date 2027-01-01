@@ -31,9 +31,16 @@ await t('grounding: markers sit after the supported sentence (byte offsets, Mala
   assert.ok(!W.applyGrounding('Plain', {}).tied);
   assert.equal(W.applyGrounding('abc', { groundingChunks: [{ web: { uri: 'https://a.example' } }], groundingSupports: [{ segment: { endIndex: 99 }, groundingChunkIndices: [0] }] }).text, 'abc', 'offset beyond the text is ignored');
 });
-await t('honesty phrases are detected; confident answers are not flagged', () => {
-  for (const s of ["I'm not sure about this part.", 'I am not certain of the date', "I don't know the exact date", "I couldn't find an official notice"]) assert.ok(W.looksUnsure(s), s);
+await t('honesty phrases are detected (EN/ML/HI); confident answers are not flagged', () => {
+  for (const s of ["I'm not sure about this part.", 'I am not certain of the date', "I don't know the exact date", "I couldn't find an official notice", 'എനിക്ക് ഉറപ്പില്ല', 'मुझे पक्का नहीं पता']) assert.ok(W.looksUnsure(s), s);
   for (const s of ['Photosynthesis is how plants make food.', 'Sure! Here is a friendly answer.']) assert.ok(!W.looksUnsure(s), s);
+});
+await t('grounding rejects spoofed title domains that do not match uri hostname', () => {
+  const g = W.applyGrounding('Claim.', {
+    groundingChunks: [{ web: { uri: 'https://evil.example/a', title: 'scert.kerala.gov.in' } }],
+    groundingSupports: [{ segment: { endIndex: 6 }, groundingChunkIndices: [0] }],
+  });
+  assert.equal(g.sources[0].domain, 'evil.example');
 });
 await t('Groq browser-search marks are stripped and pages found anywhere in the message are listed (never groq.com)', () => {
   assert.equal(W.stripBrowserMarks('Exams start in March \u30102\u2020L6-L10\u3011 .'), 'Exams start in March.');
@@ -76,7 +83,7 @@ global.fetch = async (url, opt = {}) => {
 const call = async (body, query = { provider: 'auto' }, ip) => {
   const out = { code: 0, body: null, lines: [], headers: {}, ended: false, closeFns: [] };
   const res = { setHeader(k, v) { out.headers[k] = v; }, status(c) { out.code = c; return this; }, json(b) { out.body = b; return this; }, write(s) { out.lines.push(JSON.parse(s)); }, end() { out.ended = true; }, flushHeaders() {}, on(ev, f) { if (ev === 'close') out.closeFns.push(f); } };
-  await handler({ method: 'POST', headers: { 'x-forwarded-for': ip || '7.7.7.' + Math.floor(Math.random() * 250) }, query, body }, res); return out;
+  await handler({ method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': ip || '7.7.7.' + Math.floor(Math.random() * 250) }, query, body }, res); return out;
 };
 const ask = (text, ctx = {}, extra = {}, history = [], ip) => call({ messages: history.concat([{ role: 'user', text }]), ctx: { cls: '10', action: 'chat', ...ctx }, ...extra }, undefined, ip);
 const reset = () => { seen = []; groqMode = 'ok'; geminiMode = 'ok'; };

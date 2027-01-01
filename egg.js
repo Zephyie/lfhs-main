@@ -6,10 +6,10 @@
   'use strict';
   if (window.LFHSEgg) return;
   var CFG = Object.assign({
-    src: 'hall-runner.html', hash: '#hallrunner', konami: true, corner: 'br', cornerSize: 56, cornerTaps: 6, tapWindow: 2600, word: 'runner',
-    shooterSrc: 'vanguard.html', shooterHash: '#vanguard', shooterWord: 'shooter', shooterSeq: true,
+    src: '/hall-runner', hash: '#hallrunner', konami: true, corner: 'br', cornerSize: 56, cornerTaps: 6, tapWindow: 2600, word: 'runner',
+    shooterSrc: '/vanguard', shooterHash: '#vanguard', shooterWord: 'shooter', shooterSeq: true,
     profile: '', profileTaps: 5, profileWindow: 3000, profileAnyDevice: false,
-    aetherSrc: 'aethervane.html', aetherWord: 'explore', aetherTaps: 5, aetherWindow: 6000,
+    aetherSrc: '/aethervane', aetherWord: 'explore', aetherTaps: 5, aetherWindow: 6000,
     popMs: 15000, hint: true
   }, window.LFHS_EGG || {});
   var KONAMI = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'];
@@ -79,7 +79,7 @@
       if (f.src.indexOf('about:blank') === 0) return;
       var p = probe();
       try { var d = f.contentDocument.documentElement.style; d.setProperty('--sat', p.t); d.setProperty('--sar', p.r); d.setProperty('--sab', p.b); d.setProperty('--sal', p.l); } catch (e) {}
-      try { f.contentWindow.postMessage({ lfhs: 'safe-area', t: p.t, r: p.r, b: p.b, l: p.l }, '*'); } catch (e) {}
+      try { f.contentWindow.postMessage({ lfhs: 'safe-area', t: p.t, r: p.r, b: p.b, l: p.l }, location.origin); } catch (e) {}
       o.classList.add('ready');
       setTimeout(function () { try { f.focus(); f.contentWindow.focus(); } catch (e) {} }, 60);
     });
@@ -151,7 +151,9 @@
     b.style.pointerEvents = 'none'; document.body.appendChild(b); pop = b;
     var sword = b.firstChild, cx = b.offsetLeft + 38, cy = b.offsetTop + 38;
     function arm() { b.style.pointerEvents = ''; b.style.transition = ''; b.classList.add('hit'); popT = setTimeout(function () { hidePop(false); }, CFG.popMs); }
-    if (!b.animate) { b.classList.add('on', 'done'); b.insertAdjacentHTML('beforeend', DAGGER); arm(); return; }
+    var reduced = false;
+    try { reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+    if (!b.animate || reduced) { b.classList.add('on', 'done'); b.insertAdjacentHTML('beforeend', DAGGER); arm(); return; }
     // Only transform and opacity are animated, so the phone's GPU does the work.
     var pads = probe(), st = fx = { els: [], raf: 0 }, left = Math.max(22, parseFloat(pads.l) || 0) + 38, right = innerWidth - Math.max(22, parseFloat(pads.r) || 0) - 38;
     var slides = [['gun', left], ['book', right]].map(function (o) {
@@ -359,12 +361,27 @@
   function hook(w) {
     try { if (w.__lfhsEgg) return; w.__lfhsEgg = 1; w.addEventListener('keydown', onKey, true); w.addEventListener('pointerup', onPtr, { capture: true, passive: true }); w.addEventListener('click', onClick, true); } catch (e) {}
   }
+  function hookFrame(f) {
+    if (!f || f.tagName !== 'IFRAME' || (f.closest && f.closest('.lfhs-egg-ov'))) return;
+    if (!f.__lfhsEggL) { f.__lfhsEggL = 1; f.addEventListener('load', function (ev) { try { hook(ev.target.contentWindow); } catch (e) {} }); }
+    try { if (f.contentWindow && f.contentDocument) hook(f.contentWindow); } catch (e) {}
+  }
   function hookFrames() {
     var fs = document.querySelectorAll('iframe');
-    for (var i = 0; i < fs.length; i++) {
-      var f = fs[i]; if (f.closest && f.closest('.lfhs-egg-ov')) continue;
-      if (!f.__lfhsEggL) { f.__lfhsEggL = 1; f.addEventListener('load', function (ev) { try { hook(ev.target.contentWindow); } catch (e) {} }); }
-      try { if (f.contentWindow && f.contentDocument) hook(f.contentWindow); } catch (e) {}
+    for (var i = 0; i < fs.length; i++) hookFrame(fs[i]);
+  }
+  function onMut(recs) {
+    for (var i = 0; i < recs.length; i++) {
+      var added = recs[i].addedNodes;
+      for (var j = 0; j < added.length; j++) {
+        var n = added[j];
+        if (!n || n.nodeType !== 1) continue;
+        if (n.tagName === 'IFRAME') hookFrame(n);
+        else if (n.querySelectorAll && n.firstChild) {
+          var sub = n.querySelectorAll('iframe');
+          for (var k = 0; k < sub.length; k++) hookFrame(sub[k]);
+        }
+      }
     }
   }
   hook(window);
@@ -378,6 +395,6 @@
   });
   window.LFHSEgg = { open: function (id) { hidePop(true); open(id); }, show: showPop, close: function () { close(); }, isOpen: function () { return !!ov; } };
   if (CFG.hint) try { console.log('%cLFHS%c the hallway has two secrets. One starts with \u2191 \u2191 \u2193 \u2193 \u2190 \u2192 \u2190 \u2192 B A. The other is for shooters.', 'background:#2563eb;color:#fff;padding:2px 6px;border-radius:4px;font-weight:700', 'color:#64748b'); } catch (e) {}
-  function boot() { fromHash(); hookFrames(); try { new MutationObserver(hookFrames).observe(document.documentElement, { childList: true, subtree: true }); } catch (e) {} }
+  function boot() { fromHash(); hookFrames(); try { new MutationObserver(onMut).observe(document.documentElement, { childList: true, subtree: true }); } catch (e) {} }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

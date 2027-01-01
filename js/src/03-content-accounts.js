@@ -9,7 +9,7 @@ function newId(){return 'x'+Date.now().toString(36)+Math.floor(Math.random()*466
 function fmtNoticeDate(s){var d=new Date(s+'T00:00:00');return isNaN(d.getTime())?'':d.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}
 function daysUntil(s){var d=new Date(s+'T00:00:00');var t=new Date();t.setHours(0,0,0,0);return Math.round((d-t)/86400000)}
 function callApi(method,body){
-  var opt={method:method,headers:{'Content-Type':'application/json'},cache:'no-store'};
+  var opt={method:method,headers:{'Content-Type':'application/json'},cache:'no-store',credentials:'same-origin'};
   if(typeof AC!=='undefined'&&AC.token)opt.headers.Authorization='Bearer '+AC.token;
   if(body)opt.body=JSON.stringify(body);
   return fetch('/api/content',opt).then(function(r){return r.json().catch(function(){return {}}).then(function(d){return {ok:r.ok,status:r.status,data:d}})}).catch(function(){return {ok:false,status:0,data:{}}});
@@ -196,7 +196,7 @@ $('updList').addEventListener('click',function(e){if(e.target.closest('[data-upd
 $('updManage').addEventListener('click',function(){CS.panel='updates';creatorEditorView()});
 
 /* ---- creator panel ---- */
-var creatorBack=null;
+var creatorBack=null,creatorLastFocused=null;
 function creatorShell(){
   if(creatorBack)return creatorBack;
   creatorBack=document.createElement('div');creatorBack.className='modal-back';
@@ -206,18 +206,25 @@ function creatorShell(){
   creatorBack.addEventListener('click',function(e){if(e.target===creatorBack)requestClose()});
   creatorBack.addEventListener('input',onEdInput);creatorBack.addEventListener('change',onEdInput);
   creatorBack.addEventListener('click',onEdClick);
-  creatorBack.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.id==='crPass'){e.preventDefault();doUnlock()}});
   return creatorBack;
 }
 function hideCreator(){
   if(creatorBack)creatorBack.classList.remove('show');
-  if(!document.querySelector('.modal-back.show, .pdf-modal-back.show, .modal.open'))document.body.classList.remove('modal-open');
+  if(!document.querySelector('.modal-back.show, .pdf-modal-back.show'))document.body.classList.remove('modal-open');
+  var lf=creatorLastFocused;creatorLastFocused=null;
+  if(lf&&lf.isConnected&&lf.focus){try{lf.focus()}catch(e){}}
 }
 function requestClose(){
   if(CS.creator&&CS.dirty&&!window.confirm('You have unsaved changes. Close without saving? They stay in the panel until you exit creator mode.'))return;
   hideCreator();
 }
-function showCreator(html){var b=creatorShell();b.firstChild.innerHTML=html;b.classList.add('show');document.body.classList.add('modal-open')}
+function showCreator(html){
+  var b=creatorShell();
+  var wasOpen=b.classList.contains('show');
+  if(!wasOpen)creatorLastFocused=document.activeElement;
+  b.firstChild.innerHTML=html;b.classList.add('show');document.body.classList.add('modal-open');
+  if(!wasOpen){var f=b.firstChild.querySelector('a,button,input,select,textarea');if(f&&f.focus)setTimeout(function(){f.focus({preventScroll:true})},0)}
+}
 function setStatus(msg,kind){var el=$('crStatus');if(el){el.textContent=msg;el.className='cr-status '+(kind||'')}}
 function markDirty(){CS.dirty=true;setStatus('Unsaved changes','warn')}
 
@@ -396,7 +403,6 @@ function onEdClick(e){
   if(b.tagName==='A')e.preventDefault();
   var k=b.dataset.k,i=+b.dataset.i;
   if(a==='close'){requestClose();return}
-  if(a==='unlock'){doUnlock();return}
   if(a==='panel'){var permitted=['notices','countdown','featured','updates','feedback'];if(isOwnerCreator())permitted=permitted.concat(['contacts','members']);if(permitted.indexOf(b.dataset.p)===-1)return;CS.panel=b.dataset.p;creatorEditorView();if(CS.panel==='members')loadMembers();if(CS.panel==='feedback')loadFeedback();return}
   if(a==='fb-refresh'){loadFeedback();return}
   if(a==='fb-resolve'){var fbId=b.dataset.id;if(!fbId)return;callApi('POST',{action:'resolveFeedback',id:fbId}).then(function(r){if(r.ok){setStatus('Feedback resolved.','ok');loadFeedback()}else setStatus((r.data&&r.data.error)||'Could not resolve feedback.','err')});return}
@@ -497,14 +503,19 @@ var SYNC_KEYS=['lfhs.tasks','lfhs.progress','lfhs.saved','lfhs.recent','lfhs.rec
 var AC={token:null,username:null,role:null,isOwner:false,classAccount:false,timer:null,pending:false,last:'',statusIssue:'',syncVersion:0};
 function acctCall(body,keepalive){
   var h={'Content-Type':'application/json'};if(AC.token)h.Authorization='Bearer '+AC.token;
-  return fetch('/api/account',{method:'POST',headers:h,body:JSON.stringify(body),cache:'no-store',keepalive:!!keepalive})
+  var payload=JSON.stringify(body);
+  var allowKeepalive=!!keepalive&&payload.length<=60000;
+  return fetch('/api/account',{method:'POST',headers:h,body:payload,cache:'no-store',credentials:'same-origin',keepalive:allowKeepalive})
     .then(function(r){return r.json().catch(function(){return {}}).then(function(d){return {ok:r.ok,status:r.status,data:d}})})
     .catch(function(){return {ok:false,status:0,data:{}}});
 }
 function localData(){var d={};SYNC_KEYS.forEach(function(k){var v=store.getRaw(k,null);if(v!==null){try{d[k.slice(5)]=JSON.parse(v)}catch(e){}}});return d}
-function applyRemote(d){SYNC_KEYS.forEach(function(k){var n=k.slice(5);if(d&&d[n]!==undefined){try{localStorage.setItem(k,JSON.stringify(d[n]))}catch(e){}}});if(typeof gxLoad==='function'){if(typeof ictDone!=='undefined')ictDone=gxLoad('lfhs.ict.done');if(typeof ictSteps!=='undefined')ictSteps=gxLoad('lfhs.ict.steps');if(typeof crAsked!=='undefined')crAsked=gxLoad('lfhs.cr.ask')}}
+function applyRemote(d){
+  SYNC_KEYS.forEach(function(k){var n=k.slice(5);if(d&&d[n]!==undefined){try{localStorage.setItem(k,JSON.stringify(d[n]))}catch(e){}if(store.clearCache)store.clearCache(k)}});
+  if(typeof gxLoad==='function'){if(typeof ictDone!=='undefined')ictDone=gxLoad('lfhs.ict.done');if(typeof ictSteps!=='undefined')ictSteps=gxLoad('lfhs.ict.steps');if(typeof crAsked!=='undefined')crAsked=gxLoad('lfhs.cr.ask')}
+}
 function hasLocal(){return SYNC_KEYS.some(function(k){return store.getRaw(k,null)!==null})}
-function clearSyncLocal(){SYNC_KEYS.forEach(function(k){store.remove(k)});store.remove('lfhs.syncBase');store.remove('lfhs.syncDirty');store.remove('lfhs.syncRev')}
+function clearSyncLocal(){SYNC_KEYS.forEach(function(k){store.remove(k)});store.remove('lfhs.mockActive');store.remove('lfhs.syncBase');store.remove('lfhs.syncDirty');store.remove('lfhs.syncRev')}
 /* Three-way merge: "base" is the last copy both sides agreed on, so additions AND deletions from either side survive. */
 function syncSame(a,b){return JSON.stringify(a)===JSON.stringify(b)}
 function syncObj(v){return !!v&&typeof v==='object'&&!Array.isArray(v)}
@@ -648,6 +659,11 @@ function openModal(html,label){
     accBack.addEventListener('keydown',function(e){
       if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.enter){e.preventDefault();var b=accBack.querySelector('[data-acc="'+e.target.dataset.enter+'"]');if(b)b.click()}
     });
+    accBack.addEventListener('submit',function(e){
+      var f=e.target&&e.target.closest&&e.target.closest('[data-acc-form]');if(!f)return;
+      e.preventDefault();
+      var btn=f.querySelector('[data-acc="'+f.dataset.accForm+'"]');if(btn&&!btn.disabled)btn.click();
+    });
   }
   accBack.firstChild.innerHTML=html;accBack.firstChild.setAttribute('aria-label',label||'Account');
   if(window.LFHSA11y)window.LFHSA11y.bindDialogTrap(accBack.firstChild);
@@ -657,7 +673,7 @@ function openModal(html,label){
 function closeAccount(){
   if(!accBack||!accBack.classList.contains('show'))return;
   accBack.classList.remove('show');
-  if(!document.querySelector('.modal-back.show, .pdf-modal-back.show, .modal.open'))document.body.classList.remove('modal-open');
+  if(!document.querySelector('.modal-back.show, .pdf-modal-back.show'))document.body.classList.remove('modal-open');
   var lf=accLastFocused;accLastFocused=null;
   if(lf&&lf.isConnected&&lf.focus){try{lf.focus()}catch(e){}}
 }
@@ -679,18 +695,20 @@ function authBottom(tab){
 function viewAuth(tab,msg){
   var body='',title='Welcome back',subtitle='Log in to pick up where you left off.';
   if(tab==='login'){
-    body='<div class="acc-field"><label for="accUser">Username</label><input id="accUser" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" placeholder="Your username"></div>'
-      +'<div class="acc-field"><label for="accPass">Password</label><input id="accPass" type="password" autocomplete="current-password" data-enter="login" placeholder="Your password"></div>'
+    body='<form class="acc-form" data-acc-form="login" novalidate>'
+      +'<div class="acc-field"><label for="accUser">Username</label><input id="accUser" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" placeholder="Your username"></div>'
+      +'<div class="acc-field"><label for="accPass">Password</label><input id="accPass" type="password" autocomplete="current-password" placeholder="Your password"></div>'
       +'<div style="display:flex;justify-content:flex-end;margin:-.35rem 0 .65rem"><button type="button" class="auth-link" data-acc="tab" data-t="forgot">Forgot Password?</button></div>'
-      +'<button class="btn btn-primary acc-submit" type="button" data-acc="login"><i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i> Log in</button>'
-      +'<p class="acc-hint">Your account can keep supported study data available across devices.</p>';
+      +'<button class="btn btn-primary acc-submit" type="submit" data-acc="login"><i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i> Log in</button>'
+      +'<p class="acc-hint">Your account can keep supported study data available across devices.</p></form>';
   } else if(tab==='signup'){
     title='Create your account';subtitle='A few details, then your Academic Hub is ready.';
-    body='<div class="acc-field"><label for="accUser">Choose a username</label><input id="accUser" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" placeholder="e.g. ayesha.k"><span class="acc-help">3–20 characters: letters, numbers, dots or underscores.</span></div>'
+    body='<form class="acc-form" data-acc-form="signup" novalidate>'
+      +'<div class="acc-field"><label for="accUser">Choose a username</label><input id="accUser" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" placeholder="e.g. ayesha.k"><span class="acc-help">3–20 characters: letters, numbers, dots or underscores.</span></div>'
       +'<div class="acc-field"><label for="accPass">Create a password</label><input id="accPass" type="password" autocomplete="new-password" maxlength="100" placeholder="At least 6 characters"><span class="acc-help">Choose a strong password you do not use on another site.</span></div>'
-      +'<div class="acc-field"><label for="accPass2">Confirm password</label><input id="accPass2" type="password" autocomplete="new-password" maxlength="100" data-enter="signup" placeholder="Type it again"></div>'
+      +'<div class="acc-field"><label for="accPass2">Confirm password</label><input id="accPass2" type="password" autocomplete="new-password" maxlength="100" placeholder="Type it again"></div>'
       +'<label class="acc-classopt" for="accClass"><input type="checkbox" id="accClass"><span><strong>Class Account</strong><small>A shared login for a whole class. Change password and Log out are hidden; they sit in Settings, which needs this password to open.</small></span></label>'
-      +'<button class="btn btn-primary acc-submit" type="button" data-acc="signup"><i class="fa-solid fa-user-plus" aria-hidden="true"></i> Sign up</button>';
+      +'<button class="btn btn-primary acc-submit" type="submit" data-acc="signup"><i class="fa-solid fa-user-plus" aria-hidden="true"></i> Sign up</button></form>';
   } else if(tab==='guest'){
     title='Continue as guest';subtitle='You can explore without creating an account.';
     body='<div class="acc-warn" role="note"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><div><strong>Guest data stays on this device</strong><p>Your tasks, progress and saved resources are stored only in this browser. They will not sync to other devices or an account. Clearing browser data, using private browsing, changing browsers or reinstalling may permanently remove them.</p></div></div>'
@@ -698,9 +716,9 @@ function viewAuth(tab,msg){
       +'<button class="btn btn-primary acc-submit" type="button" data-acc="guest" disabled id="accGuestBtn"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i> Continue as guest</button>';
   } else if(tab==='forgot'){
     title='Forgot your password?';subtitle='Send a password-help request to the account administrator.';
-    body='<p class="auth-title-note">Enter your account username. For privacy, the confirmation message is the same whether or not the username exists. An account administrator will review your request.</p>'
-      +'<div class="acc-field"><label for="accResetUser">Username</label><input id="accResetUser" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" placeholder="Your account username" data-enter="forgot"></div>'
-      +'<button class="btn btn-primary acc-submit" type="button" data-acc="forgot"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Request password help</button>';
+    body='<form class="acc-form" data-acc-form="forgot" novalidate><p class="auth-title-note">Enter your account username. For privacy, the confirmation message is the same whether or not the username exists. An account administrator will review your request.</p>'
+      +'<div class="acc-field"><label for="accResetUser">Username</label><input id="accResetUser" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" placeholder="Your account username"></div>'
+      +'<button class="btn btn-primary acc-submit" type="submit" data-acc="forgot"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Request password help</button></form>';
   }
   openModal(authBrand()+'<div class="acc-head"><div class="acc-ico"><i class="fa-solid '+(tab==='signup'?'fa-user-plus':tab==='guest'?'fa-user-clock':tab==='forgot'?'fa-life-ring':'fa-user-graduate')+'" aria-hidden="true"></i></div><div><h3>'+title+'</h3><p class="section-note">'+subtitle+'</p></div></div>'
     +(msg?'<p class="acc-msg" id="accMsg" role="status">'+esc(msg)+'</p>':'<p class="acc-msg" id="accMsg" role="status"></p>')+body+authBottom(tab)
@@ -808,6 +826,7 @@ function onAccClick(e){
     });return;
   }
   if(a==='logout'){
+    if(!navigator.onLine&&!window.confirm('You are offline. Logging out will remove local study data on this device even though the server session cannot be closed yet. Log out anyway?'))return;
     if(AC.pending&&!window.confirm('Some changes are not saved yet. Log out anyway?'))return;
     acctCall({action:'logout',token:AC.token}).then(function(){clearSession();clearSyncLocal();location.reload()});return;
   }
@@ -860,7 +879,12 @@ function mergeGuestData(local,remote){
   var quizzes={};(Array.isArray(remote.quizHistory)?remote.quizHistory:[]).concat(Array.isArray(local.quizHistory)?local.quizHistory:[]).forEach(function(q){if(q&&q.id){var prev=quizzes[q.id];if(!prev||Number(q.date||0)>=Number(prev.date||0))quizzes[q.id]=q}});
   out.quizHistory=Object.keys(quizzes).map(function(k){return quizzes[k]}).sort(function(a,b){return Number(a.date||0)-Number(b.date||0)}).slice(-5);
   var aiSeen={},aiAll=(Array.isArray(remote.aiSaved)?remote.aiSaved:[]).concat(Array.isArray(local.aiSaved)?local.aiSaved:[]);
-  out.aiSaved=aiAll.filter(function(x){if(!x||!x.q||aiSeen[x.q])return false;aiSeen[x.q]=1;return true}).slice(-30);
+  out.aiSaved=aiAll.filter(function(x){if(!x||!x.q)return false;var ak=String(x.id||x.q);if(aiSeen[ak])return false;aiSeen[ak]=1;return true}).slice(-30);
+  var mxMap={};(Array.isArray(remote.mockExams)?remote.mockExams:[]).concat(Array.isArray(local.mockExams)?local.mockExams:[]).forEach(function(e){if(e&&e.id)mxMap[e.id]=e});
+  out.mockExams=Object.keys(mxMap).map(function(k){return mxMap[k]}).sort(function(a,b){return Number(a.date||0)-Number(b.date||0)}).slice(-40);
+  out['ict.done']=Object.assign({},remote['ict.done'],local['ict.done']);
+  out['ict.steps']=Object.assign({},remote['ict.steps'],local['ict.steps']);
+  out['cr.ask']=Object.assign({},remote['cr.ask'],local['cr.ask']);
   out.chapters=Object.assign({},local.chapters,remote.chapters);
   out.pdfPages=Object.assign({},remote.pdfPages,local.pdfPages);
   var mist={};(local.mistakes||[]).concat(remote.mistakes||[]).forEach(function(m){if(m&&m.id)mist[m.id]=m});

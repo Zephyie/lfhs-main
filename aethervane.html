@@ -2,7 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" type="image/svg+xml" href="/pictures/favicon.svg">
 <title>AETHERVANE — Anime Open-World 3D</title>
 <script type="importmap">
 {
@@ -753,6 +755,9 @@
 </style>
 </head>
 <body>
+<h1 style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;">AETHERVANE — Anime Open-World 3D</h1>
+<a href="/#home" id="aeBackHome" style="position:fixed;left:12px;top:12px;z-index:9999;padding:8px 14px;border-radius:999px;background:rgba(12,17,30,.85);color:#f8fafc;border:1px solid rgba(255,255,255,.22);font:600 13px system-ui,sans-serif;text-decoration:none;display:none;">&#8592; Back to LFHS Hub</a>
+<script>try{if(window.self===window.top)document.getElementById('aeBackHome').style.display='inline-flex'}catch(e){}</script>
 <div id="game-container"><canvas id="game-canvas"></canvas></div>
 <div id="screen-flash"></div>
 <div id="speed-lines"></div>
@@ -1055,14 +1060,14 @@
           <div class="set-row">
             <div class="set-label"><span>Field of View</span><small>Third-person adventure camera perspective angle</small></div>
             <div class="set-control">
-              <input type="range" id="rng-fov" min="55" max="88" step="1" value="64">
+              <input type="range" id="rng-fov" aria-label="Field of View" min="55" max="88" step="1" value="64">
               <span class="val-chip" id="val-fov">64°</span>
             </div>
           </div>
           <div class="set-row">
             <div class="set-label"><span>Camera Distance</span><small>Third-person follow distance behind Aelia (or use scroll wheel)</small></div>
             <div class="set-control">
-              <input type="range" id="rng-camdist" min="3.6" max="8.5" step="0.1" value="5.4">
+              <input type="range" id="rng-camdist" aria-label="Camera Distance" min="3.6" max="8.5" step="0.1" value="5.4">
               <span class="val-chip" id="val-camdist">5.4m</span>
             </div>
           </div>
@@ -1105,7 +1110,7 @@
           <div class="set-row">
             <div class="set-label"><span>Camera Sensitivity</span><small>Applies to mouse look, drag look, and touch look</small></div>
             <div class="set-control">
-              <input type="range" id="rng-sens" min="0.4" max="2.4" step="0.1" value="1.0">
+              <input type="range" id="rng-sens" aria-label="Camera Sensitivity" min="0.4" max="2.4" step="0.1" value="1.0">
               <span class="val-chip" id="val-sens">1.0x</span>
             </div>
           </div>
@@ -1136,21 +1141,21 @@
           <div class="set-row">
             <div class="set-label"><span>Master Volume</span><small>Overall synthesized soundtrack and effects level</small></div>
             <div class="set-control">
-              <input type="range" id="rng-vol" min="0" max="1" step="0.05" value="0.7">
+              <input type="range" id="rng-vol" aria-label="Master Volume" min="0" max="1" step="0.05" value="0.7">
               <span class="val-chip" id="val-vol">70%</span>
             </div>
           </div>
           <div class="set-row">
             <div class="set-label"><span>Music Volume</span><small>Adaptive orchestral harp, flute, strings, and combat score</small></div>
             <div class="set-control">
-              <input type="range" id="rng-music" min="0" max="1" step="0.05" value="0.75">
+              <input type="range" id="rng-music" aria-label="Music Volume" min="0" max="1" step="0.05" value="0.75">
               <span class="val-chip" id="val-music">75%</span>
             </div>
           </div>
           <div class="set-row">
             <div class="set-label"><span>SFX Volume</span><small>Footsteps, wind glider, elemental casts, and chime cues</small></div>
             <div class="set-control">
-              <input type="range" id="rng-sfx" min="0" max="1" step="0.05" value="0.85">
+              <input type="range" id="rng-sfx" aria-label="SFX Volume" min="0" max="1" step="0.05" value="0.85">
               <span class="val-chip" id="val-sfx">85%</span>
             </div>
           </div>

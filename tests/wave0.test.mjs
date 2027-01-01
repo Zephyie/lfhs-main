@@ -5,11 +5,15 @@ import vm from 'node:vm';
 
 const read = (p) => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 
-test('database calls send sb_ keys on apikey only, legacy keys on both', () => {
-  for (const f of ['api/account.js', 'api/content.js', 'api/chat.js']) {
+test('shared Supabase helper uses SUPABASE_SECRET_KEY exclusively and sends sb_ keys on apikey only', () => {
+  const helper = read('api/_supabase.js');
+  assert.match(helper, /SUPABASE_SECRET_KEY/);
+  assert.match(helper, /startsWith\('sb_'\) \? \{\} : \{ Authorization/);
+  assert.doesNotMatch(helper, /SUPABASE_SERVICE_ROLE_KEY|SUPABASE_SERVICE_KEY/);
+  for (const f of ['api/account.js', 'api/content.js', 'api/chat.js', 'api/ice.js']) {
     const s = read(f);
-    assert.match(s, /startsWith\('sb_'\) \? \{\} : \{ Authorization/, f);
-    assert.match(s, /SUPABASE_SECRET_KEY/, f);
+    assert.match(s, /\.\/_supabase\.js/, f);
+    assert.doesNotMatch(s, /SUPABASE_SERVICE_ROLE_KEY|SUPABASE_SERVICE_KEY/, f);
   }
 });
 

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'; import http from 'node:http';
 import { spawn, spawnSync } from 'node:child_process'; import { mkdtempSync, readFileSync, writeFileSync, copyFileSync, existsSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import vm from 'node:vm';
 if (spawnSync('python3', ['-c', 'import reportlab, PIL']).status !== 0) { console.log('SKIPPED: python3 with reportlab and Pillow is needed'); process.exit(0); }
 const pdfDir = mkdtempSync(join(tmpdir(), 'acq-pdfs-')); const out = mkdtempSync(join(tmpdir(), 'acq-out-')); const work = mkdtempSync(join(tmpdir(), 'acq-work-'));
-spawnSync('python3', ['tests/make_lang_pdfs.py', pdfDir]);
+const gen = spawnSync('python3', ['tests/make_lang_pdfs.py', pdfDir], { encoding: 'utf8' });
+assert.equal(gen.status, 0, 'make_lang_pdfs.py failed: ' + (gen.stderr || gen.stdout));
 const man = { version: 1, books: [
   { key: 'ok-ml', cls: '10', subj: 'malayalam', medium: 'Malayalam', series: 'Kerala Padavali', part: 'Part 1', file: 'Class-10-ML.pdf', year: '2025', edition: 'test', url: 'http://localhost:8198/ml_textbook.pdf', expectHints: ['മഴക്കാലം'] },
   { key: 'ok-hi', cls: '10', subj: 'hindi', medium: 'Hindi', series: 'Hindi', part: 'Part 1', file: 'Class-10-HI.pdf', year: '2025', edition: 'test', url: 'http://localhost:8198/hi_textbook.pdf', expectHints: ['वर्षा'] },

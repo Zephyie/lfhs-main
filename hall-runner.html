@@ -7,8 +7,9 @@
 <meta name="theme-color" content="#05070d">
 <title>LFHS Hall Runner — Panayikulam Campus Stealth</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+Chettan+2:wght@500;700;800&family=Manjari:wght@400;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<noscript><link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700;900&family=Inter:wght@400;600;700&display=swap" rel="stylesheet"></noscript>
+<noscript><link href="https://fonts.googleapis.com/css2?family=Baloo+Chettan+2:wght@500;700;800&family=Manjari:wght@400;700&display=swap" rel="stylesheet"></noscript>
 <style>
 /* ============================================================
    RESET & THEME
@@ -3522,7 +3523,7 @@ class GameEngine {
     $$('btnGuide').onclick = () => this.openModalOver('guideModal'); $$('btnSetDone').onclick = () => { $$('settingsModal').style.display = 'none'; }; $$('btnGuideDone').onclick = () => { $$('guideModal').style.display = 'none'; };
     $$('btnReplayTut').onclick = () => { try { localStorage.removeItem('lfhs_tut'); } catch (_) {} $$('settingsModal').style.display = 'none'; if (this.isRunning) { if (this.isPaused) this.togglePause(); this.startCoach(); } else this._tutPending = true; };
     $$('coachSkip').onclick = () => this.endCoach(false);
-    const exitHub = () => { try { parent.postMessage({ lfhs: 'hall-runner-exit' }, '*'); } catch (_) {} };
+    const exitHub = () => { try { parent.postMessage({ lfhs: 'hall-runner-exit' }, location.origin); } catch (_) {} };
     $$('btnExitHub').onclick = exitHub; $$('btnPauseExit').onclick = exitHub;
     const fsb = $$('btnFullscreen'); if (!document.fullscreenEnabled) fsb.style.display = 'none'; else fsb.onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); };
     window.addEventListener('keydown', (e) => { const m = this.mini; if (!m || (e.code !== 'Space' && e.code !== 'KeyE')) return; if (m.type === 'rhythm' && !e.repeat) this.miniInput(); if (m.type === 'balance') m.hold = true; });

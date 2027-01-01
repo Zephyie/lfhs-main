@@ -1,13 +1,10 @@
 // LFHS Academic Hub - live content API (notices, exam countdown, featured resources, contacts, update log).
-// Location in your project: api/content.js
-// Storage: a Supabase table named kv (see the setup steps). The service key stays on the server.
-// Only signed-in creator accounts can save. The session is checked HERE on the server.
-
-import { createHash, randomUUID } from 'node:crypto';
-
-const SUPABASE_URL = process.env.SUPABASE_URL || '';
-const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
-const OWNER_USERNAME = String(process.env.OWNER_USERNAME || '').trim().toLowerCase();
+// Uses SUPABASE_SECRET_KEY (sb_secret_*) via api/_supabase.js and atomic Postgres RPCs on lfhs-mumbai.
+import { randomUUID } from 'node:crypto';
+import {
+  clientIp, extractSessionToken, isDisallowedFormContentType, isJsonContentType, isSameOriginPost,
+  kvGet, kvRateHit, safeJsonParse, sbConfig, sbRpc, sha,
+} from './_supabase.js';
 
 const KEY_CONTENT = 'content';
 const KEY_META = 'content:meta';
@@ -18,83 +15,12 @@ const FB_KINDS = ['pdf', 'quiz', 'ai', 'other'];
 const SECTIONS = ['notices', 'countdown', 'featured', 'contacts', 'updates'];
 const EMPTY = { notices: [], countdown: [], featured: [], contacts: [], updates: [] };
 
-const sha = (s) => createHash('sha256').update(String(s)).digest('hex');
-const ownerName = () => String(process.env.OWNER_USERNAME || OWNER_USERNAME || '').trim().toLowerCase();
-
-function clientIp(req) {
-  const h = (req && req.headers) || {};
-  const raw = String(h['x-forwarded-for'] || h['x-real-ip'] || 'unknown').split(',')[0].trim();
-  return raw.replace(/[^0-9a-fA-F.:]/g, '') || 'unknown';
-}
-
-function safeJsonParse(str, fallback = null) {
-  if (typeof str !== 'string' || !str) return fallback;
-  try {
-    const parsed = JSON.parse(str);
-    return parsed === null || parsed === undefined ? fallback : parsed;
-  } catch (e) {
-    return fallback;
-  }
-}
-
-function isDisallowedFormContentType(req) {
-  const ct = String((req && req.headers && req.headers['content-type']) || '').trim().toLowerCase();
-  return ct.startsWith('text/plain') || ct.startsWith('application/x-www-form-urlencoded') || ct.startsWith('multipart/form-data');
-}
+const ownerName = () => String(process.env.OWNER_USERNAME || '').trim().toLowerCase();
 
 function parseBaseRev(raw) {
   if (typeof raw === 'number') return Number.isInteger(raw) && raw >= 0 ? raw : null;
   if (typeof raw === 'string' && /^\d+$/.test(raw.trim())) return Number(raw.trim());
   return null;
-}
-
-function sbConfig() {
-  const ok = (v) => v && !String(v).startsWith('PASTE_');
-  const url = ok(SUPABASE_URL) ? SUPABASE_URL : (process.env.SUPABASE_URL || '');
-  const key = ok(SUPABASE_SERVICE_KEY) ? SUPABASE_SERVICE_KEY : (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '');
-  return {
-    url: ok(url) ? url : '',
-    key: ok(key) ? key : '',
-  };
-}
-
-async function sb(method, path, body, extra) {
-  const { url, key } = sbConfig();
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 10000);
-  try {
-    const res = await fetch(url.replace(/\/$/, '') + '/rest/v1/' + path, {
-      method,
-      // New sb_secret_ keys are not JWTs and go on the apikey header only; legacy keys also need Authorization.
-      headers: Object.assign({ apikey: key, 'Content-Type': 'application/json' }, key.startsWith('sb_') ? {} : { Authorization: 'Bearer ' + key }, extra || {}),
-      body: body ? JSON.stringify(body) : undefined,
-      signal: controller.signal,
-    });
-    const text = await res.text();
-    let data = null;
-    try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
-    if (!res.ok) throw new Error((data && data.message) || 'supabase ' + res.status);
-    return data;
-  } catch (e) {
-    if (e && e.name === 'AbortError') throw new Error('supabase timeout');
-    throw e;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-// Table: kv (key text primary key, value text not null, expires_at timestamptz null)
-async function kvGet(key) {
-  const rows = await sb('GET', 'kv?key=eq.' + encodeURIComponent(key) + '&select=value,expires_at');
-  const r = rows && rows[0];
-  if (!r) return null;
-  if (r.expires_at && new Date(r.expires_at) < new Date()) return null;
-  return r.value;
-}
-async function kvSet(key, value, ttlSec) {
-  const expires = ttlSec ? new Date(Date.now() + ttlSec * 1000).toISOString() : null;
-  await sb('POST', 'kv?on_conflict=key', { key: key, value: String(value), expires_at: expires },
-    { Prefer: 'resolution=merge-duplicates,return=minimal' });
 }
 
 /* ---------- cleaning: nothing from the browser is trusted ---------- */
@@ -109,7 +35,7 @@ const link = (v) => { v = str(v, 300); return /^(https?:\/\/|#|\/(?!\/))/i.test(
 const ident = (v) => str(v, 40).replace(/[^a-zA-Z0-9_-]/g, '') || 'x' + Math.random().toString(36).slice(2, 9);
 const list = (v, max) => (Array.isArray(v) ? v.slice(0, max) : []);
 
-function sanitize(c) {
+export function sanitize(c) {
   c = c && typeof c === 'object' ? c : {};
   return {
     notices: list(c.notices, 50).map((n) => ({
@@ -168,7 +94,6 @@ async function readState() {
   return { content, rev, srev };
 }
 
-/* ---------- sessions: only creator accounts may save ---------- */
 async function creatorSession(token) {
   if (typeof token !== 'string' || token.length < 20 || token.length > 200) return null;
   const raw = await kvGet('sess:' + sha(token));
@@ -202,11 +127,13 @@ export default async function handler(req, res) {
   }
 
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
-  if (isDisallowedFormContentType(req)) return res.status(415).json({ error: 'Unsupported content type.' });
+  if (isDisallowedFormContentType(req) || !isJsonContentType(req)) return res.status(415).json({ error: 'Unsupported content type.' });
+  if (!isSameOriginPost(req)) return res.status(403).json({ error: 'Forbidden origin.' });
   if (!configured) return res.status(503).json({ code: 'no_storage', error: 'Storage is not connected yet.' });
 
   let body = req.body;
   if (typeof body === 'string') {
+    if (body.length > 160000) return res.status(413).json({ error: 'Too much content.' });
     try { body = JSON.parse(body); } catch (e) { return res.status(400).json({ error: 'Bad request.' }); }
   }
   if (!body || typeof body !== 'object') return res.status(400).json({ error: 'Bad request.' });
@@ -214,29 +141,28 @@ export default async function handler(req, res) {
 
   try {
     if (body.action === 'submitFeedback') {
-      const fbIpKey = 'fb:ip:' + sha(clientIp(req));
-      const fbCount = Number((await kvGet(fbIpKey)) || 0);
-      if (fbCount >= 5) return res.status(429).json({ error: 'Too many feedback submissions. Please try again later.' });
       const kind = FB_KINDS.includes(body.kind) ? body.kind : null;
       if (!kind) return res.status(400).json({ error: 'Invalid feedback category.' });
       const refId = str(body.refId, 60);
       const topic = str(body.topic, 140);
       const note = str(body.note, 500);
       if (!note) return res.status(400).json({ error: 'Please write a short note.' });
-      await kvSet(fbIpKey, fbCount + 1, 3600);
-      const queueParsed = safeJsonParse(await kvGet(KEY_FEEDBACK), []);
-      const queue = Array.isArray(queueParsed) ? queueParsed : [];
+      const fbCount = await kvRateHit('fb:ip:' + sha(clientIp(req)), 3600);
+      if (fbCount > 5) return res.status(429).json({ error: 'Too many feedback submissions. Please try again later.' });
       const id = randomUUID();
-      queue.unshift({ id, kind, refId, topic, note, created: new Date().toISOString() });
-      await kvSet(KEY_FEEDBACK, JSON.stringify(queue.slice(0, 100)));
+      await sbRpc('feedback_enqueue', {
+        p_item: { id, kind, refId, topic, note, created: new Date().toISOString() },
+        p_cap: 100,
+      });
       return res.status(200).json({ ok: true, id });
     }
 
-    const token = body.token || (req.headers.authorization || '').replace(/^Bearer /, '');
+    const { token } = extractSessionToken(req, body);
     const session = await creatorSession(token);
     if (!session) return res.status(403).json({ code: 'not_creator', error: 'Owner-issued creator access is required.' });
     const owner = ownerName();
     const isOwner = !!owner && session.u === owner;
+
     if (body.action === 'listFeedback') {
       const parsed = safeJsonParse(await kvGet(KEY_FEEDBACK), []);
       const items = Array.isArray(parsed) ? parsed : [];
@@ -245,15 +171,12 @@ export default async function handler(req, res) {
     if (body.action === 'resolveFeedback') {
       const id = str(body.id, 80);
       if (!id) return res.status(400).json({ error: 'Feedback ID is required.' });
-      const parsed = safeJsonParse(await kvGet(KEY_FEEDBACK), []);
-      const items = Array.isArray(parsed) ? parsed : [];
-      const next = items.filter((it) => it && it.id !== id);
-      if (next.length === items.length) return res.status(404).json({ error: 'Feedback item not found.' });
-      await kvSet(KEY_FEEDBACK, JSON.stringify(next.slice(0, 100)));
+      const out = await sbRpc('feedback_resolve', { p_id: id });
+      if (!out || out.ok !== true) return res.status(404).json({ error: 'Feedback item not found.' });
       return res.status(200).json({ ok: true });
     }
     if (body.action === 'save') {
-      const { content: oldContent, rev: curRev, srev: curSrev } = await readState();
+      const { content: oldContent, rev: curRev } = await readState();
       const baseRev = parseBaseRev(body.base);
       if (curRev > 0 && baseRev === null) {
         return res.status(400).json({ code: 'invalid_base', error: 'Valid base revision is required.' });
@@ -277,43 +200,26 @@ export default async function handler(req, res) {
       }
       if (!isOwner) nextContent.contacts = oldContent.contacts;
 
-      const effectiveBase = baseRev === null ? 0 : baseRev;
-      if (effectiveBase > curRev) {
-        return res.status(409).json({
-          code: 'conflict',
-          error: 'Another creator saved changes while you were editing.',
-          content: oldContent,
-          rev: curRev,
-          conflicts: touched,
-        });
-      }
-      if (curRev > effectiveBase) {
-        const conflicts = touched.filter((k) => {
-          const secRev = Object.prototype.hasOwnProperty.call(curSrev, k) ? curSrev[k] : curRev;
-          const changed = JSON.stringify(nextContent[k]) !== JSON.stringify(oldContent[k]);
-          return hasSections ? (secRev > effectiveBase && changed) : changed;
-        });
-        if (conflicts.length) {
+      const out = await sbRpc('content_save_atomic', {
+        p_base_rev: baseRev === null ? 0 : baseRev,
+        p_has_sections: hasSections,
+        p_touched: touched,
+        p_next_content: nextContent,
+        p_is_owner: isOwner,
+      });
+      if (!out || out.ok !== true) {
+        if (out && out.conflict) {
           return res.status(409).json({
             code: 'conflict',
             error: 'Another creator saved changes while you were editing.',
-            content: oldContent,
-            rev: curRev,
-            conflicts,
+            content: sanitize(out.content || oldContent),
+            rev: Number(out.rev) || curRev,
+            conflicts: Array.isArray(out.conflicts) ? out.conflicts : touched,
           });
         }
+        throw new Error('atomic save failed');
       }
-
-      const newRev = curRev + 1;
-      const nextSrev = {};
-      for (const k of SECTIONS) {
-        const prevSecRev = Object.prototype.hasOwnProperty.call(curSrev, k) ? curSrev[k] : curRev;
-        const changed = touched.includes(k) && JSON.stringify(nextContent[k]) !== JSON.stringify(oldContent[k]);
-        nextSrev[k] = changed ? newRev : prevSecRev;
-      }
-      await kvSet(KEY_META, JSON.stringify({ rev: newRev, srev: nextSrev }));
-      await kvSet(KEY_CONTENT, JSON.stringify(nextContent));
-      return res.status(200).json({ ok: true, content: nextContent, rev: newRev, owner: isOwner });
+      return res.status(200).json({ ok: true, content: sanitize(out.content || nextContent), rev: Number(out.rev), owner: isOwner });
     }
     return res.status(400).json({ error: 'Unknown action.' });
   } catch (e) {

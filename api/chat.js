@@ -9,6 +9,7 @@ import {
 import {
   GENERAL_MARK, UNSURE_MARK, wantsWeb, stripMarks, looksUnsure, webSystem, WEB_DOWN, applyGrounding, stripBrowserMarks, groqBrowserSources,
 } from './_web.js';
+import { clientIp, isDisallowedFormContentType, isJsonContentType, kvGet, kvSet, sbConfig } from './_supabase.js';
 
 const envVal = (k, def = '') => { const v = String(process.env[k] || '').trim(); return !v || v.startsWith('PASTE_') ? def : v; };
 const RETIRED_MODELS = new Set([
@@ -29,14 +30,19 @@ const OR_KEY = envVal('OPENROUTER_API_KEY');
 // Fixed in code on purpose, so an old OPENROUTER_MODELS value in Vercel cannot silently replace the list. OpenRouter accepts at most 3.
 const OR_MODELS = ['google/gemma-4-26b-a4b-it:free', 'recursive/flint-v1.1:free', 'openrouter/free'];
 // "Strong reasoning" switch: deeper thinking, different models, Gemini first.
-const STRONG_MODELS = { gemini: ['gemini-helium'], openrouter: ['z-ai/glm-5.3:free', 'prime-intellect/intellect-4:free', 'google/gemma-4-31b-it:free'], groq: ['openai/gpt-oss-120b'] };
+const STRONG_MODELS = {
+  gemini: cleanModels('gemini-helium', ['gemini-helium']),
+  openrouter: cleanModels('z-ai/glm-5.3:free,prime-intellect/intellect-4:free,google/gemma-4-31b-it:free', ['z-ai/glm-5.3:free', 'prime-intellect/intellect-4:free', 'google/gemma-4-31b-it:free']),
+  groq: cleanModels('openai/gpt-oss-120b', ['openai/gpt-oss-120b']),
+};
 const STRONG_ORDER = ['gemini', 'openrouter', 'groq'];
 const STRONG_MS = 55000;          // whole request (vercel.json allows 60s)
 const FALLBACK_RESERVE_MS = 18000; // kept back so normal models can still answer if every strong model fails
 const gemini3Plus = (m) => /^gemini-(3|4|helium)/.test(m);
-// Supabase is optional here: only used to share generated quizzes/revision sheets between serverless instances.
-const SB_URL = envVal('SUPABASE_URL').replace(/\/$/, '');
-const SB_KEY = envVal('SUPABASE_SECRET_KEY') || envVal('SUPABASE_SERVICE_ROLE_KEY');
+const CACHE_TTL = 14 * 24 * 3600;
+const GENERAL_CACHE_TTL = 24 * 3600; // unverified general quizzes expire quickly
+const MAX_STREAM_TEXT = 65536;
+const STREAM_IDLE_MS = 15000;
 
 const MAX_TURNS = 12;          // legacy (no ctx)
 const CTX_TURNS = 8;           // with ctx: short history to save tokens
@@ -48,7 +54,6 @@ const WEB_PER_MIN = 8;          // web searches cost more than normal chat, so t
 const MAX_ATTEMPTS = 6;        // hard cap on total upstream model calls per student request
 const MAX_PROVIDER_ATTEMPTS = 2; // per-provider cap so one failing provider cannot starve others
 const TRANSIENT_STATUS = [0, 429, 500, 502, 503, 504];
-const CACHE_TTL = 14 * 24 * 3600;
 
 const LEGACY_SYSTEM =
   'You are the LFHS Academic Hub study assistant for students of Classes 8 to 10 ' +
@@ -65,7 +70,10 @@ function isRateLimited(ip, limit = MAX_REQ_PER_MIN, bucket = '') {
   const now = Date.now(); const key = bucket + ip; const entry = ipRateMap.get(key);
   if (!entry || now > entry.resetAt) {
     ipRateMap.set(key, { count: 1, resetAt: now + 60000 });
-    if (ipRateMap.size > 500) for (const [k, v] of ipRateMap) if (now > v.resetAt) ipRateMap.delete(k);
+    if (ipRateMap.size > 500) {
+      for (const [k, v] of ipRateMap) if (now > v.resetAt) ipRateMap.delete(k);
+      if (ipRateMap.size > 1000) ipRateMap.delete(ipRateMap.keys().next().value);
+    }
     return false;
   }
   entry.count++; return entry.count > limit;
@@ -73,7 +81,8 @@ function isRateLimited(ip, limit = MAX_REQ_PER_MIN, bucket = '') {
 
 function cleanMessages(raw, turns, chars, modelChars) {
   if (!Array.isArray(raw)) return [];
-  let msgs = raw.filter((m) => m && typeof m.text === 'string' && m.text.trim())
+  const bounded = raw.length > 50 ? raw.slice(-50) : raw;
+  let msgs = bounded.filter((m) => m && typeof m.text === 'string' && m.text.trim())
     .map((m) => ({ role: m.role === 'model' ? 'model' : 'user', text: m.text.trim().slice(0, m.role === 'model' ? (modelChars || chars) : chars) })).slice(-turns);
   while (msgs.length && msgs[0].role !== 'user') msgs.shift();
   return msgs;
@@ -102,7 +111,11 @@ async function sendStream(url, options, timeoutMs, deadline, job, pick) {
   try {
     const res = await fetch(url, { ...options, signal: ctl.signal });
     if (!res.ok || !res.body || typeof res.body.getReader !== 'function') { const data = await res.json().catch(() => ({})); return { ok: res.ok, status: res.status, data }; }
-    clearTimeout(timer); timer = setTimeout(() => ctl.abort(), Math.max(1000, deadline - Date.now()));
+    clearTimeout(timer);
+    const left = deadline - Date.now();
+    if (left <= 0) { ctl.abort(); return { ok: false, status: 504, data: { message: 'deadline_exceeded' } }; }
+    const armIdle = () => { clearTimeout(timer); timer = setTimeout(() => ctl.abort(), Math.min(STREAM_IDLE_MS, Math.max(100, deadline - Date.now()))); };
+    armIdle();
     const reader = res.body.getReader(); const dec = new TextDecoder('utf-8'); let buf = '';
     const line = (raw) => {
       const l = raw.trim(); if (!l.startsWith('data:')) return;
@@ -113,14 +126,21 @@ async function sendStream(url, options, timeoutMs, deadline, job, pick) {
         if (thought.length < MAX_THOUGHT_CHARS) thought += p.thought.slice(0, MAX_THOUGHT_CHARS - thought.length);
         if (job.onThought) { try { job.onThought(p.thought); } catch (e) { /* a UI callback must never break the AI call */ } }
       }
-      if (p.text) { text += p.text; try { job.onDelta(p.text); } catch (e) { /* a UI callback must never break the AI call */ } }
+      if (p.text && text.length < MAX_STREAM_TEXT) {
+        const piece = p.text.slice(0, MAX_STREAM_TEXT - text.length);
+        if (piece.length < p.text.length) cut = true;
+        text += piece;
+        try { job.onDelta(piece); } catch (e) { /* a UI callback must never break the AI call */ }
+      }
     };
     for (;;) {
-      if (job.closed && job.closed()) { try { await reader.cancel(); } catch (e) { /* already closed */ } break; }
+      if (job.closed && job.closed()) { ctl.abort(); try { await reader.cancel(); } catch (e) { /* already closed */ } break; }
       const { done, value } = await reader.read(); if (done) break;
+      armIdle();
       buf += dec.decode(value, { stream: true });
       let i; while ((i = buf.indexOf('\n')) >= 0) { line(buf.slice(0, i)); buf = buf.slice(i + 1); }
     }
+    buf += dec.decode();
     if (buf) line(buf);
     if (!text && thought && job.onThoughtReset) { try { job.onThoughtReset(); } catch (e) { /* a UI callback must never break the AI call */ } }
     return { ok: true, status: 200, data: { __text: text, __thought: thought, __cut: cut } };
@@ -163,15 +183,14 @@ async function askGemini(job, deadline) {
     const generationConfig = { maxOutputTokens: job.strong ? 8192 : job.maxTokens }; // thinking tokens count as output
     // Google advises leaving temperature at its default (1.0) on Gemini 3 models: lower values can cause looping and weaker reasoning, especially in maths.
     if (!gemini3Plus(model) && job.temperature != null) generationConfig.temperature = job.temperature;
-    if (model.startsWith('gemini-2.5')) generationConfig.thinkingConfig = { thinkingBudget: 0 };
-    else if (gemini3Plus(model)) generationConfig.thinkingConfig = { thinkingLevel: job.strong ? 'medium' : 'low', ...(job.wantThoughts ? { includeThoughts: true } : {}) };
+    if (gemini3Plus(model)) generationConfig.thinkingConfig = { thinkingLevel: job.strong ? 'medium' : 'low', ...(job.wantThoughts ? { includeThoughts: true } : {}) };
     const streaming = typeof job.onDelta === 'function';
     const req = {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_KEY },
       body: JSON.stringify({ systemInstruction: { parts: [{ text: job.system }] }, contents: job.msgs.map((m) => ({ role: m.role, parts: [{ text: m.text }] })), generationConfig }),
     };
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:${streaming ? 'streamGenerateContent?alt=sse' : 'generateContent'}`;
-    const wait = job.strong ? 25000 : 8000;
+    const wait = job.strong ? 25000 : 12000;
     last = streaming ? await sendStream(url, req, wait, deadline, job, geminiPiece) : await send(url, req, wait, deadline);
     if (last.ok) return last;
     if (!TRANSIENT_STATUS.includes(last.status) && last.status !== 404 && last.status !== 400) return last;
@@ -191,7 +210,7 @@ async function askGroq(job, deadline) {
     const isQwen3 = /qwen3/i.test(model);
     const req = {
       method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + GROQ_KEY },
-      body: JSON.stringify({ model, ...(isOss ? { max_completion_tokens: job.strong ? 4000 : Math.max(job.maxTokens, 2400), reasoning_effort: job.strong ? 'high' : 'low', ...(job.wantThoughts ? { include_reasoning: true } : {}) } : isQwen3 ? (job.wantThoughts ? { max_completion_tokens: Math.max(job.maxTokens, 1400), reasoning_effort: job.strong ? 'high' : 'low', include_reasoning: true } : { max_completion_tokens: job.maxTokens, reasoning_effort: 'none' }) : { max_tokens: job.maxTokens }), temperature: job.temperature, ...(streaming ? { stream: true } : {}), messages: [{ role: 'system', content: job.system }].concat(job.msgs.map((m) => ({ role: m.role === 'model' ? 'assistant' : 'user', content: m.text }))) }),
+      body: JSON.stringify({ model, ...(isOss ? { max_completion_tokens: job.strong ? 6000 : Math.max(job.maxTokens, 2400), reasoning_effort: job.strong ? 'medium' : 'low', ...(job.wantThoughts ? { include_reasoning: true } : {}) } : isQwen3 ? (job.wantThoughts ? { max_completion_tokens: Math.max(job.maxTokens, 1400), reasoning_effort: job.strong ? 'medium' : 'low', include_reasoning: true } : { max_completion_tokens: job.maxTokens, reasoning_effort: 'none' }) : { max_tokens: job.maxTokens }), ...(isOss || isQwen3 ? {} : { temperature: job.temperature }), ...(streaming ? { stream: true } : {}), messages: [{ role: 'system', content: job.system }].concat(job.msgs.map((m) => ({ role: m.role === 'model' ? 'assistant' : 'user', content: m.text }))) }),
     };
     const url = 'https://api.groq.com/openai/v1/chat/completions';
     const wait = job.strong ? 20000 : 7000;
@@ -264,7 +283,8 @@ async function generate(job, only, deadline) {
       if (hadThought && job.onThoughtReset) { hadThought = false; try { job.onThoughtReset(); } catch (e) { /* a UI callback must never break the AI call */ } }
       const status = r.ok ? 502 : r.status;
       console.error('[chat]', p.name, 'failed with', status, JSON.stringify(r.data).slice(0, 200));
-      if (canFailOver(status)) breaker.fail(circuit);
+      // Only trip circuit breaker on real transient infrastructure failures — never on 400/404 or empty reasoning content.
+      if (!r.ok && TRANSIENT_STATUS.includes(status)) breaker.fail(circuit);
       if (!canFailOver(status)) return { error: { status: status === 400 ? 400 : 502, message: 'The AI could not answer right now. Please try again.', retryable: false, provider: p.name, upstream: status } };
       lastErr = { status, name: p.name, data: r.data };
     }
@@ -273,35 +293,26 @@ async function generate(job, only, deadline) {
   }
   const status = lastErr ? lastErr.status : (skipped ? 503 : 504);
   const message = status === 429 ? 'The AI is busy right now. Please try again in a minute.' : (status === 0 || status === 504) ? 'The AI provider timed out or could not be reached.' : 'The AI could not answer right now. Please try again.';
-  const e = lastErr && lastErr.data && lastErr.data.error;
-  return { error: { status: 502, message, retryable: true, provider: lastErr ? lastErr.name : 'none', upstream: status, detail: String((e && (e.message || e.status)) || (lastErr && lastErr.data && lastErr.data.message) || '').slice(0, 160) } };
+  return { error: { status: 502, message, retryable: true, provider: lastErr ? lastErr.name : 'none', upstream: status } };
 }
-const fail = (res, e) => res.status(e.status === 400 ? 400 : (e.status === 503 ? 503 : 502)).json({ error: e.message, retryable: !!e.retryable, provider: e.provider, upstream: e.upstream, detail: e.detail });
+const fail = (res, e) => res.status(e.status === 400 ? 400 : (e.status === 503 ? 503 : 502)).json({ error: e.message, retryable: !!e.retryable, provider: e.provider, upstream: e.upstream });
 
-/* ---------- optional shared cache in Supabase (quiz / flashcards / revision only) ---------- */
-async function sb(method, path, body, extra) {
-  if (!SB_URL || !SB_KEY) throw new Error('supabase not configured');
-  const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 4000);
-  try {
-    const res = await fetch(SB_URL + '/rest/v1/' + path, { method, headers: Object.assign({ apikey: SB_KEY, 'Content-Type': 'application/json' }, SB_KEY.startsWith('sb_') ? {} : { Authorization: 'Bearer ' + SB_KEY }, extra || {}), body: body ? JSON.stringify(body) : undefined, signal: ctl.signal });
-    const text = await res.text(); let data = null; try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
-    if (!res.ok) throw new Error((data && data.message) || 'supabase ' + res.status);
-    return data;
-  } finally { clearTimeout(timer); }
-}
+/* ---------- optional shared cache in Supabase (quiz / flashcards / revision only, via SUPABASE_SECRET_KEY) ---------- */
 async function cacheGet(key) {
   const m = memo.get(key); if (m) return m;
-  if (!SB_URL || !SB_KEY) return null;
+  const { url, key: sbKey } = sbConfig();
+  if (!url || !sbKey) return null;
   try {
-    const rows = await sb('GET', 'kv?key=eq.' + encodeURIComponent(key) + '&select=value,expires_at'); const r = rows && rows[0];
-    if (!r || (r.expires_at && new Date(r.expires_at) < new Date())) return null;
-    const v = JSON.parse(r.value); memo.set(key, v); return v;
+    const raw = await kvGet(key, 4000);
+    if (!raw) return null;
+    const v = JSON.parse(raw); memo.set(key, v); return v;
   } catch (e) { return null; }
 }
-async function cacheSet(key, value) {
+async function cacheSet(key, value, ttlSec = CACHE_TTL) {
   memo.set(key, value);
-  if (!SB_URL || !SB_KEY) return;
-  try { await sb('POST', 'kv?on_conflict=key', { key, value: JSON.stringify(value), expires_at: new Date(Date.now() + CACHE_TTL * 1000).toISOString() }, { Prefer: 'resolution=merge-duplicates,return=minimal' }); } catch (e) { /* optional */ }
+  const { url, key: sbKey } = sbConfig();
+  if (!url || !sbKey) return;
+  try { await kvSet(key, JSON.stringify(value), ttlSec, 4000); } catch (e) { /* optional */ }
 }
 
 /* ---------- prompts ---------- */
@@ -364,15 +375,18 @@ function parseJson(reply) {
 }
 const validSrc = (x, n) => (Array.isArray(x) ? x : [x]).map(Number).filter((k) => Number.isInteger(k) && k >= 1 && k <= n);
 function shapeQuiz(reply, n, want) {
-  const d = parseJson(reply); const list = d && Array.isArray(d.questions) ? d.questions : []; const items = [];
+  const d = parseJson(reply); const list = d && Array.isArray(d.questions) ? d.questions : []; const items = []; const seen = new Set();
   for (const x of list) {
     if (!x || typeof x.q !== 'string' || !x.q.trim()) continue;
-    const src = validSrc(x.src, n); if (!src.length) continue; // every question must point at a real excerpt
+    const src = validSrc(x.src, n); if (!src.length) continue;
+    const k = normQ(x.q); if (seen.has(k)) continue;
     if (Array.isArray(x.options) && x.options.length === 4) {
       const opts = x.options.map((o) => String(o == null ? '' : o).trim().slice(0, 160)); const ans = Number(x.answer);
       if (opts.some((o) => !o) || !Number.isInteger(ans) || ans < 0 || ans > 3 || typeof x.answer !== 'number') continue;
+      seen.add(k);
       items.push({ q: x.q.trim().slice(0, 320), options: opts, answer: ans, explain: String(x.explain || '').trim().slice(0, 300), src });
     } else if (typeof x.a === 'string' && x.a.trim()) {
+      seen.add(k);
       items.push({ q: x.q.trim().slice(0, 320), a: x.a.trim().slice(0, 500), explain: String(x.explain || '').trim().slice(0, 300), src });
     }
     if (items.length >= want) break;
@@ -380,10 +394,11 @@ function shapeQuiz(reply, n, want) {
   return items;
 }
 function shapeCards(reply, n, want) {
-  const d = parseJson(reply); const list = d && Array.isArray(d.cards) ? d.cards : []; const out = [];
+  const d = parseJson(reply); const list = d && Array.isArray(d.cards) ? d.cards : []; const out = []; const seen = new Set();
   for (const x of list) {
     if (!x || typeof x.q !== 'string' || typeof x.a !== 'string' || !x.q.trim() || !x.a.trim()) continue;
     const src = validSrc(x.src, n); if (!src.length) continue;
+    const k = normQ(x.q); if (seen.has(k)) continue; seen.add(k);
     out.push({ q: x.q.trim().slice(0, 320), a: x.a.trim().slice(0, 800), src }); if (out.length >= want) break;
   }
   return out;
@@ -421,14 +436,26 @@ function shapeCardsGeneral(reply, want, seen) {
 
 // Past questions need no AI: rank retrieved paper / question-bank questions by how many different files repeat them.
 function importantQuestions(rows) {
-  const norm = (s) => normText(s).toLowerCase().replace(/^\s*\d+[.)]\s*/, '').replace(/[^\p{L}\p{M}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 90);
-  const groups = new Map();
+  const tokenize = (s) => normText(s).toLowerCase().replace(/^\s*\d+[.)]\s*/, '').replace(/[^\p{L}\p{M}\p{N} ]/gu, ' ').split(/\s+/).filter((w) => w.length >= 2);
+  const sim = (a, b) => {
+    if (!a.size || !b.size) return 0;
+    let hit = 0; for (const x of a) if (b.has(x)) hit++;
+    return hit / Math.max(a.size, b.size);
+  };
+  const groups = [];
   for (const r of rows) {
-    const k = norm(r.text).split(' ').slice(0, 9).join(' '); if (k.length < 12) continue;
-    const g = groups.get(k) || { text: r.text.replace(/^\s*\d+[.)]\s*/, '').slice(0, 400), marks: r.marks, refs: [], ids: new Set() };
-    if (!g.ids.has(r.resource_id + ':' + r.page)) { g.ids.add(r.resource_id + ':' + r.page); g.refs.push(r); } groups.set(k, g);
+    const toks = tokenize(r.text);
+    if (toks.length < 3) continue;
+    const set = new Set(toks);
+    const refKey = r.resource_id + ':' + r.page;
+    let g = groups.find((x) => sim(x.set, set) >= 0.72);
+    if (!g) {
+      g = { text: r.text.replace(/^\s*\d+[.)]\s*/, '').slice(0, 400), marks: r.marks, refs: [], ids: new Set(), set };
+      groups.push(g);
+    }
+    if (!g.ids.has(refKey)) { g.ids.add(refKey); g.refs.push(r); }
   }
-  return [...groups.values()].sort((a, b) => b.refs.length - a.refs.length).slice(0, 8);
+  return groups.sort((a, b) => b.refs.length - a.refs.length).slice(0, 8);
 }
 
 /* ---------- ask: the assistant decides for itself whether the library is needed ---------- */
@@ -459,8 +486,16 @@ function deltaPipe(out) {
       if (!released) { head += piece; if (head.length < 28 && head.indexOf('\n') < 0) return; released = true; const t = clean(head).replace(/^\s+/, ''); head = ''; if (t) out.emit({ type: 'delta', text: t }); return; }
       const t = clean(piece); if (t) out.emit({ type: 'delta', text: t });
     },
+    flush() {
+      if (!released && head) { released = true; const t = clean(head).replace(/^\s+/, ''); head = ''; if (t) out.emit({ type: 'delta', text: t }); }
+    },
   };
 }
+
+const hasStartMark = (reply, mark) => {
+  const t = String(reply || '').trimStart();
+  return t.startsWith(mark) || (t.startsWith(GENERAL_MARK) && t.slice(GENERAL_MARK.length).trimStart().startsWith(mark)) || (t.startsWith(UNSURE_MARK) && t.slice(UNSURE_MARK.length).trimStart().startsWith(mark));
+};
 
 /* ---------- web search (off by default; on when the student switches it on or asks for it in words) ---------- */
 // Engine 1: Gemini with Google Search grounding. It returns the pages behind each sentence, so every [n] in the answer is a real, checkable link.
@@ -468,7 +503,7 @@ async function webViaGemini(msgs, system, deadline) {
   for (const model of GEMINI_MODELS.slice(0, 2)) {
     if (Date.now() > deadline) break;
     const generationConfig = { maxOutputTokens: 1400 };
-    if (model.startsWith('gemini-3')) generationConfig.thinkingConfig = { thinkingLevel: 'low' };
+    if (gemini3Plus(model)) generationConfig.thinkingConfig = { thinkingLevel: 'low' };
     const r = await send(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_KEY },
       body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: msgs.map((m) => ({ role: m.role, parts: [{ text: m.text }] })), tools: [{ google_search: {} }], generationConfig }),
@@ -479,7 +514,7 @@ async function webViaGemini(msgs, system, deadline) {
       continue;
     }
     console.error('[chat] web search via gemini failed with', r.status, JSON.stringify(r.data).slice(0, 200));
-    breaker.fail('web:gemini');
+    if (TRANSIENT_STATUS.includes(r.status)) breaker.fail('web:gemini');
     if (!TRANSIENT_STATUS.includes(r.status) && r.status !== 404 && r.status !== 400) break;
   }
   return null;
@@ -500,22 +535,22 @@ async function webViaGroq(msgs, system, deadline, strong) {
       continue;
     }
     console.error('[chat] web search via groq failed with', r.status, JSON.stringify(r.data).slice(0, 200));
-    breaker.fail('web:groq');
+    if (TRANSIENT_STATUS.includes(r.status)) breaker.fail('web:groq');
     if (!TRANSIENT_STATUS.includes(r.status) && r.status !== 404 && r.status !== 400) break;
   }
   return null;
 }
-async function webAnswer(out, msgs, ctx, auto, ip) {
+async function webAnswer(out, msgs, ctx, auto, ip, callerDeadline) {
   if (isRateLimited(ip, WEB_PER_MIN, 'web:')) return out.done({ reply: 'You have used web search a lot in the last minute. Please wait a little and try again.', provider: 'none', grounded: false, supplementary: false, sources: [], web: true, webFailed: true });
   out.emit({ type: 'status', stage: 'web' });
-  const deadline = Date.now() + 45000; const system = webSystem(ctx.cls);
+  const deadline = Math.min(Date.now() + 45000, callerDeadline || (Date.now() + 45000)); const system = webSystem(ctx.cls);
   let r = null;
   if (GEMINI_KEY && breaker.canUse('web:gemini')) r = await webViaGemini(msgs, system, deadline);
   if (!r && GROQ_KEY && breaker.canUse('web:groq')) r = await webViaGroq(msgs, system, deadline, ctx.strong);
   if (!r) return out.done({ reply: WEB_DOWN, provider: 'none', grounded: false, supplementary: false, sources: [], web: true, webFailed: true });
-  let unsure = r.text.includes(UNSURE_MARK); const reply = stripMarks(r.text).trim();
+  let unsure = hasStartMark(r.text, UNSURE_MARK); const reply = stripMarks(r.text).trim();
   if (!unsure && looksUnsure(reply)) unsure = true;
-  if (!r.tied) unsure = true; // no page could be tied to the answer: never present it as confirmed
+  if (!r.tied) unsure = true;
   return out.done({ reply, provider: r.provider, grounded: true, supplementary: false, sources: [], web: true, webAuto: !!auto, webSources: r.sources, webOthers: r.others, webQueries: r.queries, suggest: r.suggest, unverified: !r.tied, unsure, cut: !!r.cut });
 }
 
@@ -528,7 +563,7 @@ async function ask(res, body, ctx, only, deadline, opts = {}) {
   const users = msgs.filter((m) => m.role === 'user'); const prev = users.length > 1 ? users[users.length - 2] : null;
 
   // 0) web search: only when switched on, or when the student asks for it in words ("search the web for ...")
-  if (ctx.web || wantsWeb(last.text)) return webAnswer(out, msgs, ctx, !ctx.web, opts.ip || 'unknown');
+  if (ctx.web || wantsWeb(last.text)) return webAnswer(out, msgs, ctx, !ctx.web, opts.ip || 'unknown', deadline);
 
   // 1) deterministic: which passages of THIS class's library match, and which subject does the question belong to?
   const queries = [last.text];
@@ -553,13 +588,15 @@ async function ask(res, body, ctx, only, deadline, opts = {}) {
   let kept = [], sources = [], job;
   if (gate.ok) {
     const b = buildContext(rr.rows, 3800); kept = b.kept; sources = sourcesOf(kept);
-    job = { system: chatSystem(cls, true), msgs: hist.concat([{ role: 'user', text: 'EXCERPTS:\n' + b.context + '\n\nQUESTION: ' + last.text }]), maxTokens: 900, temperature: 0.3 };
+    job = { system: chatSystem(cls, true), msgs: hist.concat([{ role: 'user', text: '<excerpts>\n' + b.context + '\n</excerpts>\n\n<question>\n' + last.text + '\n</question>' }]), maxTokens: 900, temperature: 0.3 };
   } else {
     job = { system: chatSystem(cls, false), msgs, maxTokens: 900, temperature: 0.3 };
   }
   out.emit({ type: 'status', stage: 'writing', grounded: gate.ok, passages: kept.length });
+  let pipe = null;
   if (out.streaming) {
-    job.onDelta = deltaPipe(out).push;
+    pipe = deltaPipe(out);
+    job.onDelta = pipe.push;
     job.onThought = (t) => out.emit({ type: 'thought', text: t });
     job.onThoughtReset = () => out.emit({ type: 'thought_reset' });
     job.closed = opts.closed;
@@ -568,10 +605,11 @@ async function ask(res, body, ctx, only, deadline, opts = {}) {
   if (ctx.hint) job.system += '\n\nHINT FIRST MODE: do not give the final answer yet. Give one short hint or the first step, then ask the student to try. Give the full answer only if they ask for it or have already tried.';
   job.wantThoughts = true;
   const gen = await generateWithFallback(job, only, deadline);
+  if (pipe) pipe.flush();
   if (gen.error) return out.fail(gen.error);
 
-  // 3) honest labelling, checked in code
-  let reply = gen.reply; const general = reply.includes(GENERAL_MARK); let unsure = reply.includes(UNSURE_MARK);
+  // 3) honest labelling, checked in code (markers honored only at start of reply to prevent prompt injection).
+  let reply = gen.reply; const general = hasStartMark(reply, GENERAL_MARK); let unsure = hasStartMark(reply, UNSURE_MARK);
   reply = stripMarks(reply).trim();
   if (!unsure && looksUnsure(reply)) unsure = true;
   const thought = gen.thought ? String(gen.thought).trim() : '';
@@ -593,8 +631,10 @@ async function practiceSet(res, ctx, topic, only, deadline) {
   const run = (job) => generate(job, only, deadline);
 
   let key = null;
-  key = cacheKey({ type: action, cls, subj: cacheSubj, chapter: ctx.chapter, topic, count: wantN, qtype: ctx.qtype, version: kbVersion(cls) });
-  if (topic.length <= 80) { const hit = await cacheGet(key); if (hit) return res.status(200).json({ ...hit, cached: true }); } else key = null;
+  if (topic.length <= 80) {
+    key = cacheKey({ type: action, cls, subj: cacheSubj, chapter: ctx.chapter, topic, count: wantN, qtype: ctx.qtype, version: kbVersion(cls) });
+    const hit = await cacheGet(key); if (hit) return res.status(200).json({ ...hit, cached: true });
+  }
 
   // 1) textbook-grounded items
   let items = [], sources = [], provider = null;
@@ -633,7 +673,7 @@ async function practiceSet(res, ctx, topic, only, deadline) {
   }
   if (!items.length) return res.status(200).json({ reply: 'I could not build ' + (action === 'quiz' ? 'questions' : 'flashcards') + ' for this topic. Try a broader topic or a chapter name.', noEvidence: true, sources: [], items: [], requested: wantN, returned: 0, provider });
   const payload = { items, sources, requested: wantN, returned: items.length, groundedCount, generalCount: items.length - groundedCount, shortfall: items.length < wantN, grounded: groundedCount > 0, provider };
-  if (key && items.length > 0 && !payload.shortfall) await cacheSet(key, payload); // awaited: serverless functions can freeze right after the response
+  if (key && items.length > 0 && !payload.shortfall) await cacheSet(key, payload, payload.generalCount > 0 ? GENERAL_CACHE_TTL : CACHE_TTL);
   return res.status(200).json(payload);
 }
 
@@ -650,9 +690,9 @@ async function study(res, body, ctx, only, deadline) {
   const kinds = action === 'important' ? KINDS.papers : KINDS.explain;
   const subj = ctx.subj || inferSubject(topic, cls);
   const text = topic + (ctx.passage ? ' ' + ctx.passage.slice(0, 300) : '');
-  let rr = retrieve({ cls, subj, chapterNo: ctx.chapter, kinds, text, limit: action === 'revision' ? 10 : 6 });
+  let rr = retrieve({ cls, subj, chapterNo: ctx.chapter, kinds, text, limit: action === 'important' ? 36 : (action === 'revision' ? 10 : 6) });
   let gate = evidenceEnough(rr.rows, rr.terms);
-  if (!gate.ok && subj && !ctx.subj) { rr = retrieve({ cls, subj: null, chapterNo: ctx.chapter, kinds, text, limit: 8 }); gate = evidenceEnough(rr.rows, rr.terms); }
+  if (!gate.ok && subj && !ctx.subj) { rr = retrieve({ cls, subj: null, chapterNo: ctx.chapter, kinds, text, limit: action === 'important' ? 36 : 8 }); gate = evidenceEnough(rr.rows, rr.terms); }
   if (!gate.ok) return noEvidence('I couldn\'t find enough about this topic in your ' + clsName(cls) + ' materials. Try a broader topic or a chapter name.');
 
   if (action === 'important') {
@@ -701,7 +741,7 @@ function cleanCtx(c) {
   const raw = String(c.subj || '').toLowerCase().trim();
   const mapped = subjectKey(c.subj, cls);
   const subj = mapped !== null ? mapped : (raw === 'science' && (cls === '9' || cls === '10') ? null : (KNOWN.includes(raw) ? raw : null));
-  const label = String(c.subjLabel || c.subj || '').slice(0, 40);
+  const label = String(c.subjLabel || c.subj || '').replace(/[\r\n\x00-\x1f]/g, ' ').trim().slice(0, 40);
   const actions = ['chat', 'explain', 'revision', 'important', 'quiz', 'flashcards'];
   const chapter = Number.isInteger(Number(c.chapter)) && Number(c.chapter) > 0 && Number(c.chapter) < 40 ? Number(c.chapter) : null;
   return { cls, subj, subjLabel: label, subjUnsupported: !!(label.trim() && !subj && !/^(all|-)?$/i.test(label.trim()) && !/^science$/i.test(label.trim())), chapter,
@@ -714,13 +754,13 @@ export default async function handler(req, res) {
   // GET /api/chat?status=1 : deploy check (no secrets: only whether things are configured and what the library holds)
   if (req.method === 'GET' && req.query && req.query.status) {
     const kb = kbStatus();
-    return res.status(200).json({ ok: true, models: { normal: { groq: GROQ_MODELS, gemini: GEMINI_MODELS, openrouter: OR_MODELS }, strong: STRONG_MODELS }, providers: { groq: !!GROQ_KEY, openrouter: !!(OR_KEY && OR_MODELS.length), gemini: !!GEMINI_KEY }, webSearch: !!(GEMINI_KEY || GROQ_KEY), sharedCache: !!(SB_URL && SB_KEY),
+    const { url: sbUrl, key: sbKey } = sbConfig();
+    return res.status(200).json({ ok: true, models: { normal: { groq: GROQ_MODELS, gemini: GEMINI_MODELS, openrouter: OR_MODELS }, strong: STRONG_MODELS }, providers: { groq: !!GROQ_KEY, openrouter: !!(OR_KEY && OR_MODELS.length), gemini: !!GEMINI_KEY }, webSearch: !!(GEMINI_KEY || GROQ_KEY), sharedCache: !!(sbUrl && sbKey),
       library: kb ? { built: kb.built, totals: kb.totals, shards: Object.keys(kb.shards) } : null });
   }
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
-  const ct = String((req.headers && req.headers['content-type']) || '').toLowerCase().trim();
-  if (ct.startsWith('text/plain')) return res.status(415).json({ error: 'Unsupported Media Type' });
-  const ip = String(req.headers['x-forwarded-for'] || req.headers['x-real-ip'] || 'unknown').split(',')[0].trim() || 'unknown';
+  if (isDisallowedFormContentType(req) || !isJsonContentType(req)) return res.status(415).json({ error: 'Unsupported Media Type' });
+  const ip = clientIp(req);
   if (isRateLimited(ip)) return res.status(429).json({ error: 'Too many requests. Please wait a minute.', retryable: true });
 
   let body = req.body;

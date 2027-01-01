@@ -134,6 +134,7 @@ function initReveals(){
 var PDFR={
   id:null,
   doc:null,
+  loadingTask:null,
   engine:'pdfjs',
   zoomMode:'fit',
   scale:1,
@@ -252,7 +253,12 @@ function pdfCleanupDoc(){
   PDFR.renderTasks={};
   var oldDoc=PDFR.doc;
   PDFR.doc=null;
-  if(oldDoc){
+  var oldTask=PDFR.loadingTask;
+  PDFR.loadingTask=null;
+  if(oldTask){
+    try{pending.push(Promise.resolve(oldTask.destroy()).catch(function(){}))}
+    catch(e){}
+  }else if(oldDoc){
     try{pending.push(Promise.resolve(oldDoc.destroy()).catch(function(){}))}
     catch(e){}
   }
@@ -302,6 +308,21 @@ function pdfUpdateZoomUI(){
   if(zv)zv.textContent=PDFR.zoomMode==='fit'?'Fit':Math.round(PDFR.scale*100)+'%';
 }
 
+function pdfEvictFarPages(activeIdx){
+  var KEEP=3;
+  for(var i=0;i<PDFR.wraps.length;i++){
+    if(Math.abs(i-activeIdx)<=KEEP)continue;
+    var w=PDFR.wraps[i];
+    if(!w||w.dataset.rendered!=='1')continue;
+    var num=i+1;
+    if(PDFR.renderTasks[num]){try{PDFR.renderTasks[num].cancel()}catch(e){}delete PDFR.renderTasks[num]}
+    var cv=w.querySelector('canvas');
+    if(cv){cv.width=0;cv.height=0;cv.remove()}
+    w.dataset.rendered='0';
+    w.dataset.rendering='0';
+  }
+}
+
 function pdfUpdatePageUI(p){
   PDFR.page=p;
   var inp=$('pdfPageInput'),tot=$('pdfPageTotal');
@@ -311,6 +332,7 @@ function pdfUpdatePageUI(p){
   var prev=$('pdfPrevBtn'),next=$('pdfNextBtn');
   if(prev)prev.disabled=p<=1;
   if(next)next.disabled=p>=PDFR.total;
+  if(PDFR.wraps.length>12)pdfEvictFarPages(p-1);
 }
 
 function pdfSyncActivePageFromScroll(){
@@ -341,7 +363,8 @@ function pdfJumpToPage(num){
     var inp=$('pdfPageInput');if(inp)inp.value=target;
     pdfRenderPage(target-1);
     if(target<PDFR.wraps.length)pdfRenderPage(target);
-    wrap.scrollIntoView({behavior:'smooth',block:'start'});
+    var calm=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    wrap.scrollIntoView({behavior:calm?'auto':'smooth',block:'start'});
   }
 }
 
@@ -482,7 +505,7 @@ function pdfRenderError(r,msg){
       +'<div class="pdf-err-actions">'
       +'<button class="btn btn-primary btn-sm" type="button" id="pdfErrRetry"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Retry</button>'
       +(PDFR.engine!=='native'&&canNativePdf()?'<button class="btn btn-outline btn-sm" type="button" id="pdfErrNative">Try browser viewer</button>':'')
-      +'<a class="btn btn-ghost btn-sm" href="'+esc(r.url)+'" target="_blank" rel="noopener noreferrer">Open file <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>'
+      +(safeUrl(r.url)?'<a class="btn btn-ghost btn-sm" href="'+esc(safeUrl(r.url))+'" target="_blank" rel="noopener noreferrer">Open file <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>':'')
       +'</div>';
     var rb=$('pdfErrRetry');if(rb)rb.addEventListener('click',function(){pdfLoadActive()});
     var nb=$('pdfErrNative');if(nb)nb.addEventListener('click',function(){PDFR.engine='native';pdfLoadActive()});
@@ -527,31 +550,55 @@ function pdfStartActiveLoad(r,mySeq){
 
   var ctl=window.AbortController?new AbortController():{signal:undefined,abort:function(){}};
   PDFR.ctl=ctl;
+  var safe=safeUrl(r.url);
+  if(!safe){pdfRenderError(r,'Invalid PDF URL.');return}
 
-  Promise.all([
-    ensurePdfJs(),
-    pdfFetchBytes(r.url,r.bytes||0,ctl,function(got,tot){
+  function mountDoc(doc){
+    if(mySeq!==PDFR.seq){try{doc.destroy()}catch(e){}return}
+    PDFR.doc=doc;
+    PDFR.total=doc.numPages||r.pages||1;
+    PDFR.page=Math.max(1,Math.min(PDFR.startPage||1,PDFR.total));PDFR.startPage=0;
+    PDFR.zoomMode='fit';
+    PDFR.scale=1;
+    if(loading)loading.hidden=true;
+    pdfLayoutPages();
+  }
+  function fallbackFetch(lib){
+    if(mySeq!==PDFR.seq)return;
+    pdfSetProgress(12,'Downloading PDF…');
+    return pdfFetchBytes(safe,r.bytes||0,ctl,function(got,tot){
       if(mySeq!==PDFR.seq)return;
       if(tot>0){
-        var pct=10+Math.min(84,(got/tot)*84);
+        var pct=12+Math.min(82,(got/tot)*82);
         pdfSetProgress(pct,'Loading… '+Math.round((got/tot)*100)+'% ('+fmtMb(got)+' / '+fmtMb(tot)+')');
       }else{
         pdfSetProgress(50,'Loading… '+fmtMb(got));
       }
-    })
-  ]).then(function(res){
+    }).then(function(bytes){
+      if(mySeq!==PDFR.seq)return;
+      pdfSetProgress(96,'Rendering pages…');
+      var t=lib.getDocument({data:bytes,isEvalSupported:false});
+      PDFR.loadingTask=t;
+      return t.promise.then(mountDoc);
+    });
+  }
+
+  ensurePdfJs().then(function(lib){
     if(mySeq!==PDFR.seq)return;
-    var lib=res[0],bytes=res[1];
-    pdfSetProgress(96,'Rendering pages…');
-    return lib.getDocument({data:bytes,isEvalSupported:false}).promise.then(function(doc){
-      if(mySeq!==PDFR.seq){try{doc.destroy()}catch(e){}return}
-      PDFR.doc=doc;
-      PDFR.total=doc.numPages||r.pages||1;
-      PDFR.page=Math.max(1,Math.min(PDFR.startPage||1,PDFR.total));PDFR.startPage=0;
-      PDFR.zoomMode='fit';
-      PDFR.scale=1;
-      if(loading)loading.hidden=true;
-      pdfLayoutPages();
+    pdfSetProgress(10,'Streaming PDF…');
+    var task=lib.getDocument({url:safe,rangeChunkSize:65536,isEvalSupported:false,disableAutoFetch:true,withCredentials:false});
+    PDFR.loadingTask=task;
+    task.onProgress=function(p){
+      if(mySeq!==PDFR.seq||!p)return;
+      var tot=p.total||r.bytes||0;
+      if(tot>0)pdfSetProgress(10+Math.min(84,(p.loaded/tot)*84),'Streaming… '+Math.round((p.loaded/tot)*100)+'% ('+fmtMb(p.loaded)+' / '+fmtMb(tot)+')');
+      else pdfSetProgress(45,'Streaming… '+fmtMb(p.loaded||0));
+    };
+    return task.promise.then(mountDoc).catch(function(err){
+      if(mySeq!==PDFR.seq||(err&&err.name==='AbortError'))return;
+      PDFR.loadingTask=null;
+      try{task.destroy()}catch(e){}
+      return fallbackFetch(lib);
     });
   }).catch(function(err){
     if(mySeq!==PDFR.seq||(err&&err.name==='AbortError'))return;
@@ -615,8 +662,9 @@ function closePdfModal(){
   modal.setAttribute('aria-hidden','true');
   var fullBtn=$('pdfModalFull');
   if(fullBtn)fullBtn.innerHTML='<i class="fa-solid fa-expand" aria-hidden="true"></i>';
-  if(!$('taskModal')||!$('taskModal').classList.contains('show'))document.body.classList.remove('modal-open');
-  if(PDFR.lastFocused&&PDFR.lastFocused.focus)PDFR.lastFocused.focus();
+  if(!document.querySelector('.modal-back.show, .pdf-modal-back.show'))document.body.classList.remove('modal-open');
+  var lf=PDFR.lastFocused;PDFR.lastFocused=null;
+  if(lf&&lf.isConnected&&lf.focus){try{lf.focus()}catch(e){}}
   PDFR.id=null;
   mxSync();
 }
@@ -729,13 +777,17 @@ function sanitizeRemotePdf(item){
   var title=String(item.title||'').trim();
   var cls=String(item.cls||'').trim();
   var url=safeUrl(item.url);
-  if(!id||!title||!/^(?:8|9|10|8-9|8-10)$/.test(cls)||!/^https:\/\//i.test(url)||id.length>60)return null;
+  if(!id||!/^[A-Za-z0-9_-]{1,60}$/.test(id)||!title||!/^(?:8|9|10|8-9|8-10)$/.test(cls)||!/^https:\/\//i.test(url))return null;
+  var host='';
+  try{host=new URL(url).hostname.toLowerCase()}catch(e){return null}
+  if(['zephyie.github.io','scert.kerala.gov.in','www.scert.kerala.gov.in'].indexOf(host)===-1)return null;
+  var cleanYear=item.year&&/^\d{4}(?:-\d{2,4})?$/.test(String(item.year).trim())?String(item.year).trim():'';
   var cleanTypes=normTypes(Array.isArray(item.types)?item.types:(item.type?[item.type]:[]));
   var cleanSubj=item.subj&&has(SUBJ,item.subj)?String(item.subj):'';
   var cleanSrc=item.src&&has(SRC,item.src)?String(item.src):'curated';
   return {
     id:id,isPdf:true,cls:cls,subj:cleanSubj,types:cleanTypes,
-    year:item.year?String(item.year):'',medium:item.medium?String(item.medium):'English',
+    year:cleanYear,medium:item.medium?String(item.medium):'English',
     src:cleanSrc,url:url,title:title,
     kind:item.kind?String(item.kind):'',desc:item.desc?String(item.desc):'',
     pages:isFinite(Number(item.pages))&&Number(item.pages)>0?Math.floor(Number(item.pages)):0,
@@ -744,12 +796,16 @@ function sanitizeRemotePdf(item){
     cat:item.cat?String(item.cat):'',file:item.file?String(item.file):'',
     examType:item.examType&&has(EXAM_TYPE_LABEL,item.examType)?String(item.examType):'',
     hasAnswerKey:!!item.hasAnswerKey,
-    pairId:item.pairId?String(item.pairId):''
+    pairId:item.pairId&&/^[A-Za-z0-9_-]{1,60}$/.test(String(item.pairId))?String(item.pairId):''
   };
 }
 function syncRemoteManifest(){
-  fetch('https://zephyie.github.io/lfhs-4/manifest.json',{mode:'cors'})
-    .then(function(r){return r.ok?r.json():null})
+  try{
+    var lastChk=Number(store.getRaw('lfhs.manifestAt','0'))||0;
+    if(lastChk&&Date.now()-lastChk<10*60*1000)return;
+  }catch(e){}
+  fetch('https://zephyie.github.io/lfhs-4/manifest.json',{mode:'cors',cache:'default'})
+    .then(function(r){if(!r.ok)return null;try{store.setRaw('lfhs.manifestAt',String(Date.now()))}catch(e){}return r.json()})
     .then(function(data){
       if(!data||!Array.isArray(data.resources))return;
       var remVer=Number(data.version)||0,locVer=Number(window.LFHS_CATALOG_VERSION)||1;

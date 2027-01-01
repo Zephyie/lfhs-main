@@ -31,7 +31,7 @@ global.fetch = async (url, opt = {}) => {
 };
 const call = async (body, query = { provider: 'auto' }, method = 'POST', extraHeaders = {}) => {
   const out = { code: 0, body: null }; const res = { setHeader() {}, status(c) { out.code = c; return this; }, json(b) { out.body = b; return this; } };
-  await handler({ method, headers: { 'x-forwarded-for': '9.9.9.' + Math.floor(Math.random() * 250), ...extraHeaders }, query, body }, res); return out;
+  await handler({ method, headers: { 'content-type': 'application/json', 'x-forwarded-for': '9.9.9.' + Math.floor(Math.random() * 250), ...extraHeaders }, query, body }, res); return out;
 };
 const ctxOf = (o = {}) => ({ cls: '10', action: 'chat', ...o });
 const chat = (text, o = {}, history = []) => call({ messages: history.concat([{ role: 'user', text }]), ctx: ctxOf(o) });
@@ -40,7 +40,7 @@ let pass = 0; const t = async (n, f) => { try { K.breaker.reset(); K.memo.clear(
 await t('academic question: library searched automatically, grounded answer, sources, invented [9] stripped', async () => {
   const r = await chat('What is DNA fingerprinting?'); assert.equal(r.code, 200); assert.ok(r.body.grounded && !r.body.supplementary);
   assert.ok(r.body.sources.length && r.body.sources.every((s) => /^LFHS-\d+$/.test(s.id) && s.page > 0)); assert.ok(!r.body.reply.includes('[9]') && r.body.reply.includes('[1]'));
-  assert.ok(last.messages[0].content.includes('Class 10')); assert.ok(last.messages[last.messages.length - 1].content.includes('EXCERPTS:'));
+  assert.ok(last.messages[0].content.includes('Class 10')); assert.ok(last.messages[last.messages.length - 1].content.includes('<excerpts>'));
   console.log('     sources:', r.body.sources.map((s) => s.id + ' p' + s.page + (s.cited ? '*' : '')).join(', '));
 });
 await t('class reaches the AI invisibly: Class 9 gets its own materials only', async () => {
@@ -111,9 +111,13 @@ await t('revision sheet is library-only and cited', async () => { const r = awai
 await t('past questions need no AI and say they are not predictions', async () => {
   const g = calls.groq; const r = await chat('x', { action: 'important', topic: 'blood groups antigen', subj: 'biology' }); assert.ok(r.body.noAi && /does not predict/.test(r.body.reply) && r.body.sources.length); assert.equal(calls.groq, g);
 });
-await t('provider failures: bounded attempts, breaker opens, no endless retries', async () => {
+await t('provider failures: bounded attempts, breaker opens, no endless retries, no raw detail leak', async () => {
   behaviour = '429'; calls.groq = 0; calls.gemini = 0; const codes = [];
-  for (let i = 0; i < 5; i++) codes.push((await chat('What is DNA fingerprinting?')).code);
+  for (let i = 0; i < 5; i++) {
+    const r = await chat('What is DNA fingerprinting?');
+    codes.push(r.code);
+    assert.ok(!('detail' in (r.body || {})), 'must not leak raw upstream detail');
+  }
   console.log('     codes', codes.join(','), '| groq calls', calls.groq, '| gemini calls', calls.gemini); assert.ok(codes.every((c) => c === 502)); assert.ok(calls.groq <= 3 && calls.gemini <= 3);
 });
 await t('library missing entirely: no crash; chat answers carry the general label, quizzes are all general, revision says no material', async () => {
@@ -174,7 +178,7 @@ await t('PASTE_ env vars ignored; Groq 400/0 errors capped at 2 attempts so Gemi
     Object.assign(process.env, {
       GROQ_API_KEY: 'gk-SECRET-1', GROQ_MODEL: 'm1,m2,m3',
       GEMINI_API_KEY: 'gm-SECRET-2', GEMINI_MODELS: 'g1,g2',
-      OPENROUTER_API_KEY: 'PASTE_OR_KEY', SUPABASE_URL: 'PASTE_URL', SUPABASE_SERVICE_ROLE_KEY: 'PASTE_KEY',
+      OPENROUTER_API_KEY: 'PASTE_OR_KEY', SUPABASE_URL: 'PASTE_URL', SUPABASE_SECRET_KEY: 'PASTE_KEY',
     });
     const h2 = (await import('../api/chat.js?failover=' + Date.now())).default;
     const st = { code: 0, body: null };
@@ -188,7 +192,7 @@ await t('PASTE_ env vars ignored; Groq 400/0 errors capped at 2 attempts so Gemi
       throw new Error('unexpected fetch ' + u);
     };
     const out = { code: 0, body: null };
-    await h2({ method: 'POST', headers: { 'x-forwarded-for': '8.8.8.8' }, query: { provider: 'auto' }, body: { messages: [{ role: 'user', text: 'hello' }] } }, { setHeader() {}, status(c) { out.code = c; return this; }, json(b) { out.body = b; return this; } });
+    await h2({ method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': '8.8.8.8' }, query: { provider: 'auto' }, body: { messages: [{ role: 'user', text: 'hello' }] } }, { setHeader() {}, status(c) { out.code = c; return this; }, json(b) { out.body = b; return this; } });
     assert.equal(out.code, 200); assert.equal(out.body.provider, 'gemini'); assert.equal(gCalls, 2); assert.equal(mCalls, 1);
   } finally {
     global.fetch = prevFetch;
